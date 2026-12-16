@@ -494,4 +494,116 @@ describe(createVideos, () => {
     await pending;
     expect(apply).not.toHaveBeenCalled();
   });
+
+  it("clear() cancels a pending choosePlay timer and forgets wanted state on document replacement", async () => {
+    vi.useFakeTimers();
+    stubCanvasApis();
+    const fetchSpy = vi.fn<() => Promise<Response>>(() =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const uploadSpy = vi.fn<() => Promise<{ url: string }>>(() =>
+      Promise.resolve({ url: "https://cdn.example/play.png" })
+    );
+    let doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/1.png",
+      url: "https://video.example/1",
+    });
+    const videos = createVideos({
+      announcements: { say: () => {} },
+      apply: () => ({ ok: true, operations: [] }) as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => uploadSpy,
+    });
+
+    // Disconnect / reload cancels a scheduled choosePlay("on") draw timer.
+    videos.choosePlay("v1", "on");
+    expect(videos.isAdding("v1")).toBe(true);
+    videos.clear();
+    expect(videos.isAdding("v1")).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Replacing the document with another Video sharing the same block ID after
+    // clear() does not bake a play button on onChange().
+    doc = docWithVideo({
+      play: "on",
+      thumbnail: "https://thumbs.example/2.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await Promise.resolve();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(uploadSpy).not.toHaveBeenCalled();
+  });
+
+  it("cancelWant() drops wanted state after a refused thumbnail change so later updates do not draw", async () => {
+    stubCanvasApis();
+    const fetchSpy = vi.fn<() => Promise<Response>>(() =>
+      Promise.resolve({
+        blob: () => Promise.resolve(new Blob(["png"], { type: "image/png" })),
+        ok: true,
+      } as Response)
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+    const uploadSpy = vi.fn<() => Promise<{ url: string }>>(() =>
+      Promise.resolve({ url: "https://cdn.example/play.png" })
+    );
+    let doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/unreadable.png",
+      url: "https://video.example/1",
+    });
+    const videos = createVideos({
+      announcements: { say: () => {} },
+      apply: () => ({ ok: true, operations: [] }) as never,
+      email: () => doc,
+      requestUpdate: () => {},
+      text: (id) => id,
+      uploadImage: () => uploadSpy,
+    });
+
+    // Forced recovery upload (wantPlay=true) whose returned URL is refused by core.
+    videos.willChange(
+      "v1",
+      { thumbnail: "https://thumbs.example/bad.png" },
+      true
+    );
+    videos.cancelWant("v1");
+    doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/readable.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await Promise.resolve();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(uploadSpy).not.toHaveBeenCalled();
+
+    // Refused thumbnail change while play is "on" must not leave stale wanted state on undo.
+    doc = docWithVideo({
+      play: "on",
+      playThumbnail: "https://cdn.example/play.png",
+      thumbnail: "https://thumbs.example/readable.png",
+      url: "https://video.example/1",
+    });
+    videos.willChange("v1", { thumbnail: "not a url" });
+    videos.cancelWant("v1");
+    doc = docWithVideo({
+      play: "below",
+      thumbnail: "https://thumbs.example/readable.png",
+      url: "https://video.example/1",
+    });
+    videos.onChange();
+    await Promise.resolve();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(uploadSpy).not.toHaveBeenCalled();
+  });
 });

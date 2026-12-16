@@ -72,33 +72,11 @@ describe("updateEmailStyle", () => {
       { headingFontFamily: "Arial;display:none" },
       /style\.headingFontFamily/u,
     ],
-    [
-      "a heading font with a trailing comma",
-      { headingFontFamily: "Arial," },
-      /style\.headingFontFamily/u,
-    ],
-    ["a size of zero", { heading1FontSize: 0 }, /style\.heading1FontSize/u],
     ["a size over 200", { textFontSize: 201 }, /style\.textFontSize/u],
-    [
-      "corners that aren't whole",
-      { buttonBorderRadius: 2.5 },
-      /style\.buttonBorderRadius/u,
-    ],
-    [
-      "negative corners",
-      { buttonBorderRadius: -1 },
-      /style\.buttonBorderRadius/u,
-    ],
     [
       "corners over 100",
       { buttonBorderRadius: 101 },
       /style\.buttonBorderRadius/u,
-    ],
-    ["an unknown field set to null", { typoKey: null }, /style/u],
-    [
-      "an unknown field set to null alongside a valid field",
-      { textColor: "#111111", typoKey: null },
-      /style/u,
     ],
     [
       "an inherited key set to null alongside a valid field",

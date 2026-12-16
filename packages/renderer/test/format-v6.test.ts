@@ -400,71 +400,6 @@ describe("Format v6 rendering — RTL & Translations", () => {
     expect(html).not.toContain('<td dir="rtl" style="padding:0px');
   });
 
-  it("keeps LTR reverseOnPhone column wrappers direction:ltr", async () => {
-    const doc = createEmail();
-    doc.rows = [
-      {
-        columns: [
-          {
-            blocks: [
-              {
-                id: "left",
-                props: {
-                  content: {
-                    content: [
-                      {
-                        content: [{ text: "Left", type: "text" }],
-                        type: "paragraph",
-                      },
-                    ],
-                    type: "doc",
-                  },
-                },
-                type: "text",
-              },
-            ],
-            id: "c1",
-            props: {},
-            width: 50,
-          },
-          {
-            blocks: [
-              {
-                id: "right",
-                props: {
-                  content: {
-                    content: [
-                      {
-                        content: [{ text: "Right", type: "text" }],
-                        type: "paragraph",
-                      },
-                    ],
-                    type: "doc",
-                  },
-                },
-                type: "text",
-              },
-            ],
-            id: "c2",
-            props: {},
-            width: 50,
-          },
-        ],
-        id: "r1",
-        props: { reverseOnPhone: true },
-      },
-    ];
-    const html = await renderEmail(doc);
-    expect(html).toContain('<td style="direction:rtl;');
-    expect(html).toContain('<table dir="rtl" role="presentation"');
-    expect(html).toContain(
-      '<!--[if mso | IE]></td><td dir="ltr" class="mq-column-outlook"'
-    );
-    expect(html).toMatch(
-      /<div class="mj-column-per-50[^"]*" style="[^"]*direction:ltr;/u
-    );
-  });
-
   it("renders a translated RTL locale from document.translations in HTML and plain text", async () => {
     const doc = buildDynamicDocument();
     doc.translations = {
@@ -501,7 +436,7 @@ describe("Format v6 checkEmail governance rules", () => {
     const doc = createEmail();
     doc.settings.language = "ar";
     doc.settings.preheader = "أهلاً بك";
-    const problems = await checkEmail(doc);
+    const problems = await checkEmail(doc, { html: "" });
     const mismatch = problems.find(
       (problem) => problem.code === "rtl-direction-mismatch"
     );
@@ -521,6 +456,7 @@ describe("Format v6 checkEmail governance rules", () => {
       },
     };
     const problems = await checkEmail(doc, {
+      html: "",
       locale: "fr",
       requireMergeTagFallbacks: true,
     });
@@ -533,7 +469,7 @@ describe("Format v6 checkEmail governance rules", () => {
     const doc = createEmail();
     doc.settings.language = "en";
     doc.settings.preheader = "Weekly product digest";
-    const problems = await checkEmail(doc);
+    const problems = await checkEmail(doc, { html: "" });
     const v6Codes = problems.filter((problem) =>
       [
         "missing-merge-tag-fallback",
@@ -550,6 +486,7 @@ describe("Format v6 checkEmail governance rules", () => {
     doc.settings.preheader = "Your order";
 
     const validProblems = await checkEmail(doc, {
+      html: "",
       mergeTags: [
         { name: "first_name" },
         { name: "company" },
@@ -563,6 +500,7 @@ describe("Format v6 checkEmail governance rules", () => {
     ).toStrictEqual([]);
 
     const missingFields = await checkEmail(doc, {
+      html: "",
       mergeTags: [
         { name: "first_name" },
         { name: "company" },
@@ -627,6 +565,7 @@ describe("Format v6 checkEmail governance rules", () => {
     ];
 
     const problems = await checkEmail(doc, {
+      html: "",
       mergeTags: [
         { name: "first_name" },
         { name: "unsubscribe_url", unsubscribe: true },
@@ -658,7 +597,7 @@ describe("Format v6 checkEmail governance rules", () => {
         direction: "ltr",
       },
     };
-    const arProblems = await checkEmail(enBase, { locale: "ar" });
+    const arProblems = await checkEmail(enBase, { html: "", locale: "ar" });
     expect(arProblems.some((p) => p.code === "rtl-direction-mismatch")).toBe(
       true
     );
@@ -675,7 +614,7 @@ describe("Format v6 checkEmail governance rules", () => {
     arBase.translations = {
       fr: { blocks: {}, direction: "ltr", preheader: "Mise à jour" },
     };
-    const frProblems = await checkEmail(arBase, { locale: "fr" });
+    const frProblems = await checkEmail(arBase, { html: "", locale: "fr" });
     expect(frProblems.some((p) => p.code === "rtl-direction-mismatch")).toBe(
       false
     );

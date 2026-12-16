@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createFetchAiAdapter } from "../src/adapter.js";
 import type { AiAdapter, AiCompletionResponse } from "../src/adapter.js";
-import { createAiClient, extractJsonFromText } from "../src/client.js";
+import {
+  createAiClient,
+  extractJsonFromText,
+  normalizeProblemCode,
+} from "../src/client.js";
 import type { AiCheckProblem } from "../src/prompts.js";
 
 const UNSAFE_SCRIPT_URL = ["javascript", "alert(1)"].join(":");
@@ -431,7 +435,7 @@ describe("createAiClient.fixProblem", () => {
     };
   }[] = [
     {
-      name: "missing-alt-text",
+      name: "block-targeted (missing-alt-text)",
       problem: {
         blockId: "b-img",
         code: "missing-alt-text",
@@ -451,45 +455,7 @@ describe("createAiClient.fixProblem", () => {
       },
     },
     {
-      name: "vague-link-text",
-      problem: {
-        blockId: "b-btn",
-        code: "vague-link-text",
-        linkText: "Click here",
-        message: 'Link text "Click here" is vague',
-      },
-      response: {
-        commands: [
-          {
-            blockId: "b-btn",
-            props: { label: "Explore your Acme workspace" },
-            type: "updateBlockProps",
-          },
-        ],
-        proposedValue: "Explore your Acme workspace",
-        summary: "Replace vague link label with specific destination",
-      },
-    },
-    {
-      name: "missing-preheader",
-      problem: {
-        code: "missing-preheader",
-        field: "preheader",
-        message: "Email has no preheader",
-      },
-      response: {
-        commands: [
-          {
-            settings: { preheader: "Welcome to Acme Studio — open your space" },
-            type: "updateEmailSettings",
-          },
-        ],
-        proposedValue: "Welcome to Acme Studio — open your space",
-        summary: "Set inbox preheader text",
-      },
-    },
-    {
-      name: "missing-language",
+      name: "document-level (no-language alias)",
       problem: {
         code: "no-language",
         field: "language",
@@ -504,31 +470,6 @@ describe("createAiClient.fixProblem", () => {
         ],
         proposedValue: "en-US",
         summary: "Set email language to en-US",
-      },
-    },
-    {
-      name: "low-contrast",
-      problem: {
-        blockId: "b-btn",
-        code: "low-contrast",
-        contrast: {
-          background: "#e5e7eb",
-          color: "#ffffff",
-          ratio: 1.2,
-          required: 4.5,
-        },
-        message: "Button contrast is too low",
-      },
-      response: {
-        commands: [
-          {
-            blockId: "b-btn",
-            props: { backgroundColor: "#1d4ed8", color: "#ffffff" },
-            type: "updateBlockProps",
-          },
-        ],
-        proposedValue: "#1d4ed8",
-        summary: "Darken button background to meet WCAG AA contrast",
       },
     },
   ];
@@ -556,6 +497,36 @@ describe("createAiClient.fixProblem", () => {
       expect(result.diffPlan.entries.length).toBeGreaterThan(0);
     }
   );
+
+  it("normalizes supported Check Problem codes and rejects unknown ones", () => {
+    expect({
+      emptyPreheader: normalizeProblemCode("empty-preheader"),
+      imageWithoutAlt: normalizeProblemCode("image-without-alt"),
+      lowButtonContrast: normalizeProblemCode("low-button-contrast"),
+      lowContrast: normalizeProblemCode("low-contrast"),
+      lowLinkContrast: normalizeProblemCode("low-link-contrast"),
+      lowTextContrast: normalizeProblemCode("low-text-contrast"),
+      missingAltText: normalizeProblemCode("missing-alt-text"),
+      missingLanguage: normalizeProblemCode("missing-language"),
+      missingPreheader: normalizeProblemCode("missing-preheader"),
+      noLanguage: normalizeProblemCode("no-language"),
+      unknown: normalizeProblemCode("html-too-large"),
+      vagueLinkText: normalizeProblemCode("vague-link-text"),
+    }).toStrictEqual({
+      emptyPreheader: "missing-preheader",
+      imageWithoutAlt: "missing-alt-text",
+      lowButtonContrast: "low-contrast",
+      lowContrast: "low-contrast",
+      lowLinkContrast: "low-contrast",
+      lowTextContrast: "low-contrast",
+      missingAltText: "missing-alt-text",
+      missingLanguage: "missing-language",
+      missingPreheader: "missing-preheader",
+      noLanguage: "missing-language",
+      unknown: undefined,
+      vagueLinkText: "vague-link-text",
+    });
+  });
 
   it("refuses unsupported Check Problem codes without calling the adapter", async () => {
     const doc = validGeneratedEmail(undefined);

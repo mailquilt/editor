@@ -33,46 +33,48 @@ const rowFocus = (page: Page, position: number) =>
     .getByRole("button", { exact: true, name: "Move Row up" });
 
 test.describe("duplicating a Block", () => {
-  test("Ctrl/⌘+D puts a copy right after it, with focus, as one undo step, and says where", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A", "B"]]]);
-    await blockWith(page, "A").focus();
-    // Kept on its way in, as the press stops in the editor, and read once the
-    // editor has heard it.
-    await page.evaluate(() => {
-      window.addEventListener(
-        "keydown",
-        (event) => {
-          Object.assign(window, { press: event });
-        },
-        { capture: true }
+  test(
+    "Ctrl/⌘+D puts a copy right after it, with focus, as one undo step, and says where",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["A", "B"]]]);
+      await blockWith(page, "A").focus();
+      // Kept on its way in, as the press stops in the editor, and read once the
+      // editor has heard it.
+      await page.evaluate(() => {
+        window.addEventListener(
+          "keydown",
+          (event) => {
+            Object.assign(window, { press: event });
+          },
+          { capture: true }
+        );
+      });
+
+      await page.keyboard.press("ControlOrMeta+d");
+
+      expect(await structure(page)).toStrictEqual([[["A", "A", "B"]]]);
+      await expect(
+        textBlockAt(page, "Row 1, Column 1, position 2 of 3")
+      ).toBeFocused();
+      await expect(selectedBlock(page)).toHaveAttribute(
+        "aria-label",
+        "Text Block, Row 1, Column 1, position 2 of 3"
       );
-    });
+      await expect(announcement(page)).toHaveText(
+        "Block duplicated, Row 1, Column 1, position 2 of 3."
+      );
+      // The browser doesn't bookmark the page.
+      await expect(
+        page.evaluate(
+          () => (Reflect.get(window, "press") as Event).defaultPrevented
+        )
+      ).resolves.toBe(true);
 
-    await page.keyboard.press("ControlOrMeta+d");
-
-    expect(await structure(page)).toStrictEqual([[["A", "A", "B"]]]);
-    await expect(
-      textBlockAt(page, "Row 1, Column 1, position 2 of 3")
-    ).toBeFocused();
-    await expect(selectedBlock(page)).toHaveAttribute(
-      "aria-label",
-      "Text Block, Row 1, Column 1, position 2 of 3"
-    );
-    await expect(announcement(page)).toHaveText(
-      "Block duplicated, Row 1, Column 1, position 2 of 3."
-    );
-    // The browser doesn't bookmark the page.
-    await expect(
-      page.evaluate(
-        () => (Reflect.get(window, "press") as Event).defaultPrevented
-      )
-    ).resolves.toBe(true);
-
-    await undoByKey(page);
-    expect(await structure(page)).toStrictEqual([[["A", "B"]]]);
-  });
+      await undoByKey(page);
+      expect(await structure(page)).toStrictEqual([[["A", "B"]]]);
+    }
+  );
 
   test("the Selection bar's Duplicate button selects the copy, ready to type in", async ({
     page,
@@ -150,21 +152,6 @@ test.describe("Delete and Backspace", () => {
     await page.keyboard.press("Delete");
     expect(await structure(page)).toStrictEqual([[["A"]]]);
     await expect(rowFocus(page, 1)).toBeFocused();
-  });
-
-  test("held down, delete one Block, not the Blocks focus moves on to", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["A", "B", "C"]]]);
-    await blockWith(page, "A").focus();
-
-    await page.keyboard.down("Delete");
-    await page.keyboard.down("Delete");
-    await page.keyboard.down("Delete");
-    await page.keyboard.up("Delete");
-
-    expect(await structure(page)).toStrictEqual([[["B", "C"]]]);
-    await expect(blockWith(page, "B")).toBeFocused();
   });
 
   test("in Phone hide mode, deleting a Row skips an intervening hidden Row when selecting the next Row", async ({

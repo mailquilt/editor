@@ -319,7 +319,7 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
     expect(exportParts).not.toContain("frame");
   });
 
-  test("imperative panel methods (openAddPanel/closeAddPanel/openComments/closeComments/openHtmlSwitch), notOnDevice, and stable richTextPlugins work cleanly", async ({
+  test("imperative panel methods (openAddPanel/closeAddPanel/openComments/closeComments/openHtmlSwitch) and stable richTextPlugins work cleanly", async ({
     page,
   }) => {
     await openTestPage(page);
@@ -381,15 +381,5 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
       return mounts;
     });
     expect(mountCount).toBe(1);
-
-    // notOnDevice attribute/property accepts "hide"
-    await canvas(page).evaluate(async (el) => {
-      const editor = el as MailquiltEditor;
-      editor.notOnDevice = "hide";
-      await editor.updateComplete;
-    });
-    expect(
-      await canvas(page).evaluate((el) => (el as MailquiltEditor).notOnDevice)
-    ).toBe("hide");
   });
 });

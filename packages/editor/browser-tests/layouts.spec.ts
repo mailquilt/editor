@@ -12,7 +12,6 @@ import {
   currentValue,
   deleteBlock,
   deleteRow,
-  deleteRowButton,
   emailWith,
   EXPORT_VIEWPORT,
   layoutOption,
@@ -109,67 +108,54 @@ test.describe("the Add panel", () => {
 });
 
 test.describe("deleting a Block", () => {
-  test("undo brings back an editable Block with its text", async ({ page }) => {
-    await textBlock(page).click();
-    await page.keyboard.type("!");
-    await expect(textBlock(page)).toHaveText("Hello!");
-    await deleteBlock(page).click();
-    await expect(textBlock(page)).toHaveCount(0);
+  test(
+    "undo brings back an editable Block with its text",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await textBlock(page).click();
+      await page.keyboard.type("!");
+      await expect(textBlock(page)).toHaveText("Hello!");
+      await deleteBlock(page).click();
+      await expect(textBlock(page)).toHaveCount(0);
 
-    await undoByKey(page);
+      await undoByKey(page);
 
-    await expect(textBlock(page)).toHaveText("Hello!");
-    await textBlock(page).click();
-    await page.keyboard.type("?");
-    await expect(textBlock(page)).toHaveText("Hello!?");
-  });
+      await expect(textBlock(page)).toHaveText("Hello!");
+      await textBlock(page).click();
+      await page.keyboard.type("?");
+      await expect(textBlock(page)).toHaveText("Hello!?");
+    }
+  );
 
-  test("from the keyboard, leaves focus where a second Enter adds nothing and undo still works", async ({
-    page,
-  }) => {
-    await textBlock(page).click();
-    await deleteBlock(page).focus();
+  test(
+    "from the keyboard, focus moves straight to the next Block, or else the one before, and it's announced",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await setValue(page, emailWith([[["A", "B", "C"]]]));
+      await blockWith(page, "B").focus();
 
-    await page.keyboard.press("Enter");
-
-    await expect(textBlock(page)).toHaveCount(0);
-    // Nothing is selected, and focus goes to the workspace, where keyboard undo
-    // works and a second Enter adds nothing.
-    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
-    await page.keyboard.press("Enter");
-    expect(await structure(page)).toStrictEqual([[[]]]);
-    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
-    await undoByKey(page);
-    await expect(textBlock(page)).toHaveText("Hello");
-  });
-
-  test("from the keyboard, focus moves straight to the next Block, or else the one before, and it's announced", async ({
-    page,
-  }) => {
-    await setValue(page, emailWith([[["A", "B", "C"]]]));
-    await blockWith(page, "B").focus();
-
-    await deleteBlock(page).focus();
-    // Where focus goes on the way, which a screen reader may say.
-    await canvas(page).evaluate((element) => {
-      const focused: string[] = [];
-      Object.assign(window, { focused });
-      element.shadowRoot?.addEventListener("focusin", ({ target }) => {
-        focused.push((target as HTMLElement).dataset.place ?? "");
+      await deleteBlock(page).focus();
+      // Where focus goes on the way, which a screen reader may say.
+      await canvas(page).evaluate((element) => {
+        const focused: string[] = [];
+        Object.assign(window, { focused });
+        element.shadowRoot?.addEventListener("focusin", ({ target }) => {
+          focused.push((target as HTMLElement).dataset.place ?? "");
+        });
       });
-    });
-    await page.keyboard.press("Enter");
-    await expect(blockWith(page, "C")).toBeFocused();
-    await expect(announcement(page)).toHaveText("Block deleted.");
-    await expect(
-      page.evaluate(() => Reflect.get(window, "focused"))
-    ).resolves.toStrictEqual(["block"]);
+      await page.keyboard.press("Enter");
+      await expect(blockWith(page, "C")).toBeFocused();
+      await expect(announcement(page)).toHaveText("Block deleted.");
+      await expect(
+        page.evaluate(() => Reflect.get(window, "focused"))
+      ).resolves.toStrictEqual(["block"]);
 
-    await deleteBlock(page).focus();
-    await page.keyboard.press("Enter");
-    await expect(blockWith(page, "A")).toBeFocused();
-    expect(await structure(page)).toStrictEqual([[["A"]]]);
-  });
+      await deleteBlock(page).focus();
+      await page.keyboard.press("Enter");
+      await expect(blockWith(page, "A")).toBeFocused();
+      expect(await structure(page)).toStrictEqual([[["A"]]]);
+    }
+  );
 
   test("with the mouse, deleting leaves nothing selected", async ({ page }) => {
     await setValue(page, emailWith([[["A", "B"]]]));
@@ -184,18 +170,6 @@ test.describe("deleting a Block", () => {
 });
 
 test.describe("an empty Column", () => {
-  test("stays, and can be given a Text Block", async ({ page }) => {
-    await chooseLayout(page, 1, "50/50");
-    await expect(addToColumn(page)).toHaveCount(1);
-
-    await addTextToColumn(page);
-    await page.keyboard.type("Right");
-
-    await expect(addToColumn(page)).toHaveCount(0);
-    await expect(selectedText(page)).toHaveText("Right");
-    expect(await structure(page)).toStrictEqual([[["Hello"], ["Right"]]]);
-  });
-
   test("keeps its controls inside a narrow Column", async ({ page }) => {
     await setBlocks(page, ["text"], [], [], []);
     const column = canvas(page).getByTestId("column").nth(1);
@@ -212,7 +186,7 @@ test.describe("an empty Column", () => {
 });
 
 test.describe("adding and deleting Rows", () => {
-  test("an empty Row from the Add panel is selected, so the next goes after it", async ({
+  test("an empty Row from the Add panel is selected, so the next goes after it, and Ctrl/⌘+Z takes it back", async ({
     page,
   }) => {
     // A Row after the selected one, so that "after it" isn't also the end.
@@ -231,24 +205,9 @@ test.describe("adding and deleting Rows", () => {
     expect(await widths(page, 1)).toStrictEqual([50, 50]);
     expect(await widths(page, 2)).toStrictEqual([33, 67]);
     await expect(rowTools(page, 3)).toBeVisible();
-  });
 
-  test("deleting a Row from the keyboard selects the next Row, or else the one before, and it's announced", async ({
-    page,
-  }) => {
-    await addRow(page);
-    await addRow(page);
-    await expect(rowTools(page, 3)).toBeVisible();
-    await selectRow(page, 2);
-    await deleteRowButton(page, 2).focus();
-
-    await page.keyboard.press("Enter");
-    await expect(deleteRowButton(page, 2)).toBeFocused();
-    await expect(announcement(page)).toHaveText("Row deleted.");
-
-    await page.keyboard.press("Enter");
-    await expect(deleteRowButton(page, 1)).toBeFocused();
-    expect(await structure(page)).toStrictEqual([[["Hello"]]]);
+    await undoByKey(page);
+    expect(await structure(page)).toStrictEqual([[["A"]], [[], []], [["B"]]]);
   });
 });
 
@@ -295,44 +254,31 @@ test.describe("choosing a layout", () => {
     ).toBeVisible();
   });
 
-  test("keeps the moved Block's editor, and undo puts Blocks back in their Columns, still editable", async ({
-    page,
-  }) => {
-    await chooseLayout(page, 1, "50/50");
-    await addTextToColumn(page);
-    await page.keyboard.type("Right");
-    await expect(selectedText(page)).toHaveText("Right");
-    await selectedText(page).evaluate((element) => {
-      element.dataset.kept = "";
-    });
-    await chooseLayout(page, 1, "100");
-    expect(await structure(page)).toStrictEqual([[["Hello", "Right"]]]);
-    await expect(textBlock(page).last()).toHaveAttribute("data-kept", "");
+  test(
+    "keeps the moved Block's editor, and undo puts Blocks back in their Columns, still editable",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await chooseLayout(page, 1, "50/50");
+      await addTextToColumn(page);
+      await page.keyboard.type("Right");
+      await expect(selectedText(page)).toHaveText("Right");
+      await selectedText(page).evaluate((element) => {
+        element.dataset.kept = "";
+      });
+      await chooseLayout(page, 1, "100");
+      expect(await structure(page)).toStrictEqual([[["Hello", "Right"]]]);
+      await expect(textBlock(page).last()).toHaveAttribute("data-kept", "");
 
-    await undo(page);
+      await undo(page);
 
-    await expect(await shownLayout(page, 1, "50/50")).toHaveAttribute(
-      "aria-pressed",
-      "true"
-    );
-    expect(await structure(page)).toStrictEqual([[["Hello"], ["Right"]]]);
-    await textBlock(page).last().click();
-    await page.keyboard.type("!");
-    await expect(textBlock(page).last()).toHaveText("Right!");
-  });
-});
-
-test.describe("structure changes and the rest of the editor", () => {
-  test("the Add panel adds an empty full-width Row at the end, and Ctrl/⌘+Z takes it back", async ({
-    page,
-  }) => {
-    await addRow(page);
-    await expect(rowTools(page, 2)).toBeVisible();
-    expect(await structure(page)).toStrictEqual([[["Hello"]], [[]]]);
-    expect(await widths(page, 1)).toStrictEqual([100]);
-
-    await undoByKey(page);
-
-    await expect(rowTools(page, 2)).toHaveCount(0);
-  });
+      await expect(await shownLayout(page, 1, "50/50")).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      expect(await structure(page)).toStrictEqual([[["Hello"], ["Right"]]]);
+      await textBlock(page).last().click();
+      await page.keyboard.type("!");
+      await expect(textBlock(page).last()).toHaveText("Right!");
+    }
+  );
 });

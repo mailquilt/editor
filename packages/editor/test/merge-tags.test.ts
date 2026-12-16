@@ -1,22 +1,28 @@
+import { nothing } from "lit";
 import type { Mark, Node } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import type { Transaction } from "prosemirror-state";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { fieldTags, NO_FIELD_TAGS } from "../src/merge-tag-picker.js";
 import {
   closeMergeTagPicker,
   matching,
   mergeTagPicker,
   mergeTagsFromText,
   moveInMergeTagPicker,
+  PICKER_ID,
   pickMergeTag,
   pickerOf,
+  pickerOptionId,
   startMergeTag,
   tagsToNodes,
   usableMergeTags,
 } from "../src/merge-tags.js";
 import type { MergeTag } from "../src/merge-tags.js";
+import type { PanelApi } from "../src/panel-api.js";
 import { createTextSchema } from "../src/text-schema.js";
+import { createText } from "../src/text.js";
 
 const schema = createTextSchema({ lists: false });
 const bold = schema.marks.bold.create();
@@ -500,5 +506,55 @@ describe(usableMergeTags, () => {
     expect(filtered).toStrictEqual([
       { label: "Company Name", name: "company" },
     ]);
+  });
+});
+
+describe(fieldTags, () => {
+  it("keeps {{ tag picking enabled and renders matching options even when mergeTags.hint is empty", () => {
+    const emptyHintText = createText(() => ({ "mergeTags.hint": "" }));
+
+    expect(
+      fieldTags({
+        fieldMergeTags: undefined,
+        text: emptyHintText,
+      } as unknown as PanelApi)("label")
+    ).toStrictEqual(NO_FIELD_TAGS);
+
+    const closed = fieldTags({
+      fieldMergeTags: { pick: () => {}, shown: undefined },
+      text: emptyHintText,
+    } as unknown as PanelApi)("label");
+    expect(closed).toStrictEqual({
+      activeDescendant: nothing,
+      controls: nothing,
+      hint: "",
+      list: nothing,
+      takesTags: true,
+    });
+
+    const open = fieldTags({
+      fieldMergeTags: {
+        pick: () => {},
+        shown: {
+          fieldId: "label",
+          highlighted: 0,
+          options: [{ label: "Last name", name: "last_name" }],
+        },
+      },
+      text: emptyHintText,
+    } as unknown as PanelApi)("label");
+    expect({
+      activeDescendant: open.activeDescendant,
+      controls: open.controls,
+      hasList: open.list !== nothing,
+      hint: open.hint,
+      takesTags: open.takesTags,
+    }).toStrictEqual({
+      activeDescendant: pickerOptionId(0),
+      controls: PICKER_ID,
+      hasList: true,
+      hint: "",
+      takesTags: true,
+    });
   });
 });

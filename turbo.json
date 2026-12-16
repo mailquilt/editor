@@ -17,8 +17,11 @@
     "test": {
       "dependsOn": ["build"],
       "env": ["CI"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.mts"],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
-    "test:unit": {}
+    "test:unit": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.mts"]
+    }
   }
 }

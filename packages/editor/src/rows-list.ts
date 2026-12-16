@@ -9,6 +9,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { DOMSerializer } from "prosemirror-model";
 
 import { BLOCK_VIEWS, hasRichText, renderBlockContent } from "./block-types.js";
+import { ROWS_LIST_WIDTH_PX } from "./canvas-layout.js";
 import {
   blockLook,
   columnBoxLook,
@@ -37,8 +38,7 @@ import type { Text } from "./text.js";
 /** A picture's width in the Rows sheet on a phone. */
 const SHEET_PICTURE_WIDTH_PX = 72;
 
-/** The expanded list's width, and the collapsed one's. */
-export const ROWS_LIST_WIDTH_PX = 232;
+/** The collapsed Rows list's width. */
 export const ROWS_LIST_COLLAPSED_WIDTH_PX = 52;
 
 /**

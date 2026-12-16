@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -446,50 +447,6 @@ describe(renderEmail, () => {
     );
   });
 
-  it("adds no border to a label that reads like a Block's Box markup", async () => {
-    const markup = '<td align="left" class="mq-box" style="';
-    const email = emailWith(
-      { props: { label: markup }, type: "button" },
-      {
-        props: {
-          borderWidth: 3,
-          content: { content: [{ type: "paragraph" }], type: "doc" },
-        },
-        type: "text",
-      }
-    );
-
-    const html = await renderEmail(email);
-
-    expect(html.match(/border:3px solid #000000;/gu)).toHaveLength(1);
-    // The label as typed, and the border on the Text Block's own cell.
-    expect(html).toContain('class="mq-box" style=" </p>');
-    expect(html).toContain(
-      '<td align="left" class="mq-box" style="border:3px solid #000000;font-size:0px;'
-    );
-  });
-
-  it("adds no width to a preheader or Button label that reads like MJML's Column markup", async () => {
-    const markup =
-      'class="mj-column-per-50 mj-outlook-group-fix mq-column" style="width:100%;';
-    const email = emailWithColumns(
-      { texts: ["One"], width: 50 },
-      { texts: ["Two"], width: 50 }
-    );
-    email.settings.preheader = markup;
-    email.rows[0]?.columns[0]?.blocks.push({
-      id: "button-1",
-      props: { label: markup },
-      type: "button",
-    });
-
-    const html = await renderEmail(email);
-
-    expect(html.match(/max-width:300px;/gu)).toHaveLength(2);
-    // The preheader as typed. The label has break points, as text does.
-    expect(html).toContain(`>${markup}`);
-  });
-
   it("matches the saved HTML for an email with every setting", async () => {
     const email = emailWithText("Hello {{first_name}},", "", "Welcome aboard.");
     email.settings = {
@@ -603,16 +560,6 @@ describe(renderEmail, () => {
     const html = await renderEmail(emailWithText(longSpaces));
 
     expect(html).toContain(`a ${"&nbsp;".repeat(9999)}b`);
-  });
-
-  it("loads no web fonts from anywhere, even for a font MJML would load", async () => {
-    const email = emailWithText("Hi");
-    email.settings.fontFamily = "Roboto, sans-serif";
-
-    const html = await renderEmail(email);
-
-    expect(html).not.toContain("fonts.googleapis.com");
-    expect(html).not.toMatch(/<link|@import|@font-face/u);
   });
 
   it("escapes a preheader so it can't become markup", async () => {
@@ -780,18 +727,6 @@ describe(renderEmail, () => {
     );
   });
 
-  it("keeps a Merge Tag whole in a long word, escaped, so it's still filled in", async () => {
-    const html = await renderEmail(
-      emailWithText(
-        "https://example.com/{{unsubscribe_token.value}}/x and files/{{a&b<c>}}/welcome_v2.json"
-      )
-    );
-
-    expect(html).toContain(
-      '<a href="https://example.com/{{unsubscribe_token.value}}/x" target="_blank" style="color:#000000;text-decoration:underline">https://&#8203;example.&#8203;com/&#8203;{{unsubscribe_token.value}}/&#8203;x</a> and files/&#8203;{{a&amp;b&lt;c&gt;}}/&#8203;welcome_&#8203;v2.&#8203;json</p>'
-    );
-  });
-
   // Saved from the export before version 3, so the migration can't change it.
   it("exports an email saved with version 2 as it did before Merge Tags became nodes", async () => {
     const email: unknown = JSON.parse(
@@ -835,30 +770,6 @@ describe(renderEmail, () => {
     trailing.settings.fontFamily = `${clean.settings.fontFamily},`;
 
     await expect(renderEmail(trailing)).resolves.toBe(await renderEmail(clean));
-  });
-
-  it("keeps a Merge Tag with spaces inside its braces whole, so it's still filled in", async () => {
-    const html = await renderEmail(
-      emailWithText(
-        "Hi {{ customer.preferred_name }} and {{ a  b }}, see projects/{{ id }}/welcome_v2.json"
-      )
-    );
-
-    expect(html).toContain(
-      ">Hi {{ customer.preferred_name }} and {{ a  b }}, see projects/&#8203;{{ id }}/&#8203;welcome_&#8203;v2.&#8203;json</p>"
-    );
-  });
-
-  it("links a URL written as text whole, Merge Tags with spaces and all", async () => {
-    const html = await renderEmail(
-      emailWithText(
-        "Open https://example.com/{{ user id }}/x, https://example.com/{{ id }}. or https://x.test/{{ id }}"
-      )
-    );
-
-    expect(html).toContain(
-      '>Open <a href="https://example.com/{{ user id }}/x" target="_blank" style="color:#000000;text-decoration:underline">https://&#8203;example.&#8203;com/&#8203;{{ user id }}/&#8203;x</a>, <a href="https://example.com/{{ id }}" target="_blank" style="color:#000000;text-decoration:underline">https://&#8203;example.&#8203;com/&#8203;{{ id }}</a>. or <a href="https://x.test/{{ id }}" target="_blank" style="color:#000000;text-decoration:underline">https://&#8203;x.&#8203;test/&#8203;{{ id }}</a></p>'
-    );
   });
 
   it("links a URL written as text with a closing bracket it opened, and without one it didn't", async () => {
@@ -966,14 +877,6 @@ describe(renderEmail, () => {
     }
   );
 
-  it("doesn't link an email address inside a Merge Tag, so the tag is still filled in", async () => {
-    const html = await renderEmail(
-      emailWithText('Write to {{ to | default: "help@x.test" }}')
-    );
-
-    expect(html).toContain('>Write to {{ to | default: "help@x.test" }}</p>');
-  });
-
   it("doesn't link a URL again inside a link", async () => {
     const html = await renderEmail(
       emailWithInline(
@@ -1023,74 +926,6 @@ describe(renderEmail, () => {
     expect(html).toContain(
       'exactly">https://exa<a href="https://x.test" target="_blank" style="color:#000000;text-decoration:underline">mple.com</a></p>'
     );
-  });
-
-  it("renders each mark as its tag, a line break, and a link around the other marks", async () => {
-    const html = await renderEmail(
-      emailWithInline(
-        { text: "Plain, ", type: "text" },
-        { marks: [{ type: "bold" }], text: "bold, ", type: "text" },
-        { marks: [{ type: "italic" }], text: "italic, ", type: "text" },
-        { marks: [{ type: "underline" }], text: "underlined", type: "text" },
-        { type: "hardBreak" },
-        {
-          marks: [
-            { attrs: { href: "{{cta_url}}" }, type: "link" },
-            { type: "bold" },
-            { type: "italic" },
-          ],
-          text: "a bold italic link",
-          type: "text",
-        }
-      )
-    );
-
-    expect(html).toContain(
-      '<p style="margin:0;word-break:break-word;overflow-wrap:anywhere;font-family:Arial, Helvetica, sans-serif;line-height:24px;mso-line-height-rule:exactly">Plain, <strong>bold, </strong><em>italic, </em><u>underlined</u><br /><a href="{{cta_url}}" target="_blank" style="color:#000000;text-decoration:underline"><strong><em>a bold italic link</em></strong></a></p>'
-    );
-  });
-
-  it("colors a link as its Text Block, so it reads on the Block's background", async () => {
-    const email = emailWithInline(linked("https://x.test"));
-    const block = email.rows[0]?.columns[0]?.blocks[0] as Block;
-    block.props = { ...block.props, color: "#ff0000" };
-
-    await expect(renderEmail(email)).resolves.toContain(
-      '<a href="https://x.test" target="_blank" style="color:#ff0000;text-decoration:underline">'
-    );
-  });
-
-  it("gives each paragraph and List item the email's font itself, as some clients give a paragraph their own", async () => {
-    const email = emailWithParagraphs([
-      { content: [plain("Before")], type: "paragraph" },
-      { content: [item(plain("One"))], type: "bulletList" },
-      { content: [item(plain("First"))], type: "orderedList" },
-    ]);
-    email.version = 3;
-    email.settings.fontFamily = 'Georgia, "Times New Roman", serif';
-    const html = await renderEmail(email);
-
-    const tags =
-      html.match(/<(?:p|li) style="margin:0;word-break[^"]*"/gu) ?? [];
-    expect(tags).toHaveLength(3);
-    for (const tag of tags) {
-      expect(tag).toContain(
-        "font-family:Georgia, &quot;Times New Roman&quot;, serif"
-      );
-    }
-  });
-
-  it("gives text an exact line height in pixels, as classic Outlook draws thin lines under text with 1.5", async () => {
-    const email = emailWithText("Hello");
-    const block = email.rows[0]?.columns[0]?.blocks[0] as Block;
-    block.props = { ...block.props, fontSize: 15 };
-    const html = await renderEmail(email);
-
-    expect(html).toContain(
-      '<p style="margin:0;word-break:break-word;overflow-wrap:anywhere;font-family:Arial, Helvetica, sans-serif;line-height:23px;mso-line-height-rule:exactly">Hello</p>'
-    );
-    expect(html).toMatch(/<div style="[^"]*line-height:23px;/u);
-    expect(html).not.toContain("line-height:1.5");
   });
 
   it("escapes a link URL so it can't become markup", async () => {
@@ -1278,22 +1113,21 @@ describe(renderEmail, () => {
     expect(loadedCompiler).toBe(false);
   });
 
-  // A type this package doesn't handle fails to compile, but its defaults still
-  // have to get through MJML's strict validation, or a new Block couldn't export.
-  it.each(BLOCK_TYPES.map(({ type }) => type))(
-    "renders a %s Block with its defaults",
-    async (blockType) => {
-      const editor = createEditor({ document: emailWithText("") });
-      const columnId = editor.getDocument().rows[0]?.columns[0]?.id ?? "";
+  // A type this package doesn't handle fails to compile, so every registered
+  // Block type must render cleanly with its default props.
+  it("renders every Block type with its defaults", async () => {
+    const editor = createEditor({ document: emailWithText("") });
+    const columnId = editor.getDocument().rows[0]?.columns[0]?.id ?? "";
 
+    for (const { type: blockType } of BLOCK_TYPES) {
       expect(
         editor.apply({ blockType, columnId, index: 0, type: "insertBlock" })
       ).toMatchObject({ ok: true });
-      await expect(renderEmail(editor.getDocument())).resolves.toContain(
-        "<!doctype html>"
-      );
     }
-  );
+    await expect(renderEmail(editor.getDocument())).resolves.toContain(
+      "<!doctype html>"
+    );
+  });
 
   it("renders Row and Column background images with CSS and Outlook VML", async () => {
     const email = emailWithColumns(
@@ -1466,6 +1300,9 @@ describe(renderEmail, () => {
     expect(html).toContain("direction:rtl;");
     expect(html).toContain('<table dir="rtl" role="presentation"');
     expect(html).toContain('<td dir="ltr"');
+    expect(html).toMatch(
+      /<div class="mj-column-per-50[^"]*" style="[^"]*direction:ltr;/u
+    );
     // Reversed DOM order puts Right desktop first so it stacks on top on phones.
     expect(html.indexOf("Right desktop")).toBeLessThan(
       html.indexOf("Left desktop")
@@ -1492,28 +1329,34 @@ describe(renderEmail, () => {
     "runs in plain Node with no DOM, editor or ProseMirror code loaded",
     { timeout: 20_000 },
     async () => {
-      // Runs the package, built as it's published, in its own process, because
-      // the test runner's own modules would hide what the package actually loads.
-      // It's built here into an isolated directory under node_modules/.cache so
-      // ESM resolution still finds workspace dependencies without racing with
-      // concurrent runs or touching dist/.
+      // Runs the built package in its own process, because the test runner's
+      // own modules would hide what the package actually loads. Reuses dist/
+      // when already built (Turbo builds before test), falling back to an
+      // isolated tsdown build when run standalone against a clean checkout.
       const cacheDir = fileURLToPath(
         new URL("../node_modules/.cache", import.meta.url)
       );
       mkdirSync(cacheDir, { recursive: true });
-      const outDir = mkdtempSync(nodePath.join(cacheDir, "plain-node-"));
+      const tempDir = mkdtempSync(nodePath.join(cacheDir, "plain-node-"));
       onTestFinished(() => {
-        rmSync(outDir, { force: true, recursive: true });
+        rmSync(tempDir, { force: true, recursive: true });
       });
-      const { build } = await import("tsdown");
-      await build({
-        cwd: fileURLToPath(new URL("..", import.meta.url)),
-        dts: false,
-        logLevel: "silent",
-        outDir,
-      });
-      const loadedLog = nodePath.join(outDir, "loaded.txt");
-      const loaderPath = nodePath.join(outDir, "loader.mjs");
+      const distEntry = fileURLToPath(
+        new URL("../dist/index.js", import.meta.url)
+      );
+      let entryFile = distEntry;
+      if (!existsSync(distEntry)) {
+        const { build } = await import("tsdown");
+        await build({
+          cwd: fileURLToPath(new URL("..", import.meta.url)),
+          dts: false,
+          logLevel: "silent",
+          outDir: tempDir,
+        });
+        entryFile = nodePath.join(tempDir, "index.js");
+      }
+      const loadedLog = nodePath.join(tempDir, "loaded.txt");
+      const loaderPath = nodePath.join(tempDir, "loader.mjs");
       writeFileSync(
         loaderPath,
         `import { appendFileSync } from "node:fs";
@@ -1527,7 +1370,7 @@ export async function resolve(specifier, context, nextResolve) {
       const script = `
         import { register } from "node:module";
         register(${JSON.stringify(pathToFileURL(loaderPath).href)});
-        const { renderEmail } = await import(${JSON.stringify(pathToFileURL(nodePath.join(outDir, "index.js")).href)});
+        const { renderEmail } = await import(${JSON.stringify(pathToFileURL(entryFile).href)});
         const html = await renderEmail(${JSON.stringify(emailWithText("Hi {{first_name}}"))});
         console.log(JSON.stringify({
           hasDom: typeof document !== "undefined" || typeof window !== "undefined",

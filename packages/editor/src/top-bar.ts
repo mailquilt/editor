@@ -16,7 +16,7 @@ export type Mode = "check" | "edit";
 export type Device = "desktop" | "phone";
 
 /** A common phone's width, below every phone media query of an email's. */
-export const PHONE_WIDTH = 375;
+export { PHONE_WIDTH } from "./canvas-layout.js";
 
 const MODES: readonly { label: StringId; mode: Mode }[] = [
   { label: "topBar.edit", mode: "edit" },

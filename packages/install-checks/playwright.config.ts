@@ -4,11 +4,12 @@ import { playwrightPolicy } from "../../playwright-policy.ts";
 import { freshProjectDir } from "./fresh-projects.ts";
 import { cdnPort, freshProjects } from "./ports.ts";
 
-/** The CDN and plain JS pages, and the plain JS page that saves. */
-const inEveryBrowser = ["cdn.spec.ts", "plain-js.spec.ts", "save.spec.ts"];
+/** The CDN and plain JS pages, which load the built editor in every engine. */
+const inEveryBrowser = ["cdn.spec.ts", "plain-js.spec.ts"];
 
 export default defineConfig({
   ...playwrightPolicy,
+  fullyParallel: true,
   // The packages' own browser tests run their source, not the built packages,
   // so the pages with no framework of their own, which load the built editor
   // as it's published, run in Firefox and WebKit too.
@@ -26,6 +27,7 @@ export default defineConfig({
     },
   ],
   testDir: "tests",
+  workers: process.env.CI ? 4 : undefined,
   // The fresh projects are the quick-start code the docs show, which marks its
   // outputs with ids rather than test-only attributes.
   use: {

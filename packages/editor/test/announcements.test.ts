@@ -1,13 +1,18 @@
 import { nothing } from "lit";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createAnnouncements } from "../src/announcements.js";
+import { createEditingActions } from "../src/editing-actions.js";
 
 const renderedWords = (region: ReturnType<typeof createAnnouncements>) => {
   const keyedResult = region.render().values[1] as {
     values: [number, { values: [string] }];
   };
   return keyedResult.values[1].values[0];
+};
+
+const nothingFn = (): undefined => {
+  // No email needed when verifying history-step announcement clearing.
 };
 
 describe(createAnnouncements, () => {
@@ -57,5 +62,87 @@ describe(createAnnouncements, () => {
     const active = region.render(true);
     expect(active.strings).toBe(suppressed.strings);
     expect(renderedWords(region)).toBe("After sheet closed.");
+  });
+
+  it("clear empties the live region silently without requesting a re-render", () => {
+    let updates = 0;
+    const region = createAnnouncements({
+      email: () => {},
+      requestUpdate: () => {
+        updates += 1;
+      },
+      text: (id) => id,
+    });
+
+    region.say("Moved to Row 1, Column 1, position 2 of 2.");
+    expect(renderedWords(region)).toBe(
+      "Moved to Row 1, Column 1, position 2 of 2."
+    );
+    expect(updates).toBe(1);
+
+    region.clear();
+    expect(updates).toBe(1);
+    expect(renderedWords(region)).toBe("");
+  });
+
+  it("clears a prior move announcement when undo steps a non-move or multi-block layout move", () => {
+    const region = createAnnouncements({
+      email: () => {},
+      requestUpdate: () => {},
+      text: (id) => id,
+    });
+    const actions = createEditingActions({
+      announcements: region,
+      apply: nothingFn,
+      drawableEmail: nothingFn,
+      drawnEmail: nothingFn,
+      email: nothingFn,
+      focus: {
+        focus: vi.fn<() => boolean>(() => true),
+        focusWhenRendered: vi.fn<() => void>(),
+        revealBlock: vi.fn<() => void>(),
+        revealRow: vi.fn<() => void>(),
+      },
+      pasteFiles: nothingFn as never,
+      selection: {
+        blockId: undefined,
+        columnId: undefined,
+        rowId: undefined,
+        select: vi.fn<() => void>(),
+        selectLanded: vi.fn<() => void>(),
+        selectRow: vi.fn<() => void>(),
+      },
+      text: (id) => id,
+    });
+
+    // Undo of a non-move operation clears the previous shown move announcement.
+    region.say("Moved to Row 1, Column 1, position 2 of 2.");
+    expect(renderedWords(region)).toBe(
+      "Moved to Row 1, Column 1, position 2 of 2."
+    );
+    actions.onOperations([]);
+    actions.historyStepped("undo");
+    expect(renderedWords(region)).toBe("");
+
+    // Undo of a layout change that moved multiple Blocks clears the live region
+    // rather than announcing a single Block.
+    region.say("The Block can't move left.");
+    expect(renderedWords(region)).toBe("The Block can't move left.");
+    actions.onOperations([
+      {
+        blockId: "b1",
+        from: { columnId: "c1", index: 0 },
+        to: { columnId: "c2", index: 0 },
+        type: "move",
+      },
+      {
+        blockId: "b2",
+        from: { columnId: "c1", index: 1 },
+        to: { columnId: "c3", index: 0 },
+        type: "move",
+      },
+    ]);
+    actions.historyStepped("undo");
+    expect(renderedWords(region)).toBe("");
   });
 });

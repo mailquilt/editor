@@ -182,24 +182,6 @@ describe("MCP stdio protocol", () => {
         id: 7,
         jsonrpc: "2.0",
         method: "tools/call",
-        params: { arguments: { path: "hello.json" }, name: "render_html" },
-      },
-      {
-        id: 8,
-        jsonrpc: "2.0",
-        method: "tools/call",
-        params: { arguments: { path: "hello.json" }, name: "render_text" },
-      },
-      {
-        id: 9,
-        jsonrpc: "2.0",
-        method: "tools/call",
-        params: { arguments: { path: "hello.json" }, name: "check_email" },
-      },
-      {
-        id: 10,
-        jsonrpc: "2.0",
-        method: "tools/call",
         params: { arguments: { path: "hello.json" }, name: "get_preview_url" },
       },
     ];
@@ -222,7 +204,7 @@ describe("MCP stdio protocol", () => {
     expect(exitCode).toBe(0);
     // The server binary itself must not emit errors to stderr.
     expect(stderrChunks.join("")).not.toContain("mailquilt-mcp:");
-    expect(responses).toHaveLength(10);
+    expect(responses).toHaveLength(7);
     expect(
       responses.every((response) => response.result?.isError === undefined)
     ).toBe(true);

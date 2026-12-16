@@ -15,7 +15,7 @@ import {
   ROW_LAYOUTS,
 } from "@mailquilt/core";
 import { GMAIL_CLIP_BYTES } from "@mailquilt/renderer/internal";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { createMcpServer } from "../src/index.js";
 import type { McpToolResult } from "../src/index.js";
@@ -395,15 +395,7 @@ describe("@mailquilt/mcp tools", () => {
 
   it("get_preview_url returns dev URL when configured, instructions when absent, and rejects traversal", async () => {
     const root = createTempDir();
-    const previous = process.env.MAILQUILT_DEV_URL;
-    delete process.env.MAILQUILT_DEV_URL;
-    onTestFinished(() => {
-      if (previous === undefined) {
-        delete process.env.MAILQUILT_DEV_URL;
-      } else {
-        process.env.MAILQUILT_DEV_URL = previous;
-      }
-    });
+    vi.stubEnv("MAILQUILT_DEV_URL", "");
 
     const inactive = await createMcpServer({ root }).callTool(
       "get_preview_url"

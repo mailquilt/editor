@@ -16,6 +16,7 @@ import type {
   MailquiltShell,
 } from "../src/index.js";
 import {
+  boxOf,
   canvas,
   currentValue,
   emailWith,
@@ -66,124 +67,132 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     await expect(canvas(page).getByTestId("comments-panel")).toHaveCount(0);
   });
 
-  test("syncs two live <mailquilt-editor> editors via subscribeOperations(ops, meta) + applyRemote() with undo isolation and focus preservation", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
-    await setEmail(page, [[["First paragraph", "Second paragraph"]]]);
+  test(
+    "syncs two live <mailquilt-editor> editors via subscribeOperations(ops, meta) + applyRemote() with undo isolation and focus preservation",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await openTestPage(page);
+      await setEmail(page, [[["First paragraph", "Second paragraph"]]]);
 
-    const initial = (await currentValue(page)) as BlocksDocument;
-    const block1Id = initial.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
-    const block2Id = initial.rows[0]?.columns[0]?.blocks[1]?.id ?? "";
+      const initial = (await currentValue(page)) as BlocksDocument;
+      const block1Id = initial.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+      const block2Id = initial.rows[0]?.columns[0]?.blocks[1]?.id ?? "";
 
-    // Mount a second <mailquilt-editor> peer on the page and bridge them with ChangeMeta.
-    await page.evaluate((doc) => {
-      const a = document.querySelector("mailquilt-editor") as MailquiltEditor;
-      const b = document.createElement("mailquilt-editor") as MailquiltEditor;
-      b.id = "peer-b";
-      b.value = structuredClone(doc);
-      document.body.append(b);
-
-      const originsA: string[] = [];
-      const originsB: string[] = [];
-      (window as unknown as Record<string, unknown>).__collabLog = {
-        originsA,
-        originsB,
-      };
-
-      a.subscribeOperations((ops: readonly Operation[], meta: ChangeMeta) => {
-        originsA.push(meta.origin);
-        if (meta.origin !== "remote") {
-          b.applyRemote(ops);
-        }
-      });
-      b.subscribeOperations((ops: readonly Operation[], meta: ChangeMeta) => {
-        originsB.push(meta.origin);
-        if (meta.origin !== "remote") {
-          a.applyRemote(ops);
-        }
-      });
-    }, initial);
-
-    await settle(page);
-
-    // Focus Block 1 in editor A before a remote edit arrives on Block 2 from editor B.
-    await textBlock(page).nth(0).click();
-    await expect(textBlock(page).nth(0)).toBeFocused();
-
-    // Editor B edits Block 2 -> syncs remotely to Editor A without stealing focus from Block 1.
-    await page.evaluate(
-      ({ b2Id, content }) => {
-        const b = document.querySelector("#peer-b") as MailquiltEditor;
-        b.apply({
-          blockId: b2Id,
-          props: { content },
-          type: "updateBlockProps",
-        });
-      },
-      { b2Id: block2Id, content: docWith("Remote update on block 2") }
-    );
-
-    await expect(textBlock(page).nth(1)).toHaveText("Remote update on block 2");
-    await expect(textBlock(page).nth(0)).toBeFocused();
-
-    // Editor A edits Block 1 locally, then presses Undo: only A's edit reverts, B's remote edit stays!
-    await page.evaluate(
-      ({ b1Id, content }) => {
+      // Mount a second <mailquilt-editor> peer on the page and bridge them with ChangeMeta.
+      await page.evaluate((doc) => {
         const a = document.querySelector("mailquilt-editor") as MailquiltEditor;
-        a.apply({
-          blockId: b1Id,
-          props: { content },
-          type: "updateBlockProps",
+        const b = document.createElement("mailquilt-editor") as MailquiltEditor;
+        b.id = "peer-b";
+        b.value = structuredClone(doc);
+        document.body.append(b);
+
+        const originsA: string[] = [];
+        const originsB: string[] = [];
+        (window as unknown as Record<string, unknown>).__collabLog = {
+          originsA,
+          originsB,
+        };
+
+        a.subscribeOperations((ops: readonly Operation[], meta: ChangeMeta) => {
+          originsA.push(meta.origin);
+          if (meta.origin !== "remote") {
+            b.applyRemote(ops);
+          }
         });
-      },
-      { b1Id: block1Id, content: docWith("Local edit on block 1") }
-    );
-    await expect(textBlock(page).nth(0)).toHaveText("Local edit on block 1");
+        b.subscribeOperations((ops: readonly Operation[], meta: ChangeMeta) => {
+          originsB.push(meta.origin);
+          if (meta.origin !== "remote") {
+            a.applyRemote(ops);
+          }
+        });
+      }, initial);
 
-    await textBlock(page).nth(0).click();
-    await undoByKey(page);
+      await settle(page);
 
-    await expect(textBlock(page).nth(0)).toHaveText("First paragraph");
-    await expect(textBlock(page).nth(1)).toHaveText("Remote update on block 2");
+      // Focus Block 1 in editor A before a remote edit arrives on Block 2 from editor B.
+      await textBlock(page).nth(0).click();
+      await expect(textBlock(page).nth(0)).toBeFocused();
 
-    // Verify no echo loops occurred in ChangeMeta origins.
-    const log = await page.evaluate(
-      () =>
-        (window as unknown as Record<string, unknown>).__collabLog as {
-          originsA: string[];
-          originsB: string[];
-        }
-    );
-    expect(log.originsA).toStrictEqual(["remote", "local", "undo"]);
-    expect(log.originsB).toStrictEqual(["local", "remote", "remote"]);
-
-    // Remove peer B before checking Full HTML Mode on the main editor.
-    await page.evaluate(() => {
-      document.querySelector("#peer-b")?.remove();
-    });
-
-    // Verify applyRemote() also works in Full HTML Mode.
-    const htmlDoc = createHtmlEmail({ html: "<p>Initial HTML</p>" });
-    await setValue(page, htmlDoc);
-    const htmlRemoteResult = await canvas(page).evaluate((el) =>
-      (el as MailquiltEditor).applyRemote([
-        {
-          html: "<p>Synced remote HTML</p>",
-          previousHtml: "<p>Initial HTML</p>",
-          type: "setHtml",
+      // Editor B edits Block 2 -> syncs remotely to Editor A without stealing focus from Block 1.
+      await page.evaluate(
+        ({ b2Id, content }) => {
+          const b = document.querySelector("#peer-b") as MailquiltEditor;
+          b.apply({
+            blockId: b2Id,
+            props: { content },
+            type: "updateBlockProps",
+          });
         },
-      ])
-    );
-    expect(htmlRemoteResult).toStrictEqual({ appliedCount: 1, ok: true });
-    const updatedHtml = await canvas(page).evaluate(
-      (el) => (el as MailquiltEditor).value
-    );
-    expect(updatedHtml?.kind === "html" ? updatedHtml.html : "").toBe(
-      "<p>Synced remote HTML</p>"
-    );
-  });
+        { b2Id: block2Id, content: docWith("Remote update on block 2") }
+      );
+
+      await expect(textBlock(page).nth(1)).toHaveText(
+        "Remote update on block 2"
+      );
+      await expect(textBlock(page).nth(0)).toBeFocused();
+
+      // Editor A edits Block 1 locally, then presses Undo: only A's edit reverts, B's remote edit stays!
+      await page.evaluate(
+        ({ b1Id, content }) => {
+          const a = document.querySelector(
+            "mailquilt-editor"
+          ) as MailquiltEditor;
+          a.apply({
+            blockId: b1Id,
+            props: { content },
+            type: "updateBlockProps",
+          });
+        },
+        { b1Id: block1Id, content: docWith("Local edit on block 1") }
+      );
+      await expect(textBlock(page).nth(0)).toHaveText("Local edit on block 1");
+
+      await textBlock(page).nth(0).click();
+      await undoByKey(page);
+
+      await expect(textBlock(page).nth(0)).toHaveText("First paragraph");
+      await expect(textBlock(page).nth(1)).toHaveText(
+        "Remote update on block 2"
+      );
+
+      // Verify no echo loops occurred in ChangeMeta origins.
+      const log = await page.evaluate(
+        () =>
+          (window as unknown as Record<string, unknown>).__collabLog as {
+            originsA: string[];
+            originsB: string[];
+          }
+      );
+      expect(log.originsA).toStrictEqual(["remote", "local", "undo"]);
+      expect(log.originsB).toStrictEqual(["local", "remote", "remote"]);
+
+      // Remove peer B before checking Full HTML Mode on the main editor.
+      await page.evaluate(() => {
+        document.querySelector("#peer-b")?.remove();
+      });
+
+      // Verify applyRemote() also works in Full HTML Mode.
+      const htmlDoc = createHtmlEmail({ html: "<p>Initial HTML</p>" });
+      await setValue(page, htmlDoc);
+      const htmlRemoteResult = await canvas(page).evaluate((el) =>
+        (el as MailquiltEditor).applyRemote([
+          {
+            html: "<p>Synced remote HTML</p>",
+            previousHtml: "<p>Initial HTML</p>",
+            type: "setHtml",
+          },
+        ])
+      );
+      expect(htmlRemoteResult).toStrictEqual({ appliedCount: 1, ok: true });
+      const updatedHtml = await canvas(page).evaluate(
+        (el) => (el as MailquiltEditor).value
+      );
+      expect(updatedHtml?.kind === "html" ? updatedHtml.html : "").toBe(
+        "<p>Synced remote HTML</p>"
+      );
+    }
+  );
 
   test("renders live presence stack, Collaborators popover click-to-jump, WCAG-contrasted canvas pills, setPresence(), and mq-presence events", async ({
     page,
@@ -563,274 +572,218 @@ test.describe("Multiplayer presence, comments & collaboration (0.11.0)", () => {
     await expect(toggle).toBeFocused();
   });
 
-  test("works cleanly on phones (390px and 320px) with bottom sheets, zero overflow, and axe-core pass", async ({
-    page,
-  }) => {
-    await page.setViewportSize(PHONE);
-    await page.goto("/shell.html");
-    await page.evaluate(() => {
-      const frame = document.querySelector<HTMLElement>(
-        '[data-testid="frame"]'
-      );
-      if (frame) {
-        frame.style.width = "100%";
-        frame.style.height = "100vh";
-      }
-    });
-    const shellEl = page.locator("mailquilt-shell");
-    const email = emailWith([[["Phone review email"]]]);
-    const block1Id = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
-
-    await shellEl.evaluate(
-      (el, { b1Id, doc }) => {
-        const editor = el as MailquiltShell;
-        editor.value = doc;
-        editor.presence = [
-          {
-            color: "#2563eb",
-            name: "Maya Lin",
-            target: { blockId: b1Id, type: "block" },
-            userId: "u-maya",
-          },
-        ];
-        editor.comments = [
-          {
-            id: "t-phone",
-            messages: [
-              {
-                author: { color: "#2563eb", id: "u-maya", name: "Maya Lin" },
-                body: "Check mobile font size.",
-                createdAt: new Date().toISOString(),
-                id: "m-phone",
-              },
-            ],
-            resolved: false,
-            target: { blockId: b1Id, type: "block" },
-          },
-        ];
-        editor.createComment = () => {};
-      },
-      { b1Id: block1Id, doc: email }
-    );
-    await settle(page);
-
-    // Verify no horizontal overflow at 390px.
-    const overflow390 = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth >
-        document.documentElement.clientWidth
-    );
-    expect(overflow390).toBe(false);
-
-    // Open Comments bottom sheet and verify >= 16px textarea + axe-core in light & dark.
-    await shellEl.getByTestId("comments-toggle").click();
-    const sheet = shellEl.getByTestId("comments-sheet");
-    await expect(sheet).toBeVisible();
-    const fontSize = await sheet
-      .getByTestId("comment-new-input")
-      .evaluate((el) =>
-        Number(getComputedStyle(el).fontSize.replace("px", ""))
-      );
-    expect(fontSize).toBeGreaterThanOrEqual(16);
-    await checkAxe(page, "mailquilt-shell");
-
-    await shellEl.evaluate((el) => {
-      (el as MailquiltShell).theme = "dark";
-    });
-    await checkAxe(page, "mailquilt-shell");
-    await shellEl.evaluate((el) => {
-      (el as MailquiltShell).theme = "light";
-    });
-
-    // Closing Comments sheet returns focus to the top-bar Comments button.
-    await sheet.getByRole("button", { name: "Done" }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(shellEl.getByTestId("comments-toggle")).toBeFocused();
-
-    // Open top menu -> Collaborators bottom sheet -> Done restores focus to top menu button.
-    await shellEl.locator('[data-place="topMenuButton"]').click();
-    await shellEl.getByTestId("phone-collaborators-item").click();
-    const presenceSheet = shellEl.getByTestId("presence-sheet");
-    await expect(presenceSheet).toBeVisible();
-    await checkAxe(page, "mailquilt-shell");
-
-    await presenceSheet.getByRole("button", { name: "Done" }).click();
-    await expect(presenceSheet).toHaveCount(0);
-    await expect(shellEl.locator('[data-place="topMenuButton"]')).toBeFocused();
-
-    // Narrow 320px phone check: zero horizontal overflow across full viewport.
-    await page.setViewportSize(NARROW_PHONE);
-    await settle(page);
-    const overflow320 = await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth >
-        document.documentElement.clientWidth
-    );
-    expect(overflow320).toBe(false);
-
-    // Tablet 768px check: Shell top bar keeps Export and More completely inside viewport.
-    await page.setViewportSize({ height: 900, width: 768 });
-    await settle(page);
-    const exportBox = await shellEl
-      .getByRole("button", { name: "Export" })
-      .boundingBox();
-    expect(exportBox).not.toBeNull();
-    expect(
-      (exportBox?.x ?? 9999) + (exportBox?.width ?? 9999)
-    ).toBeLessThanOrEqual(768);
-  });
-
-  test("mounts richTextPlugins ProseMirror seam with managesRemoteSync and destroy() lifecycle", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
-    await setEmail(page, [[["Plugin target text"]]]);
-    const doc = (await currentValue(page)) as BlocksDocument;
-    const blockId = doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
-
-    // Attach a real ProseMirror Plugin that decorates the view and marks managesRemoteSync: true.
-    const mountedInfo = await canvas(page).evaluate(async (el) => {
-      const { Decoration, DecorationSet, Plugin } = (
-        window as unknown as Record<string, unknown>
-      ).__prosemirrorTest as {
-        Decoration: typeof import("prosemirror-view").Decoration;
-        DecorationSet: typeof import("prosemirror-view").DecorationSet;
-        Plugin: typeof import("prosemirror-state").Plugin;
-      };
-      const editor = el as MailquiltEditor;
-      const calls: {
-        blockId: string;
-        blockType: string;
-        destroyed: boolean;
-      }[] = [];
-      (window as unknown as Record<string, unknown>).__pluginCalls = calls;
-
-      editor.richTextPlugins = ({ blockId: id, blockType }) => {
-        const record = { blockId: id, blockType, destroyed: false };
-        calls.push(record);
-        const plugin = new Plugin({
-          props: {
-            decorations: (state) =>
-              DecorationSet.create(state.doc, [
-                Decoration.node(0, state.doc.content.size, {
-                  "data-custom-pm-plugin": id,
-                }),
-              ]),
-          },
-        });
-        return {
-          destroy: () => {
-            record.destroyed = true;
-          },
-          managesRemoteSync: true,
-          plugins: [plugin],
-        };
-      };
-      await editor.updateComplete;
-      return calls;
-    });
-
-    expect(mountedInfo).toStrictEqual([
-      { blockId, blockType: "text", destroyed: false },
-    ]);
-
-    // Verify ProseMirror plugin decoration is live in the DOM.
-    await expect(
-      canvas(page).locator(`[data-custom-pm-plugin="${blockId}"]`)
-    ).toHaveCount(1);
-
-    // Because managesRemoteSync is true, applyRemote() updates document JSON without clobbering the ProseMirror DOM.
-    await canvas(page).evaluate(
-      (el, { bId, next }) => {
-        const editor = el as MailquiltEditor;
-        const current = editor.value as BlocksDocument;
-        const prev = current.rows[0]?.columns[0]?.blocks[0];
-        if (prev && prev.type === "text") {
-          editor.applyRemote([
-            {
-              blockId: bId,
-              previousProps: { content: prev.props.content },
-              props: { content: next },
-              type: "setProps",
-            },
-          ]);
+  test(
+    "works cleanly on phones (390px and 320px) with bottom sheets, zero overflow, and axe-core pass",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      await page.goto("/shell.html");
+      await page.evaluate(() => {
+        const frame = document.querySelector<HTMLElement>(
+          '[data-testid="frame"]'
+        );
+        if (frame) {
+          frame.style.width = "100%";
+          frame.style.height = "100vh";
         }
-      },
-      { bId: blockId, next: docWith("Overwritten remotely") }
-    );
-    await expect(textBlock(page).nth(0)).toHaveText("Plugin target text");
-
-    // Clearing richTextPlugins destroys the plugin binding cleanly.
-    const destroyed = await canvas(page).evaluate(async (el) => {
-      const editor = el as MailquiltEditor;
-      editor.richTextPlugins = undefined;
-      await editor.updateComplete;
-      return (
-        (window as unknown as Record<string, unknown>).__pluginCalls as {
-          destroyed: boolean;
-        }[]
-      )[0]?.destroyed;
-    });
-    expect(destroyed).toBe(true);
-  });
-
-  test("forwards collaboration APIs and presence events on <mailquilt-shell>", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP);
-    await page.goto("/shell.html");
-    const shell = page.locator("mailquilt-shell");
-    const email = emailWith([[["Shell collab"]]]);
-
-    const result = await shell.evaluate(async (el, doc) => {
-      const s = el as MailquiltShell;
-      let sawPresence = false;
-      const origins: string[] = [];
-      s.addEventListener("mq-presence", () => {
-        sawPresence = true;
       });
-      s.subscribeOperations((_ops, meta) => {
-        origins.push(meta.origin);
-      });
-      s.value = doc;
-      s.setPresence("u-peer", { color: "#2563eb", name: "Shell Peer" });
-      const block = doc.rows[0]?.columns[0]?.blocks[0];
-      if (block) {
-        s.select({ blockId: block.id });
-      }
-      await s.updateComplete;
-      const inner = s.shadowRoot?.querySelector("mailquilt-editor") as
-        | MailquiltEditor
-        | undefined;
-      await inner?.updateComplete;
-      const remote =
-        block && block.type === "text"
-          ? s.applyRemote([
-              {
-                blockId: block.id,
-                previousProps: { content: block.props.content },
-                props: {
-                  content: {
-                    content: [
-                      {
-                        content: [{ text: "Remote via shell", type: "text" }],
-                        type: "paragraph",
-                      },
-                    ],
-                    type: "doc",
-                  },
+      const shellEl = page.locator("mailquilt-shell");
+      const email = emailWith([[["Phone review email"]]]);
+      const block1Id = email.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+
+      await shellEl.evaluate(
+        (el, { b1Id, doc }) => {
+          const editor = el as MailquiltShell;
+          editor.value = doc;
+          editor.presence = [
+            {
+              color: "#2563eb",
+              name: "Maya Lin",
+              target: { blockId: b1Id, type: "block" },
+              userId: "u-maya",
+            },
+          ];
+          editor.comments = [
+            {
+              id: "t-phone",
+              messages: [
+                {
+                  author: { color: "#2563eb", id: "u-maya", name: "Maya Lin" },
+                  body: "Check mobile font size.",
+                  createdAt: new Date().toISOString(),
+                  id: "m-phone",
                 },
+              ],
+              resolved: false,
+              target: { blockId: b1Id, type: "block" },
+            },
+          ];
+          editor.createComment = () => {};
+        },
+        { b1Id: block1Id, doc: email }
+      );
+      await settle(page);
+
+      // Verify no horizontal overflow at 390px.
+      const overflow390 = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth
+      );
+      expect(overflow390).toBe(false);
+
+      // Open Comments bottom sheet and verify >= 16px textarea + axe-core in light & dark.
+      await shellEl.getByTestId("comments-toggle").click();
+      const sheet = shellEl.getByTestId("comments-sheet");
+      await expect(sheet).toBeVisible();
+      const fontSize = await sheet
+        .getByTestId("comment-new-input")
+        .evaluate((el) =>
+          Number(getComputedStyle(el).fontSize.replace("px", ""))
+        );
+      expect(fontSize).toBeGreaterThanOrEqual(16);
+      await checkAxe(page, "mailquilt-shell");
+
+      await shellEl.evaluate((el) => {
+        (el as MailquiltShell).theme = "dark";
+      });
+      await checkAxe(page, "mailquilt-shell");
+      await shellEl.evaluate((el) => {
+        (el as MailquiltShell).theme = "light";
+      });
+
+      // Closing Comments sheet returns focus to the top-bar Comments button.
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(shellEl.getByTestId("comments-toggle")).toBeFocused();
+
+      // Open top menu -> Collaborators bottom sheet -> Done restores focus to top menu button.
+      await shellEl.locator('[data-place="topMenuButton"]').click();
+      await shellEl.getByTestId("phone-collaborators-item").click();
+      const presenceSheet = shellEl.getByTestId("presence-sheet");
+      await expect(presenceSheet).toBeVisible();
+      await checkAxe(page, "mailquilt-shell");
+
+      await presenceSheet.getByRole("button", { name: "Done" }).click();
+      await expect(presenceSheet).toHaveCount(0);
+      await expect(
+        shellEl.locator('[data-place="topMenuButton"]')
+      ).toBeFocused();
+
+      // Narrow 320px phone check: zero horizontal overflow across full viewport.
+      await page.setViewportSize(NARROW_PHONE);
+      await settle(page);
+      const overflow320 = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth
+      );
+      expect(overflow320).toBe(false);
+
+      // Tablet 768px check: Shell top bar keeps Export and More completely inside viewport.
+      await page.setViewportSize({ height: 900, width: 768 });
+      await settle(page);
+      const exportBox = await boxOf(
+        shellEl.getByRole("button", { name: "Export" })
+      );
+      expect(exportBox.x + exportBox.width).toBeLessThanOrEqual(768);
+    }
+  );
+
+  test(
+    "mounts richTextPlugins ProseMirror seam with managesRemoteSync and destroy() lifecycle",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await openTestPage(page);
+      await setEmail(page, [[["Plugin target text"]]]);
+      const doc = (await currentValue(page)) as BlocksDocument;
+      const blockId = doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
+
+      // Attach a real ProseMirror Plugin that decorates the view and marks managesRemoteSync: true.
+      const mountedInfo = await canvas(page).evaluate(async (el) => {
+        const { Decoration, DecorationSet, Plugin } = (
+          window as unknown as Record<string, unknown>
+        ).__prosemirrorTest as {
+          Decoration: typeof import("prosemirror-view").Decoration;
+          DecorationSet: typeof import("prosemirror-view").DecorationSet;
+          Plugin: typeof import("prosemirror-state").Plugin;
+        };
+        const editor = el as MailquiltEditor;
+        const calls: {
+          blockId: string;
+          blockType: string;
+          destroyed: boolean;
+        }[] = [];
+        (window as unknown as Record<string, unknown>).__pluginCalls = calls;
+
+        editor.richTextPlugins = ({ blockId: id, blockType }) => {
+          const record = { blockId: id, blockType, destroyed: false };
+          calls.push(record);
+          const plugin = new Plugin({
+            props: {
+              decorations: (state) =>
+                DecorationSet.create(state.doc, [
+                  Decoration.node(0, state.doc.content.size, {
+                    "data-custom-pm-plugin": id,
+                  }),
+                ]),
+            },
+          });
+          return {
+            destroy: () => {
+              record.destroyed = true;
+            },
+            managesRemoteSync: true,
+            plugins: [plugin],
+          };
+        };
+        await editor.updateComplete;
+        return calls;
+      });
+
+      expect(mountedInfo).toStrictEqual([
+        { blockId, blockType: "text", destroyed: false },
+      ]);
+
+      // Verify ProseMirror plugin decoration is live in the DOM.
+      await expect(
+        canvas(page).locator(`[data-custom-pm-plugin="${blockId}"]`)
+      ).toHaveCount(1);
+
+      // Because managesRemoteSync is true, applyRemote() updates document JSON without clobbering the ProseMirror DOM.
+      await canvas(page).evaluate(
+        (el, { bId, next }) => {
+          const editor = el as MailquiltEditor;
+          const current = editor.value as BlocksDocument;
+          const prev = current.rows[0]?.columns[0]?.blocks[0];
+          if (prev && prev.type === "text") {
+            editor.applyRemote([
+              {
+                blockId: bId,
+                previousProps: { content: prev.props.content },
+                props: { content: next },
                 type: "setProps",
               },
-            ])
-          : { code: "invalidOperation", ok: false, reason: "no block" };
-      return { origins, remote, sawPresence };
-    }, email);
+            ]);
+          }
+        },
+        { bId: blockId, next: docWith("Overwritten remotely") }
+      );
+      await expect(textBlock(page).nth(0)).toHaveText("Plugin target text");
 
-    expect(result.remote).toStrictEqual({ appliedCount: 1, ok: true });
-    expect(result.origins).toStrictEqual(["remote"]);
-    expect(result.sawPresence).toBe(true);
-    await expect(shell.getByTestId("presence-stack")).toBeVisible();
-  });
+      // Clearing richTextPlugins destroys the plugin binding cleanly.
+      const destroyed = await canvas(page).evaluate(async (el) => {
+        const editor = el as MailquiltEditor;
+        editor.richTextPlugins = undefined;
+        await editor.updateComplete;
+        return (
+          (window as unknown as Record<string, unknown>).__pluginCalls as {
+            destroyed: boolean;
+          }[]
+        )[0]?.destroyed;
+      });
+      expect(destroyed).toBe(true);
+    }
+  );
 });

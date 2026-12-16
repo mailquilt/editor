@@ -1,7 +1,5 @@
 import type { EmailSettings } from "@mailquilt/core";
 
-import { ROWS_LIST_WIDTH_PX } from "./rows-list.js";
-import { PHONE_WIDTH } from "./top-bar.js";
 import type { Device } from "./top-bar.js";
 
 /**
@@ -10,6 +8,12 @@ import type { Device } from "./top-bar.js";
  * Rows list is shown. The element observes its width, and draws what this
  * says.
  */
+
+/** A common phone's width, below every phone media query of an email's. */
+export const PHONE_WIDTH = 375;
+
+/** The expanded Rows list's width. */
+export const ROWS_LIST_WIDTH_PX = 232;
 
 /** Narrower than this, the editor is laid out for a phone. */
 export const PHONE_LAYOUT_WIDTH = 640;

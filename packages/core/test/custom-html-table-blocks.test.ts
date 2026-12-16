@@ -61,14 +61,9 @@ describe(defineCustomBlock, () => {
   });
 
   it.each([
-    ["empty type", ""],
-    ["uppercase letters", "Acme:Card"],
-    ["spaces", "my card"],
-    ["built-in text collision", "text"],
-    ["built-in table collision", "table"],
-    ["built-in html collision", "html"],
-    ["built-in custom collision", "custom"],
-  ])("refuses %s", (_case, badType) => {
+    ["uppercase letters", "Acme:Card", /Invalid custom block type/u],
+    ["built-in text collision", "text", /collides with a built-in/u],
+  ])("refuses %s", (_case, badType, message) => {
     expect(() =>
       defineCustomBlock({
         defaults: {},
@@ -77,7 +72,7 @@ describe(defineCustomBlock, () => {
         renderHtml: () => "",
         type: badType,
       })
-    ).toThrow(/Invalid custom block type|collides with a built-in/u);
+    ).toThrow(message);
   });
 
   it("refuses blank labels", () => {

@@ -52,150 +52,154 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     );
   });
 
-  test("switches Blocks → HTML, edits in lazy-loaded HTML code editor with live preview, Undo/Redo, Settings popover, Check Studio, and lossless Restore", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).allowHtmlMode = true;
-    });
+  test(
+    "switches Blocks → HTML, edits in lazy-loaded HTML code editor with live preview, Undo/Redo, Settings popover, Check Studio, and lossless Restore",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await openTestPage(page);
+      await canvas(page).evaluate((el) => {
+        (el as MailquiltEditor).allowHtmlMode = true;
+      });
 
-    const switchBtn = canvas(page).getByTestId("switch-to-html");
-    await expect(switchBtn).toBeVisible();
-    await switchBtn.click();
+      const switchBtn = canvas(page).getByTestId("switch-to-html");
+      await expect(switchBtn).toBeVisible();
+      await switchBtn.click();
 
-    // Paper-native confirmation modal opens with snapshot note
-    const switchDialog = canvas(page).getByTestId("html-switch-dialog");
-    await expect(switchDialog).toBeVisible();
-    await expect(switchDialog).toContainText("Switch to HTML mode?");
-    await checkAxe(page);
+      // Paper-native confirmation modal opens with snapshot note
+      const switchDialog = canvas(page).getByTestId("html-switch-dialog");
+      await expect(switchDialog).toBeVisible();
+      await expect(switchDialog).toContainText("Switch to HTML mode?");
+      await checkAxe(page);
 
-    await switchDialog.locator('[data-action="html-switch-confirm"]').click();
-    await expect(switchDialog).toHaveCount(0);
+      await switchDialog.locator('[data-action="html-switch-confirm"]').click();
+      await expect(switchDialog).toHaveCount(0);
 
-    // Floating Studio Split renders with CodeMirror 6 and sandboxed preview
-    const workspace = canvas(page).getByTestId("html-mode-workspace");
-    await expect(workspace).toBeVisible();
-    const cmEditor = canvas(page).getByTestId("html-code-editor");
-    await expect(cmEditor).toBeVisible();
+      // Floating Studio Split renders with CodeMirror 6 and sandboxed preview
+      const workspace = canvas(page).getByTestId("html-mode-workspace");
+      await expect(workspace).toBeVisible();
+      const cmEditor = canvas(page).getByTestId("html-code-editor");
+      await expect(cmEditor).toBeVisible();
 
-    const iframe = canvas(page).getByTestId("html-preview-iframe");
-    await expect(iframe).toHaveAttribute("sandbox", "allow-same-origin");
-    await expect(iframe).toHaveAttribute("srcdoc", /Hello/u);
+      const iframe = canvas(page).getByTestId("html-preview-iframe");
+      await expect(iframe).toHaveAttribute("sandbox", "allow-same-origin");
+      await expect(iframe).toHaveAttribute("srcdoc", /Hello/u);
 
-    // Verify document is Format v7 HtmlDocument with previousBlocks snapshot
-    const switchedDoc = await canvas(page).evaluate(
-      (el) => (el as MailquiltEditor).value
-    );
-    expect(switchedDoc?.kind).toBe("html");
-    expect(
-      switchedDoc?.kind === "html" ? switchedDoc.previousBlocks : undefined
-    ).toBeDefined();
+      // Verify document is Format v7 HtmlDocument with previousBlocks snapshot
+      const switchedDoc = await canvas(page).evaluate(
+        (el) => (el as MailquiltEditor).value
+      );
+      expect(switchedDoc?.kind).toBe("html");
+      expect(
+        switchedDoc?.kind === "html" ? switchedDoc.previousBlocks : undefined
+      ).toBeDefined();
 
-    // Edit inside CodeMirror 6 -> updates value & live preview
-    await cmEditor.click();
-    await page.keyboard.press("ControlOrMeta+a");
-    await page.keyboard.insertText(
-      "<!doctype html><html><body><h1>Updated {{first_name}}</h1></body></html>"
-    );
-    await expect
-      .poll(async () => {
-        const doc = await canvas(page).evaluate(
-          (el) => (el as MailquiltEditor).value
-        );
-        return doc?.kind === "html" ? doc.html : "";
-      })
-      .toContain("Updated {{first_name}}");
-    await expect(iframe).toHaveAttribute(
-      "srcdoc",
-      /Updated \{\{first_name\}\}/u
-    );
+      // Edit inside CodeMirror 6 -> updates value & live preview
+      await cmEditor.click();
+      await page.keyboard.press("ControlOrMeta+a");
+      await page.keyboard.insertText(
+        "<!doctype html><html><body><h1>Updated {{first_name}}</h1></body></html>"
+      );
+      await expect
+        .poll(async () => {
+          const doc = await canvas(page).evaluate(
+            (el) => (el as MailquiltEditor).value
+          );
+          return doc?.kind === "html" ? doc.html : "";
+        })
+        .toContain("Updated {{first_name}}");
+      await expect(iframe).toHaveAttribute(
+        "srcdoc",
+        /Updated \{\{first_name\}\}/u
+      );
 
-    // Undo / Redo via top bar works through HtmlEditor history
-    const undoBtn = canvas(page).getByRole("button", { name: "Undo" });
-    const redoBtn = canvas(page).getByRole("button", { name: "Redo" });
-    await expect(undoBtn).toBeEnabled();
-    await undoBtn.click();
-    await expect
-      .poll(async () => {
-        const doc = await canvas(page).evaluate(
-          (el) => (el as MailquiltEditor).value
-        );
-        return doc?.kind === "html" ? doc.html : "";
-      })
-      .not.toContain("Updated {{first_name}}");
-    await expect(redoBtn).toBeEnabled();
-    await redoBtn.click();
-    await expect
-      .poll(async () => {
-        const doc = await canvas(page).evaluate(
-          (el) => (el as MailquiltEditor).value
-        );
-        return doc?.kind === "html" ? doc.html : "";
-      })
-      .toContain("Updated {{first_name}}");
+      // Undo / Redo via top bar works through HtmlEditor history
+      const undoBtn = canvas(page).getByRole("button", { name: "Undo" });
+      const redoBtn = canvas(page).getByRole("button", { name: "Redo" });
+      await expect(undoBtn).toBeEnabled();
+      await undoBtn.click();
+      await expect
+        .poll(async () => {
+          const doc = await canvas(page).evaluate(
+            (el) => (el as MailquiltEditor).value
+          );
+          return doc?.kind === "html" ? doc.html : "";
+        })
+        .not.toContain("Updated {{first_name}}");
+      await expect(redoBtn).toBeEnabled();
+      await redoBtn.click();
+      await expect
+        .poll(async () => {
+          const doc = await canvas(page).evaluate(
+            (el) => (el as MailquiltEditor).value
+          );
+          return doc?.kind === "html" ? doc.html : "";
+        })
+        .toContain("Updated {{first_name}}");
 
-    // Preview toggles: Phone width & Darken simulation
-    await canvas(page).locator('[data-action="html-preview-phone"]').click();
-    await expect(
-      canvas(page).locator('.html-paper-frame[data-device="phone"]')
-    ).toBeVisible();
-    await canvas(page).locator('[data-action="html-sim-darken"]').click();
-    await expect(canvas(page).locator(".html-sim-caption")).toBeVisible();
+      // Preview toggles: Phone width & Darken simulation
+      await canvas(page).locator('[data-action="html-preview-phone"]').click();
+      await expect(
+        canvas(page).locator('.html-paper-frame[data-device="phone"]')
+      ).toBeVisible();
+      await canvas(page).locator('[data-action="html-sim-darken"]').click();
+      await expect(canvas(page).locator(".html-sim-caption")).toBeVisible();
 
-    // Keyboard resize of the split separator
-    const sep = canvas(page).getByRole("separator", {
-      name: "Resize code and preview panes",
-    });
-    const beforeVal = Number(await sep.getAttribute("aria-valuenow"));
-    await sep.focus();
-    await page.keyboard.press("ArrowRight");
-    expect(Number(await sep.getAttribute("aria-valuenow"))).toBeGreaterThan(
-      beforeVal
-    );
+      // Keyboard resize of the split separator
+      const sep = canvas(page).getByRole("separator", {
+        name: "Resize code and preview panes",
+      });
+      const beforeVal = Number(await sep.getAttribute("aria-valuenow"));
+      await sep.focus();
+      await page.keyboard.press("ArrowRight");
+      expect(Number(await sep.getAttribute("aria-valuenow"))).toBeGreaterThan(
+        beforeVal
+      );
 
-    // Anchored HTML Settings popover updates document.settings
-    await canvas(page).locator('[data-action="html-settings"]').click();
-    const popover = canvas(page).getByTestId("html-settings-popover");
-    await expect(popover).toBeVisible();
-    await popover.getByTestId("html-preheader-input").fill("Fresh roast");
-    await popover.locator('[data-action="html-dir-rtl"]').click();
-    await popover.getByTestId("html-syntax-select").selectOption("liquid");
+      // Anchored HTML Settings popover updates document.settings
+      await canvas(page).locator('[data-action="html-settings"]').click();
+      const popover = canvas(page).getByTestId("html-settings-popover");
+      await expect(popover).toBeVisible();
+      await popover.getByTestId("html-preheader-input").fill("Fresh roast");
+      await popover.locator('[data-action="html-dir-rtl"]').click();
+      await popover.getByTestId("html-syntax-select").selectOption("liquid");
 
-    const updatedSettings = await canvas(page).evaluate((el) => {
-      const doc = (el as MailquiltEditor).value;
-      return doc?.kind === "html" ? doc.settings : undefined;
-    });
-    expect(updatedSettings?.preheader).toBe("Fresh roast");
-    expect(updatedSettings?.direction).toBe("rtl");
-    expect(updatedSettings?.mergeTagSyntax).toBe("liquid");
+      const updatedSettings = await canvas(page).evaluate((el) => {
+        const doc = (el as MailquiltEditor).value;
+        return doc?.kind === "html" ? doc.settings : undefined;
+      });
+      expect(updatedSettings?.preheader).toBe("Fresh roast");
+      expect(updatedSettings?.direction).toBe("rtl");
+      expect(updatedSettings?.mergeTagSyntax).toBe("liquid");
 
-    await checkAxe(page);
+      await checkAxe(page);
 
-    // Escape closes settings popover and returns focus to Settings button
-    await page.keyboard.press("Escape");
-    await expect(popover).toHaveCount(0);
+      // Escape closes settings popover and returns focus to Settings button
+      await page.keyboard.press("Escape");
+      await expect(popover).toHaveCount(0);
 
-    // Check Studio works on HtmlDocument
-    await canvas(page).locator('[data-action="html-tab-check"]').click();
-    await expect(canvas(page).getByTestId("check-stage")).toBeVisible();
-    await checkAxe(page);
+      // Check Studio works on HtmlDocument
+      await canvas(page).locator('[data-action="html-tab-check"]').click();
+      await expect(canvas(page).getByTestId("check-stage")).toBeVisible();
+      await checkAxe(page);
 
-    // Return to Code, then Restore saved Blocks (lossless)
-    await canvas(page).locator('[data-action="html-tab-code"]').click();
-    await canvas(page).getByTestId("switch-to-blocks").click();
-    const toBlocksDialog = canvas(page).getByTestId("html-switch-dialog");
-    await expect(toBlocksDialog).toBeVisible();
-    await checkAxe(page);
+      // Return to Code, then Restore saved Blocks (lossless)
+      await canvas(page).locator('[data-action="html-tab-code"]').click();
+      await canvas(page).getByTestId("switch-to-blocks").click();
+      const toBlocksDialog = canvas(page).getByTestId("html-switch-dialog");
+      await expect(toBlocksDialog).toBeVisible();
+      await checkAxe(page);
 
-    await toBlocksDialog.locator('[data-action="html-switch-confirm"]').click();
-    await expect(toBlocksDialog).toHaveCount(0);
-    const restoredDoc = await canvas(page).evaluate(
-      (el) => (el as MailquiltEditor).value
-    );
-    expect(restoredDoc?.kind).toBe("blocks");
-  });
+      await toBlocksDialog
+        .locator('[data-action="html-switch-confirm"]')
+        .click();
+      await expect(toBlocksDialog).toHaveCount(0);
+      const restoredDoc = await canvas(page).evaluate(
+        (el) => (el as MailquiltEditor).value
+      );
+      expect(restoredDoc?.kind).toBe("blocks");
+    }
+  );
 
   test("converts HTML → Blocks via importHtml handler and passes Dark theme axe checks", async ({
     page,
@@ -256,129 +260,137 @@ test.describe("Full HTML Mode & Multi-Format Importers (0.10.0)", () => {
     await expect(moreBtn).toBeFocused();
   });
 
-  test("Phone 390px: Code / Preview / Check tabs, tactile sheets, 16px inputs, and zero axe violations in Light & Dark", async ({
-    page,
-  }) => {
-    await page.setViewportSize(PHONE);
-    await openTestPage(page);
-    await canvas(page).evaluate((el) => {
-      const mq = el as MailquiltEditor;
-      mq.allowHtmlMode = true;
-    });
-    await setValue(
-      page,
-      createHtmlEmail({
-        html: "<!doctype html><html><body><h1>Mobile HTML</h1><p>Clean phone layout.</p></body></html>",
-      })
-    );
-
-    await expect(canvas(page).getByTestId("html-code-editor")).toBeVisible();
-    await checkAxe(page);
-
-    // Switch to Preview tab on phone
-    await canvas(page).locator('[data-action="html-tab-preview"]').click();
-    await expect(canvas(page).getByTestId("html-preview-iframe")).toBeVisible();
-    await checkAxe(page);
-
-    // Back to Code tab, open Settings bottom sheet in dark theme & verify >=16px input font-size
-    await canvas(page).locator('[data-action="html-tab-code"]').click();
-    await setEditorTheme(page, "dark");
-    await canvas(page).locator('[data-action="html-settings"]').click();
-    const sheetEl = canvas(page).getByTestId("html-settings-sheet");
-    await expect(sheetEl).toBeVisible();
-    const fontSizePx = await sheetEl
-      .getByTestId("html-preheader-input")
-      .evaluate((el) =>
-        Number(getComputedStyle(el).fontSize.replace(/px$/u, ""))
-      );
-    expect(fontSizePx).toBeGreaterThanOrEqual(16);
-    await checkAxe(page);
-  });
-
-  test("Keyboard accessibility: no Tab trap in HTML top bar or CodeMirror, single-step Mod+Z undo, and popover/radiogroup focus", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP);
-    await openTestPage(page);
-    await canvas(page).evaluate((el) => {
-      const mq = el as MailquiltEditor;
-      mq.allowHtmlMode = true;
-    });
-    const baseDoc = createHtmlEmail({
-      html: "<!doctype html><html><body><p>Alpha</p></body></html>",
-    });
-    await setValue(page, baseDoc);
-
-    const codeEditor = canvas(page).getByTestId("html-code-editor");
-    await expect(codeEditor).toBeVisible();
-
-    // Top-bar HTML tabs use roving tabindex and ArrowRight activates Check without trapping Tab
-    const codeTab = canvas(page).locator('[data-action="html-tab-code"]');
-    const checkTab = canvas(page).locator('[data-action="html-tab-check"]');
-    await expect(codeTab).toHaveAttribute("tabindex", "0");
-    await expect(checkTab).toHaveAttribute("tabindex", "-1");
-
-    await codeTab.focus();
-    await page.keyboard.press("Tab");
-    const afterModeTab = await canvas(page).evaluate((el) => {
-      const active = el.shadowRoot?.activeElement;
-      return active instanceof HTMLElement ? (active.dataset.action ?? "") : "";
-    });
-    expect(afterModeTab).not.toBe("html-tab-check");
-    expect(afterModeTab).not.toBe("html-tab-code");
-
-    await codeTab.focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(checkTab).toHaveAttribute("aria-selected", "true");
-    await page.keyboard.press("ArrowLeft");
-    await expect(codeTab).toHaveAttribute("aria-selected", "true");
-
-    // Tabbing out of CodeMirror does NOT trap focus
-    await codeEditor.click();
-    await page.keyboard.press("Tab");
-    const stillInCodeMirror = await canvas(page).evaluate((el) => {
-      const active = el.shadowRoot?.activeElement;
-      return Boolean(active?.closest(".html-cm-host"));
-    });
-    expect(stillInCodeMirror).toBe(false);
-
-    // Two separate history steps -> one Mod+Z undoes ONLY one step (no double-undo)
-    await canvas(page).locator('[data-action="html-settings"]').click();
-    const preheader = canvas(page).getByTestId("html-preheader-input");
-    await expect(preheader).toBeFocused();
-    await preheader.fill("Step one");
-    await page.keyboard.press("Escape");
-    await expect(
-      canvas(page).locator('[data-action="html-settings"]')
-    ).toBeFocused();
-
-    await codeEditor.click();
-    await page.keyboard.type("<!--step2-->");
-    await expect
-      .poll(async () => {
-        const doc = await canvas(page).evaluate(
-          (el) => (el as MailquiltEditor).value
-        );
-        return doc?.kind === "html" ? doc.html : "";
-      })
-      .toContain("<!--step2-->");
-
-    const mod = process.platform === "darwin" ? "Meta" : "Control";
-    await page.keyboard.press(`${mod}+z`);
-    await expect
-      .poll(async () => {
-        const doc = await canvas(page).evaluate(
-          (el) => (el as MailquiltEditor).value
-        );
-        return doc?.kind === "html"
-          ? { html: doc.html, preheader: doc.settings.preheader }
-          : undefined;
-      })
-      .toEqual({
-        html: "<!doctype html><html><body><p>Alpha</p></body></html>",
-        preheader: "Step one",
+  test(
+    "Phone 390px: Code / Preview / Check tabs, tactile sheets, 16px inputs, and zero axe violations in Light & Dark",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      await openTestPage(page);
+      await canvas(page).evaluate((el) => {
+        const mq = el as MailquiltEditor;
+        mq.allowHtmlMode = true;
       });
-  });
+      await setValue(
+        page,
+        createHtmlEmail({
+          html: "<!doctype html><html><body><h1>Mobile HTML</h1><p>Clean phone layout.</p></body></html>",
+        })
+      );
+
+      await expect(canvas(page).getByTestId("html-code-editor")).toBeVisible();
+      await checkAxe(page);
+
+      // Switch to Preview tab on phone
+      await canvas(page).locator('[data-action="html-tab-preview"]').click();
+      await expect(
+        canvas(page).getByTestId("html-preview-iframe")
+      ).toBeVisible();
+      await checkAxe(page);
+
+      // Back to Code tab, open Settings bottom sheet in dark theme & verify >=16px input font-size
+      await canvas(page).locator('[data-action="html-tab-code"]').click();
+      await setEditorTheme(page, "dark");
+      await canvas(page).locator('[data-action="html-settings"]').click();
+      const sheetEl = canvas(page).getByTestId("html-settings-sheet");
+      await expect(sheetEl).toBeVisible();
+      const fontSizePx = await sheetEl
+        .getByTestId("html-preheader-input")
+        .evaluate((el) =>
+          Number(getComputedStyle(el).fontSize.replace(/px$/u, ""))
+        );
+      expect(fontSizePx).toBeGreaterThanOrEqual(16);
+      await checkAxe(page);
+    }
+  );
+
+  test(
+    "Keyboard accessibility: no Tab trap in HTML top bar or CodeMirror, single-step Mod+Z undo, and popover/radiogroup focus",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      await openTestPage(page);
+      await canvas(page).evaluate((el) => {
+        const mq = el as MailquiltEditor;
+        mq.allowHtmlMode = true;
+      });
+      const baseDoc = createHtmlEmail({
+        html: "<!doctype html><html><body><p>Alpha</p></body></html>",
+      });
+      await setValue(page, baseDoc);
+
+      const codeEditor = canvas(page).getByTestId("html-code-editor");
+      await expect(codeEditor).toBeVisible();
+
+      // Top-bar HTML tabs use roving tabindex and ArrowRight activates Check without trapping Tab
+      const codeTab = canvas(page).locator('[data-action="html-tab-code"]');
+      const checkTab = canvas(page).locator('[data-action="html-tab-check"]');
+      await expect(codeTab).toHaveAttribute("tabindex", "0");
+      await expect(checkTab).toHaveAttribute("tabindex", "-1");
+
+      await codeTab.focus();
+      await page.keyboard.press("Tab");
+      const afterModeTab = await canvas(page).evaluate((el) => {
+        const active = el.shadowRoot?.activeElement;
+        return active instanceof HTMLElement
+          ? (active.dataset.action ?? "")
+          : "";
+      });
+      expect(afterModeTab).not.toBe("html-tab-check");
+      expect(afterModeTab).not.toBe("html-tab-code");
+
+      await codeTab.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(checkTab).toHaveAttribute("aria-selected", "true");
+      await page.keyboard.press("ArrowLeft");
+      await expect(codeTab).toHaveAttribute("aria-selected", "true");
+
+      // Tabbing out of CodeMirror does NOT trap focus
+      await codeEditor.click();
+      await page.keyboard.press("Tab");
+      const stillInCodeMirror = await canvas(page).evaluate((el) => {
+        const active = el.shadowRoot?.activeElement;
+        return Boolean(active?.closest(".html-cm-host"));
+      });
+      expect(stillInCodeMirror).toBe(false);
+
+      // Two separate history steps -> one Mod+Z undoes ONLY one step (no double-undo)
+      await canvas(page).locator('[data-action="html-settings"]').click();
+      const preheader = canvas(page).getByTestId("html-preheader-input");
+      await expect(preheader).toBeFocused();
+      await preheader.fill("Step one");
+      await page.keyboard.press("Escape");
+      await expect(
+        canvas(page).locator('[data-action="html-settings"]')
+      ).toBeFocused();
+
+      await codeEditor.click();
+      await page.keyboard.type("<!--step2-->");
+      await expect
+        .poll(async () => {
+          const doc = await canvas(page).evaluate(
+            (el) => (el as MailquiltEditor).value
+          );
+          return doc?.kind === "html" ? doc.html : "";
+        })
+        .toContain("<!--step2-->");
+
+      const mod = process.platform === "darwin" ? "Meta" : "Control";
+      await page.keyboard.press(`${mod}+z`);
+      await expect
+        .poll(async () => {
+          const doc = await canvas(page).evaluate(
+            (el) => (el as MailquiltEditor).value
+          );
+          return doc?.kind === "html"
+            ? { html: doc.html, preheader: doc.settings.preheader }
+            : undefined;
+        })
+        .toEqual({
+          html: "<!doctype html><html><body><p>Alpha</p></body></html>",
+          preheader: "Step one",
+        });
+    }
+  );
 
   test("Read-only HtmlDocument with allowHtmlMode=false shows Preview/Check top bar without Blocks controls", async ({
     page,

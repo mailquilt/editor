@@ -36,6 +36,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
             { name: "Wash", value: "rgba(47, 84, 235, 0.1)" },
           ],
         },
+        html: "",
       });
 
       const colorProblem = problems.find(
@@ -65,6 +66,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
             { name: "Brand Rust", value: "#c2410c" },
           ],
         },
+        html: "",
       });
       expect(after.filter((item) => item.code === "brand-color")).toStrictEqual(
         []
@@ -91,6 +93,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
             { name: "Brand Navy", value: "#1e3a8a" },
           ],
         },
+        html: "",
       });
 
       const buttonProblem = problems.find(
@@ -110,6 +113,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
         brand: {
           fonts: ["Arial, Helvetica, sans-serif"],
         },
+        html: "",
       });
 
       const fontProblems = problems.filter(
@@ -127,6 +131,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       }
       const after = await checkEmail(editor.getDocument(), {
         brand: { fonts: ["Arial"] },
+        html: "",
       });
       expect(after.filter((item) => item.code === "brand-font")).toStrictEqual(
         []
@@ -159,6 +164,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
         brand: {
           disallowedWords: ["free", "free guaranteed"],
         },
+        html: "",
       });
 
       const wordProblems = problems.filter(
@@ -192,6 +198,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       });
       const cleanProblems = await checkEmail(clean, {
         brand: { disallowedWords: ["free"] },
+        html: "",
       });
       expect(
         cleanProblems.filter((item) => item.code === "brand-word")
@@ -214,6 +221,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       });
       const digitProblems = await checkEmail(digitSymbol, {
         brand: { disallowedWords: ["$100"] },
+        html: "",
       });
       expect(
         digitProblems
@@ -300,13 +308,17 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
         };
       }
 
-      const defaultProblems = await checkEmail(email);
-      const withCompat = await checkEmail(email, { compatibility: true });
+      const defaultProblems = await checkEmail(email, { html: "" });
+      const withCompat = await checkEmail(email, {
+        compatibility: true,
+        html: "",
+      });
       const advisories = withCompat.filter(
         (item) => item.code === "client-compatibility"
       );
       const gmailOnly = await checkEmail(email, {
         compatibility: { clients: ["Gmail"] },
+        html: "",
       });
       const gmailFeatures = gmailOnly
         .filter((item) => item.code === "client-compatibility")
@@ -377,7 +389,10 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
         )
       );
 
-      const problems = await checkEmail(email, { checkLinks: checker });
+      const problems = await checkEmail(email, {
+        checkLinks: checker,
+        html: "",
+      });
       expect(checker).toHaveBeenCalledOnce();
       expect(checker.mock.calls[0]?.[0]).toStrictEqual([
         "https://acme.example/ok",
@@ -406,7 +421,10 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
         type: "html",
       });
 
-      const problems = await checkEmail(email, { compatibility: true });
+      const problems = await checkEmail(email, {
+        compatibility: true,
+        html: "",
+      });
       expect(problems.map((p) => p.code)).toStrictEqual(
         expect.arrayContaining([
           "image-without-alt",
@@ -460,6 +478,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       await expect(
         checkEmail(email, {
           checkLinks: checker,
+          html: "",
           signal: controller.signal,
         })
       ).rejects.toThrow("Cancelled by user");
@@ -485,6 +504,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       });
 
       const problems = await checkEmail(email, {
+        html: "",
         rules: [
           ({ document }) => [
             {
@@ -568,6 +588,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
 
       const problems = await checkEmail(email, {
         brand: { disallowedWords: ["urgent"] },
+        html: "",
         mergeTags: [{ name: "first_name" }],
         subject: "Urgent update for {{missing_tag}} and {{broken_tag}",
       });
@@ -611,6 +632,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       });
       emptyPlain.settings.plainText = "   ";
       const emptyProblems = await checkEmail(emptyPlain, {
+        html: "",
         mergeTags: [{ name: "unsubscribe_url", unsubscribe: true }],
       });
       expect(
@@ -626,6 +648,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       });
       missingUnsubPlain.settings.plainText = "Hello! Thanks for reading.";
       const unsubProblems = await checkEmail(missingUnsubPlain, {
+        html: "",
         mergeTags: [{ name: "unsubscribe_url", unsubscribe: true }],
       });
       expect(
@@ -664,6 +687,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       }
 
       const mailchimpProblems = await checkEmail(email, {
+        html: "",
         mergeTagSyntax: "mailchimp",
       });
       expect(
@@ -673,6 +697,7 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       ).toStrictEqual(["loop", "condition"]);
 
       const liquidProblems = await checkEmail(email, {
+        html: "",
         mergeTagSyntax: "liquid",
       });
       expect(

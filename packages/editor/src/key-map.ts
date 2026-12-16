@@ -863,7 +863,7 @@ export { HEARD_FIRST, KEY_MAP, KEY_SCOPES };
 
 // As ProseMirror decides it for Bold and the other text keys, so they all agree.
 // A server importing the editor may have no navigator.
-const IS_MAC =
+const isApplePlatform = () =>
   typeof navigator === "object" &&
   /Mac|iPhone|iPod|iPad/u.test(navigator.platform);
 
@@ -956,10 +956,9 @@ const proseMirrorName = (name: string) => {
 };
 
 /** The text's keys, by ProseMirror's names, with what each does. */
-export const proseMirrorKeys = ({ apple = IS_MAC }: { apple?: boolean } = {}): [
-  string,
-  TextAction,
-][] =>
+export const proseMirrorKeys = ({
+  apple = isApplePlatform(),
+}: { apple?: boolean } = {}): [string, TextAction][] =>
   TEXT_KEYS.filter((entry) => isOnPlatform(entry, apple)).flatMap(
     ({ action, aliases = [], keys }) =>
       [...keys, ...aliases].map((name): [string, TextAction] => [
@@ -1107,7 +1106,7 @@ const bindingIn = <Of extends string>(
   entries: readonly Entry<Of>[],
   press: KeyPress,
   {
-    apple = IS_MAC,
+    apple = isApplePlatform(),
     canRedo = false,
     canUndo = false,
     dragging = false,
@@ -1268,7 +1267,10 @@ const nameAll = (names: readonly string[], apple: boolean): KeyLabel => {
 export const keyLabel = (
   scope: KeyScope,
   action: Action,
-  { apple = IS_MAC, direction }: { apple?: boolean; direction?: Direction } = {}
+  {
+    apple = isApplePlatform(),
+    direction,
+  }: { apple?: boolean; direction?: Direction } = {}
 ) =>
   nameAll(
     KEY_MAP[scope]

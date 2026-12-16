@@ -206,6 +206,53 @@ describe(createCheckFix, () => {
     );
   });
 
+  it("targets a Menu Block's color field rather than an unlabeled link for low-link-contrast", () => {
+    const email = documentWith([
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "menu1",
+                props: {
+                  color: "#999999",
+                  links: [
+                    {},
+                    { url: "https://example.com/unlabeled" },
+                    { label: "Shop", url: "https://example.com/shop" },
+                  ],
+                },
+                type: "menu",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ]);
+    const harness = makeHost(email);
+
+    harness.host.fix(
+      {
+        blockId: "menu1",
+        code: "low-link-contrast",
+        field: "color",
+        message: "Links are hard to read",
+      },
+      { title: "Links", why: "Contrast" }
+    );
+
+    expect(harness.select).toHaveBeenCalledWith({ blockId: "menu1" });
+    expect(harness.focusWhenRendered).toHaveBeenCalledWith(
+      { draftKey: blockDraftKey("menu1", "color"), on: "field" },
+      { focusVisible: true }
+    );
+  });
+
   it("focuses the Social item keyed by network for an unknown Merge Tag", () => {
     const email = documentWith([
       {

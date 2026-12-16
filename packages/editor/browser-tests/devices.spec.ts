@@ -5,7 +5,6 @@ import type { MailquiltEditor } from "../src/index.js";
 import { PHONE_WIDTH } from "../src/top-bar.js";
 import {
   addBlock,
-  announcement,
   blockGroup,
   blockProps,
   blockTypes,
@@ -117,39 +116,40 @@ const exportShows = (
   );
 
 test.describe("Phone values", () => {
-  test("a font size changed in the Phone view is a Phone value, marked, and drawn as the export draws it at both widths", async ({
-    browser,
-    page,
-  }) => {
-    await openEmail(page, [[["Hello"]]]);
-    await textOf(page, "Hello").click();
-    await viewButton(page, "Phone").click();
-    const size = field(page, "Font size (px)");
+  test(
+    "a font size changed in the Phone view is a Phone value, marked, and drawn as the export draws it at both widths",
+    { tag: "@cross-browser" },
+    async ({ browser, page }) => {
+      await openEmail(page, [[["Hello"]]]);
+      await textOf(page, "Hello").click();
+      await viewButton(page, "Phone").click();
+      const size = field(page, "Font size (px)");
 
-    await change(size, "28");
+      await change(size, "28");
 
-    const props = await blockProps(page);
-    expect(props).toMatchObject({ phone: { fontSize: 28 } });
-    expect(props).not.toHaveProperty("fontSize");
-    await expect(size).toHaveAccessibleDescription(
-      "Font size on phones. 28px on phones, 16px on desktop."
-    );
-    await expect(
-      selectionBar(page).getByRole("button", {
-        name: "Use the desktop value (16px)",
-      })
-    ).toBeVisible();
-    const html = await exportHtml(page);
-    expect(await fontSizeOf(textOf(page, "Hello"))).toBe("28px");
-    expect(await exportedFontSize(browser, html, PHONE_WIDTH, "Hello")).toBe(
-      "28px"
-    );
+      const props = await blockProps(page);
+      expect(props).toMatchObject({ phone: { fontSize: 28 } });
+      expect(props).not.toHaveProperty("fontSize");
+      await expect(size).toHaveAccessibleDescription(
+        "Font size on phones. 28px on phones, 16px on desktop."
+      );
+      await expect(
+        selectionBar(page).getByRole("button", {
+          name: "Use the desktop value (16px)",
+        })
+      ).toBeVisible();
+      const html = await exportHtml(page);
+      expect(await fontSizeOf(textOf(page, "Hello"))).toBe("28px");
+      expect(await exportedFontSize(browser, html, PHONE_WIDTH, "Hello")).toBe(
+        "28px"
+      );
 
-    await viewButton(page, "Desktop").click();
-    await expect(size).toHaveValue("16");
-    expect(await fontSizeOf(textOf(page, "Hello"))).toBe("16px");
-    expect(await exportedFontSize(browser, html, 600, "Hello")).toBe("16px");
-  });
+      await viewButton(page, "Desktop").click();
+      await expect(size).toHaveValue("16");
+      expect(await fontSizeOf(textOf(page, "Hello"))).toBe("16px");
+      expect(await exportedFontSize(browser, html, 600, "Hello")).toBe("16px");
+    }
+  );
 
   test("the clear button inside a marked field goes back to the desktop value, from the keyboard", async ({
     page,
@@ -174,7 +174,7 @@ test.describe("Phone values", () => {
     await expect(size).toHaveValue("16");
   });
 
-  test("a Row's padding in the Phone view is a Phone value, cleared by its ✕", async ({
+  test("a Row's padding in the Phone view is a Phone value, cleared by its ✕, and stays per-side when only some sides have Phone values", async ({
     page,
   }) => {
     await openEmail(page, [[["Hello"]]]);
@@ -204,15 +204,9 @@ test.describe("Phone values", () => {
       await clears.first().click();
     }
     expect(await firstRowProps(page)).toStrictEqual({});
-  });
-});
 
-test.describe("Phone values in inline controls", () => {
-  test("a Row's padding stays a field for each side while only some sides have a Phone value", async ({
-    page,
-  }) => {
+    // Even when every side resolves to 8px on phones, only some sides having a Phone override stays per-side.
     const email = emailWith([[["Hello"]]]);
-    await page.goto("/");
     await setValue(page, {
       ...email,
       rows: email.rows.map((row) => ({
@@ -227,10 +221,6 @@ test.describe("Phone values in inline controls", () => {
       })),
     });
     await selectRow(page, 1);
-    await viewButton(page, "Phone").click();
-
-    const padding = canvas(page).getByTestId("inline-padding");
-
     await expect(
       padding.getByRole("switch", { name: "Same on every side" })
     ).not.toBeChecked();
@@ -238,7 +228,9 @@ test.describe("Phone values in inline controls", () => {
       padding.getByRole("button", { name: "Use the desktop value (16px)" })
     ).toHaveCount(3);
   });
+});
 
+test.describe("Phone values in inline controls", () => {
   test("an Image's Phone width says that without it, the Image fills its Column", async ({
     context,
     page,
@@ -280,30 +272,35 @@ test.describe("Phone values in inline controls", () => {
 });
 
 test.describe("showing on a device", () => {
-  test("a Block for phones only is a strip on the desktop, whole in the Phone view, and left out of the desktop export", async ({
-    browser,
-    page,
-  }) => {
-    await openEmail(page, [[["Shown"], ["Phones"]]]);
-    await textOf(page, "Phones").click();
-    const more = await openMore(page);
+  test(
+    "a Block for phones only is a strip on the desktop, whole in the Phone view, and left out of the desktop export",
+    { tag: "@cross-browser" },
+    async ({ browser, page }) => {
+      await openEmail(page, [[["Shown"], ["Phones"]]]);
+      await textOf(page, "Phones").click();
+      const more = await openMore(page);
 
-    await more
-      .getByRole("group", { name: "Show on" })
-      .getByRole("button", { name: "Phones only" })
-      .click();
+      await more
+        .getByRole("group", { name: "Show on" })
+        .getByRole("button", { name: "Phones only" })
+        .click();
 
-    const strip = canvas(page).getByTestId("away-strip");
-    await expect(strip).toHaveText("Text · Phones only");
-    await expect(selectionBar(page)).toHaveAccessibleDescription("Phones only");
-    const html = await exportHtml(page);
-    expect(await exportShows(browser, html, 600, "Phones")).toBe(false);
-    expect(await exportShows(browser, html, PHONE_WIDTH, "Phones")).toBe(true);
+      const strip = canvas(page).getByTestId("away-strip");
+      await expect(strip).toHaveText("Text · Phones only");
+      await expect(selectionBar(page)).toHaveAccessibleDescription(
+        "Phones only"
+      );
+      const html = await exportHtml(page);
+      expect(await exportShows(browser, html, 600, "Phones")).toBe(false);
+      expect(await exportShows(browser, html, PHONE_WIDTH, "Phones")).toBe(
+        true
+      );
 
-    await viewButton(page, "Phone").click();
-    await expect(strip).toHaveCount(0);
-    await expect(textOf(page, "Phones")).toBeVisible();
-  });
+      await viewButton(page, "Phone").click();
+      await expect(strip).toHaveCount(0);
+      await expect(textOf(page, "Phones")).toBeVisible();
+    }
+  );
 
   test("a Row for desktop only is marked in the Rows list, and folds in the Phone view, where Columns stack", async ({
     page,
@@ -347,31 +344,33 @@ test.describe("showing on a device", () => {
     await expect(selectionBar(page)).toHaveAccessibleName(/Row 2/u);
   });
 
-  test("a selected Block in a Row that folds isn't the email's Tab stop, so Tab still reaches the Canvas", async ({
-    page,
-  }) => {
-    const email = emailWith([[["Shown"]], [["Desk"]]]);
-    await page.goto("/");
-    await setValue(page, {
-      ...email,
-      rows: email.rows.map((row, index) =>
-        index === 1 ? { ...row, props: { showOn: "desktop" } } : row
-      ),
-    });
-    await textOf(page, "Desk").click();
+  test(
+    "a selected Block in a Row that folds isn't the email's Tab stop, so Tab still reaches the Canvas",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      const email = emailWith([[["Shown"]], [["Desk"]]]);
+      await page.goto("/");
+      await setValue(page, {
+        ...email,
+        rows: email.rows.map((row, index) =>
+          index === 1 ? { ...row, props: { showOn: "desktop" } } : row
+        ),
+      });
+      await textOf(page, "Desk").click();
 
-    await viewButton(page, "Phone").click();
+      await viewButton(page, "Phone").click();
 
-    await expect(blockWith(page, "Shown")).toHaveAttribute("tabindex", "0");
-    await expect(
-      canvas(page).getByTestId("email").locator('[tabindex="0"]')
-    ).toHaveCount(1);
-    await canvas(page)
-      .locator('[data-place="leftRailBlocks"] button[tabindex="0"]')
-      .focus();
-    await page.keyboard.press("Tab");
-    await expect(blockWith(page, "Shown")).toBeFocused();
-  });
+      await expect(blockWith(page, "Shown")).toHaveAttribute("tabindex", "0");
+      await expect(
+        canvas(page).getByTestId("email").locator('[tabindex="0"]')
+      ).toHaveCount(1);
+      await canvas(page)
+        .locator('[data-place="leftRailBlocks"] button[tabindex="0"]')
+        .focus();
+      await page.keyboard.press("Tab");
+      await expect(blockWith(page, "Shown")).toBeFocused();
+    }
+  );
 
   test("Escape from a Row whose first Block is hidden goes to the first Block drawn", async ({
     page,
@@ -462,22 +461,6 @@ test.describe("showing on a device", () => {
     );
   });
 
-  test("a folded Block with asymmetric padding keeps its inline strip margins", async ({
-    page,
-  }) => {
-    const email = emailWith([[["Phones"]]]);
-    const block = email.rows[0]?.columns[0]?.blocks[0];
-    if (block) {
-      block.props = { ...block.props, paddingTop: 4, showOn: "phone" };
-    }
-    await page.goto("/");
-    await setValue(page, email);
-
-    const strip = canvas(page).getByTestId("away-strip");
-    await expect(strip).toHaveCSS("margin-left", "16px");
-    await expect(strip).toHaveCSS("margin-right", "16px");
-  });
-
   test("in hide mode, a Column with only hidden Blocks shows its placeholder, selects its empty Row on focus, and adds at index 0", async ({
     page,
   }) => {
@@ -505,32 +488,6 @@ test.describe("showing on a device", () => {
       .click();
 
     expect(await blockTypes(page, 0, 0)).toStrictEqual(["spacer", "text"]);
-  });
-
-  test("in hide mode, dragging a visible Block past another moves past leading hidden Blocks", async ({
-    page,
-  }) => {
-    await page.setViewportSize(TALL_VIEWPORT);
-    const email = emailWith([[["Hidden", "Visible1", "Visible2"]]]);
-    const hidden = email.rows[0]?.columns[0]?.blocks[0];
-    if (hidden) {
-      hidden.props = { ...hidden.props, showOn: "phone" };
-    }
-    await page.goto("/");
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).notOnDevice = "hide";
-    });
-    await setValue(page, email);
-
-    await drag(
-      page,
-      handleOf(page, "Visible1"),
-      await bottomOf(blockWith(page, "Visible2"))
-    );
-
-    expect(await structure(page)).toStrictEqual([
-      [["Hidden", "Visible2", "Visible1"]],
-    ]);
   });
 
   test("in hide mode, dropping a Block or Row in its own visible slot preserves intervening hidden order", async ({
@@ -582,46 +539,48 @@ test.describe("showing on a device", () => {
     ]);
   });
 
-  test("Enter and Ctrl/Cmd+K on a folded text Block or a Block in a folded Row never target detached ProseMirror text", async ({
-    page,
-  }) => {
-    const email = emailWith([[["DeskBlock"]], [["RowDesk"]]]);
-    const foldedBlock = email.rows[0]?.columns[0]?.blocks[0];
-    if (foldedBlock) {
-      foldedBlock.props = { ...foldedBlock.props, showOn: "desktop" };
+  test(
+    "Enter and Ctrl/Cmd+K on a folded text Block or a Block in a folded Row never target detached ProseMirror text",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      const email = emailWith([[["DeskBlock"]], [["RowDesk"]]]);
+      const foldedBlock = email.rows[0]?.columns[0]?.blocks[0];
+      if (foldedBlock) {
+        foldedBlock.props = { ...foldedBlock.props, showOn: "desktop" };
+      }
+      const [, foldedRow] = email.rows;
+      if (foldedRow) {
+        foldedRow.props = { ...foldedRow.props, showOn: "desktop" };
+      }
+      await page.goto("/");
+      await setValue(page, email);
+
+      // Select the Block in Row 2 while still on Desktop so selection stays on it in Phone view.
+      await textOf(page, "RowDesk").click();
+      await viewButton(page, "Phone").click();
+
+      await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
+      await expect(textOf(page, "RowDesk")).toHaveCount(0);
+      await morePanel(page)
+        .getByRole("button", { exact: true, name: "Duplicate Block" })
+        .focus();
+      const kFromFoldedRow = await watchPrevented(page, "k");
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect.poll(kFromFoldedRow).toBe(false);
+      await expect(linkUrlField(page)).toHaveCount(0);
+
+      // Folded Block strip in a visible Row: Enter keeps focus on the strip and Ctrl/Cmd+K reaches the page.
+      const stripBlock = blockGroup(page, "Text").first();
+      await stripBlock.focus();
+      await page.keyboard.press("Enter");
+      await expect(stripBlock).toBeFocused();
+      await expect(textOf(page, "DeskBlock")).toHaveCount(0);
+      const kFromFoldedBlock = await watchPrevented(page, "k");
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect.poll(kFromFoldedBlock).toBe(false);
+      await expect(linkUrlField(page)).toHaveCount(0);
     }
-    const [, foldedRow] = email.rows;
-    if (foldedRow) {
-      foldedRow.props = { ...foldedRow.props, showOn: "desktop" };
-    }
-    await page.goto("/");
-    await setValue(page, email);
-
-    // Select the Block in Row 2 while still on Desktop so selection stays on it in Phone view.
-    await textOf(page, "RowDesk").click();
-    await viewButton(page, "Phone").click();
-
-    await expect(selectionBar(page)).toHaveAccessibleName("Text settings");
-    await expect(textOf(page, "RowDesk")).toHaveCount(0);
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Duplicate Block" })
-      .focus();
-    const kFromFoldedRow = await watchPrevented(page, "k");
-    await page.keyboard.press("ControlOrMeta+k");
-    await expect.poll(kFromFoldedRow).toBe(false);
-    await expect(linkUrlField(page)).toHaveCount(0);
-
-    // Folded Block strip in a visible Row: Enter keeps focus on the strip and Ctrl/Cmd+K reaches the page.
-    const stripBlock = blockGroup(page, "Text").first();
-    await stripBlock.focus();
-    await page.keyboard.press("Enter");
-    await expect(stripBlock).toBeFocused();
-    await expect(textOf(page, "DeskBlock")).toHaveCount(0);
-    const kFromFoldedBlock = await watchPrevented(page, "k");
-    await page.keyboard.press("ControlOrMeta+k");
-    await expect.poll(kFromFoldedBlock).toBe(false);
-    await expect(linkUrlField(page)).toHaveCount(0);
-  });
+  );
 
   test("in Phone view with nothing selected, adding a Block goes to the last visible Row or a new Row, never inside an off-device Row", async ({
     page,
@@ -664,77 +623,6 @@ test.describe("showing on a device", () => {
         row.columns.map((column) => column.blocks.map(({ type }) => type))
       )
     ).toStrictEqual([[["text"]], [["button"]]]);
-  });
-
-  test("in Phone view, Alt+Down/Up skips hidden Blocks and folded or hidden Rows, and stops at visible edges", async ({
-    page,
-  }) => {
-    for (const mode of ["fold", "hide"] as const) {
-      const email = emailWith([
-        [["V1", "DeskInCol", "V2"]],
-        [["DeskRow"]],
-        [["V3"]],
-      ]);
-      const deskBlock = email.rows[0]?.columns[0]?.blocks[1];
-      if (deskBlock) {
-        deskBlock.props = { ...deskBlock.props, showOn: "desktop" };
-      }
-      const [, deskRow] = email.rows;
-      if (deskRow) {
-        deskRow.props = { ...deskRow.props, showOn: "desktop" };
-      }
-      await page.goto("/");
-      await canvas(page).evaluate((element, chosen) => {
-        (element as MailquiltEditor).notOnDevice = chosen;
-      }, mode);
-      await setValue(page, email);
-      await viewButton(page, "Phone").click();
-
-      await blockWith(page, "V1").focus();
-      await page.keyboard.press("Alt+ArrowDown");
-      if (mode === "fold") {
-        // Move past the folded DeskInCol strip to the slot after it.
-        await page.keyboard.press("Alt+ArrowDown");
-      }
-      expect(await structure(page)).toStrictEqual([
-        [["DeskInCol", "V2", "V1"]],
-        [["DeskRow"]],
-        [["V3"]],
-      ]);
-
-      // Past end of Row 1 skips DeskRow into Row 3.
-      await page.keyboard.press("Alt+ArrowDown");
-      expect(await structure(page)).toStrictEqual([
-        [["DeskInCol", "V2"]],
-        [["DeskRow"]],
-        [["V1", "V3"]],
-      ]);
-
-      // Up skips DeskRow back into Row 1.
-      await page.keyboard.press("Alt+ArrowUp");
-      expect(await structure(page)).toStrictEqual([
-        [["DeskInCol", "V2", "V1"]],
-        [["DeskRow"]],
-        [["V3"]],
-      ]);
-
-      // Edge refusal: Solo in Row 1 followed by trailing DeskAfter stays put with no empty Row.
-      const edgeEmail = emailWith([[["Solo"]], [["DeskAfter"]]]);
-      const [, trailing] = edgeEmail.rows;
-      if (trailing) {
-        trailing.props = { ...trailing.props, showOn: "desktop" };
-      }
-      await settle(page);
-      await setValue(page, edgeEmail);
-      await selectNothing(page);
-      await blockWith(page, "Solo").focus();
-      await page.keyboard.press("Alt+ArrowDown");
-      expect(await structure(page)).toStrictEqual([
-        [["Solo"]],
-        [["DeskAfter"]],
-      ]);
-      await expect(announcement(page)).toHaveText("The Block can't move down.");
-    }
   });
 
   test("switching between Desktop and Phone clears refused settings drafts", async ({

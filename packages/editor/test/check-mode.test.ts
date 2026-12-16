@@ -109,25 +109,36 @@ describe(firstWords, () => {
       "Welcome Hi Ana! Line one Line two"
     );
   });
+
+  it("returns an empty string when the email has no visible words", () => {
+    vi.stubGlobal("DOMParser", MockDOMParser.bind(null, " "));
+
+    expect(firstWords("<div></div>", 16)).toBe("");
+    expect(firstWords("<div>\u200B\u034F\uFEFF \u00A0</div>", 16)).toBe("");
+  });
 });
 
 describe(withSamples, () => {
   const tags = [
     { name: "first_name", sample: "Ana" },
     { name: "first&_name", sample: "Ana" },
+    { name: "a&b", sample: "Ana" },
     { name: "special", sample: `A "quote" & 'single' <tag>` },
   ];
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("fills a tag in the export, and leaves one its markup cuts in two as written", () => {
+  it("fills a tag in the export, including names with &, and leaves one its markup cuts in two as written", () => {
     vi.stubGlobal("DOMParser", MockDOMParser.bind(null, ""));
 
     expect(withSamples("Hi {{first_name}}", tags, true)).toBe("Hi Ana");
     expect(withSamples("Hi {{first&amp;_name}}", tags, true)).toBe("Hi Ana");
+    expect(withSamples("Hi {{a&amp;b}}", tags, true)).toBe("Hi Ana");
+    expect(withSamples("Hi {{a&b}}", tags, false)).toBe("Hi Ana");
     expect(withSamples("<strong>Hi {{first</strong>&_name}}", tags, true)).toBe(
       "<strong>Hi {{first</strong>&_name}}"
     );
@@ -155,6 +166,7 @@ describe(createCheck, () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -657,5 +669,162 @@ describe(createCheck, () => {
       "malformed-merge-tag",
       "unknown-merge-tag",
     ]);
+  });
+
+  it("keeps sending disabled across a mid-flight email change and announces the result without attaching it to the new run", async () => {
+    let resolveSend!: () => void;
+    const sent: unknown[] = [];
+    let currentEmail = createEmail();
+    let html = "<html><body><p>Initial</p></body></html>";
+    const said: string[] = [];
+    const check = createCheck({
+      email: () => currentEmail,
+      exportHtml: () => Promise.resolve(html),
+      exportText: () => "Initial",
+      isShown: () => true,
+      mergeTags: () => {},
+      requestUpdate: () => {},
+      say: (words) => {
+        said.push(words);
+      },
+      sendTest: () => (payload) => {
+        sent.push(payload);
+        // oxlint-disable-next-line promise/avoid-new -- Deferred send settled by the test.
+        return new Promise<void>((resolve) => {
+          resolveSend = resolve;
+        });
+      },
+      subject: () => "Update",
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(() => {
+      expect(check.run?.result && "html" in check.run.result).toBe(true);
+    });
+
+    const sendingPromise = check.sendTest();
+    expect({ sending: check.sending, sent: sent.length }).toStrictEqual({
+      sending: true,
+      sent: 1,
+    });
+
+    // Email changes mid-flight: a new run completes, but sending stays true and ignores re-clicks.
+    currentEmail = createEmail();
+    html = "<html><body><p>Changed</p></body></html>";
+    check.forget();
+    check.ensure();
+    await vi.waitFor(() => {
+      const { result } = check.run ?? {};
+      expect(result && "html" in result && result.html).toBe(html);
+    });
+    await check.sendTest();
+    expect({ sending: check.sending, sent: sent.length }).toStrictEqual({
+      sending: true,
+      sent: 1,
+    });
+
+    resolveSend();
+    await sendingPromise;
+
+    expect({
+      runTest: check.run?.test,
+      saidTestSent: said.includes("check.testSent"),
+      sending: check.sending,
+    }).toStrictEqual({
+      runTest: undefined,
+      saidTestSent: true,
+      sending: false,
+    });
+  });
+
+  it("records the host rejection message or default failure on sendTest rejection, clearing prior status on retry", async () => {
+    let settleSend!: (reason: unknown) => void;
+    const said: string[] = [];
+    const check = createCheck({
+      email: () => createEmail(),
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => {},
+      requestUpdate: () => {},
+      say: (words) => {
+        said.push(words);
+      },
+      sendTest: () => () =>
+        // oxlint-disable-next-line promise/avoid-new -- Deferred rejection settled by the test.
+        new Promise<void>((_resolve, reject) => {
+          settleSend = reject;
+        }),
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(() => {
+      expect(check.run?.result && "html" in check.run.result).toBe(true);
+    });
+
+    const first = check.sendTest();
+    settleSend(new Error("Your plan sends 10 tests a day."));
+    await first;
+    expect(check.run?.test).toStrictEqual({
+      message: "Your plan sends 10 tests a day.",
+      state: "failed",
+    });
+    expect(said.at(-1)).toBe("Your plan sends 10 tests a day.");
+
+    const second = check.sendTest();
+    expect(check.run?.test).toBeUndefined();
+    settleSend({ reason: "not an Error" });
+    await second;
+    expect(check.run?.test).toStrictEqual({ state: "failed" });
+    expect(said.at(-1)).toBe("check.testFailed");
+  });
+
+  it("records empty firstWords and empty-preheader when an email has no text blocks", async () => {
+    const email = createEmail();
+    email.rows = [
+      {
+        columns: [
+          {
+            blocks: [{ id: "spacer1", props: {}, type: "spacer" }],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    const check = createCheck({
+      email: () => email,
+      exportHtml: () =>
+        Promise.resolve(
+          '<html><body><div style="height:24px;line-height:24px">\u200B</div></body></html>'
+        ),
+      exportText: () => "",
+      isShown: () => true,
+      mergeTags: () => {},
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(() => {
+      expect(check.run?.result && "html" in check.run.result).toBe(true);
+    });
+    const checked = check.run?.result;
+    if (!checked || !("words" in checked)) {
+      throw new Error("Expected checked result with words");
+    }
+    expect(checked.words).toBe("");
+    expect(
+      checked.problems.some((problem) => problem.code === "empty-preheader")
+    ).toBe(true);
   });
 });

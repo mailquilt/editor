@@ -27,6 +27,18 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/playwright-policy.ts",
         "$TURBO_ROOT$/skills/**"
+      ],
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH", "SKIP_BLUME_BUILD"]
+    },
+    "test:unit": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/PROJECT.md",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/packages/*/README.md",
+        "$TURBO_ROOT$/packages/editor/package.json",
+        "$TURBO_ROOT$/packages/renderer/package.json",
+        "$TURBO_ROOT$/skills/**"
       ]
     }
   }

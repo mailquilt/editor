@@ -7,6 +7,7 @@ import {
   formatDimensions,
   formatMediaSummary,
   mergeMediaItems,
+  SEARCH_DEBOUNCE_MS,
 } from "../src/media-library.js";
 import type {
   ImagePickerContext,
@@ -277,5 +278,127 @@ describe(createMediaLibrary, () => {
     controller.onProvidersChanged();
     expect(controller.isOpen).toBe(false);
     expect(queries[0]?.signal.aborted).toBe(true);
+  });
+
+  it("aborts an in-flight search request when typing again and ignores stale responses", async () => {
+    vi.useFakeTimers();
+    try {
+      const doc = docWithBlocks([{ id: "img1", props: {}, type: "image" }]);
+      const queries: MediaListQuery[] = [];
+      const resolvers: ((result: { items: readonly MediaItem[] }) => void)[] =
+        [];
+      const announcements: string[] = [];
+
+      const controller = makeController({
+        announcements: {
+          say: (words) => {
+            announcements.push(words);
+          },
+        },
+        email: () => doc,
+        media: () => ({
+          list: (query) => {
+            queries.push(query);
+            // oxlint-disable-next-line promise/avoid-new -- Deferred list request controlled by test.
+            return new Promise((resolve) => {
+              resolvers.push(resolve);
+            });
+          },
+        }),
+      });
+
+      const findSearchInputHandler = (
+        template: unknown
+      ):
+        | ((event: { currentTarget: { value: string } }) => void)
+        | undefined => {
+        if (typeof template !== "object" || template === null) {
+          return undefined;
+        }
+        const { strings, values } = template as {
+          strings?: readonly string[];
+          values?: readonly unknown[];
+        };
+        if (!(strings && values)) {
+          return undefined;
+        }
+        const isSearchTemplate = strings.some((part) =>
+          part.includes('data-action="media-search"')
+        );
+        if (isSearchTemplate) {
+          const inputIndex = strings.findIndex((part) =>
+            part.includes("@input=")
+          );
+          if (inputIndex !== -1 && typeof values[inputIndex] === "function") {
+            return values[inputIndex] as (event: {
+              currentTarget: { value: string };
+            }) => void;
+          }
+        }
+        for (const value of values) {
+          const found = findSearchInputHandler(value);
+          if (found) {
+            return found;
+          }
+        }
+        return undefined;
+      };
+
+      controller.open("img1", "image");
+      expect({
+        aborted: queries[0]?.signal.aborted,
+        count: queries.length,
+      }).toStrictEqual({ aborted: false, count: 1 });
+
+      const onInput = findSearchInputHandler(controller.render());
+      if (!onInput) {
+        throw new Error("Expected media-search @input handler in render()");
+      }
+
+      // Typing immediately aborts the initial pending list() call and schedules a debounced search.
+      onInput({ currentTarget: { value: "logo" } });
+      expect({
+        aborted: queries[0]?.signal.aborted,
+        count: queries.length,
+      }).toStrictEqual({ aborted: true, count: 1 });
+
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+      expect({
+        aborted: queries[1]?.signal.aborted,
+        count: queries.length,
+        query: queries[1]?.query,
+      }).toStrictEqual({ aborted: false, count: 2, query: "logo" });
+
+      // Typing again before the second request resolves aborts it too.
+      onInput({ currentTarget: { value: "hero" } });
+      await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+      expect({
+        count: queries.length,
+        query: queries[2]?.query,
+        secondAborted: queries[1]?.signal.aborted,
+      }).toStrictEqual({ count: 3, query: "hero", secondAborted: true });
+
+      // Stale responses from aborted requests are ignored; the active search succeeds.
+      resolvers[0]?.({
+        items: [
+          { id: "stale", name: "stale.png", url: "https://cdn.example/s.png" },
+        ],
+      });
+      resolvers[1]?.({
+        items: [
+          { id: "logo", name: "logo.png", url: "https://cdn.example/l.png" },
+        ],
+      });
+      await Promise.resolve();
+      resolvers[2]?.({
+        items: [
+          { id: "hero", name: "hero.png", url: "https://cdn.example/h.png" },
+        ],
+      });
+      await Promise.resolve();
+      expect(announcements).toStrictEqual(["1 image found."]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

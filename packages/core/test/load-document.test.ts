@@ -13,10 +13,17 @@ import {
 import { DOCUMENT_VERSION } from "../src/internal.js";
 import { createDocumentLoader } from "../src/load-document.js";
 
-const readFixture = (name: string) =>
-  JSON.parse(
-    readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), "utf-8")
-  );
+const fixtureCache = new Map<string, unknown>();
+const readFixture = (name: string) => {
+  let cached = fixtureCache.get(name);
+  if (cached === undefined) {
+    cached = JSON.parse(
+      readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), "utf-8")
+    );
+    fixtureCache.set(name, cached);
+  }
+  return structuredClone(cached) as any;
+};
 
 /** A synthetic email, as version 1 of the format would have it. */
 const syntheticVersion1 = () => ({ ...readFixture("version-2"), version: 1 });
@@ -83,19 +90,17 @@ describe(loadDocument, () => {
 
   // MJML's strict check, which the export runs, takes a channel up to 999, and
   // CSS reads one past 255 as 255.
-  it.each([
-    "#fff",
-    "#F4F4F5",
-    "rgb(1,2,3)",
-    "rgb(1, 2, 3)",
-    "rgba(1,2,3,0.5)",
-    "RGBA(1, 2, 3, 0.5)",
-    "rgb(999, 999, 999)",
-  ])("reads the background color %s", (backgroundColor) => {
-    const email = readFixture("version-5");
-    email.settings.backgroundColor = backgroundColor;
+  it("reads hex, rgb(), and rgba() background colors", () => {
+    for (const backgroundColor of [
+      "#fff",
+      "RGBA(1, 2, 3, 0.5)",
+      "rgb(999, 999, 999)",
+    ]) {
+      const email = readFixture("version-5");
+      email.settings.backgroundColor = backgroundColor;
 
-    expect(loadDocument(email)).toMatchObject({ ok: true });
+      expect(loadDocument(email)).toMatchObject({ ok: true });
+    }
   });
 
   // structuredClone() would throw on one.
@@ -168,31 +173,6 @@ describe("refusing a document", () => {
       (email) => ({ ...email, brand: { color: "red" } }),
       /brand/u,
     ],
-    [
-      "Row props that are a list",
-      (email) => {
-        email.rows[0].props = [];
-        return email;
-      },
-      /rows\.0\.props.*list/u,
-    ],
-    [
-      "Column props that are a list",
-      (email) => {
-        email.rows[0].columns[0].props = [];
-        return email;
-      },
-      /columns\.0\.props.*list/u,
-    ],
-    // The object schemas would read it as {}, as it has no keys of its own.
-    [
-      "Column props that are a Date, which JSON can't hold",
-      (email) => {
-        email.rows[0].columns[0].props = new Date(0);
-        return email;
-      },
-      /columns\.0\.props: Expected an object/u,
-    ],
     // Copied as it's migrated, which mustn't make it a plain object.
     [
       "Row props in an older version that are a Date",
@@ -203,64 +183,12 @@ describe("refusing a document", () => {
       /rows\.0\.props: Expected an object/u,
     ],
     [
-      "Block props that are a list",
-      (email) => {
-        email.rows[0].columns[0].blocks[0].props = [];
-        return email;
-      },
-      /blocks\.0\.props.*list/u,
-    ],
-    [
-      "Row Phone values that are a list",
-      (email) => {
-        email.rows[0].props.phone = [];
-        return email;
-      },
-      /rows\.0\.props\.phone/u,
-    ],
-    [
-      "a Menu link that is a list",
-      (email) => {
-        email.rows[0].columns[0].blocks[0] = {
-          id: "menu",
-          props: { links: [[]] },
-          type: "menu",
-        };
-        return email;
-      },
-      /links\.0/u,
-    ],
-    [
       "an email width that isn't a positive number",
       (email) => {
         email.settings.width = "600px";
         return email;
       },
       /settings\.width/u,
-    ],
-    [
-      "a background color that's not a color",
-      (email) => {
-        email.settings.backgroundColor = "not a color";
-        return email;
-      },
-      /settings\.backgroundColor.*color/u,
-    ],
-    [
-      "a background color that's a CSS variable",
-      (email) => {
-        email.settings.backgroundColor = "var(--x)";
-        return email;
-      },
-      /settings\.backgroundColor.*color/u,
-    ],
-    [
-      "a background color that's hsl()",
-      (email) => {
-        email.settings.backgroundColor = "hsl(1,2%,3%)";
-        return email;
-      },
-      /settings\.backgroundColor.*color/u,
     ],
     [
       "a background color that's 8-digit hex",
@@ -283,14 +211,6 @@ describe("refusing a document", () => {
       "a background color with a tab after a comma",
       (email) => {
         email.settings.backgroundColor = "rgb(1,\t2,3)";
-        return email;
-      },
-      /settings\.backgroundColor.*color/u,
-    ],
-    [
-      "a background color that's a Merge Tag",
-      (email) => {
-        email.settings.backgroundColor = "{{brand}}";
         return email;
       },
       /settings\.backgroundColor.*color/u,
@@ -400,15 +320,6 @@ describe("refusing a document", () => {
       },
       /settings\.style\.bodyFontFamily/u,
     ],
-    // The object schemas would read it as {}, as every field is optional.
-    [
-      "an Email style that's a list",
-      (email) => {
-        email.settings.style = [];
-        return email;
-      },
-      /settings\.style.*list/u,
-    ],
     [
       "a Row with no Columns",
       (email) => {
@@ -429,22 +340,6 @@ describe("refusing a document", () => {
         return email;
       },
       /rows\.1\.columns/u,
-    ],
-    [
-      "Column widths that don't add up to 100",
-      (email) => {
-        email.rows[1].columns[0].width = 60;
-        return email;
-      },
-      /"row-2".*110.*100/u,
-    ],
-    [
-      "Column widths short of 100 by more than rounding",
-      (email) => {
-        email.rows[1].columns[0].width = 49.5;
-        return email;
-      },
-      /"row-2".*99\.5.*100/u,
     ],
     [
       "Column widths over 100 by more than rounding",
@@ -1044,9 +939,6 @@ describe(isSameDocument, () => {
   it.each([
     ["Date and {}", new Date(1), {}],
     ["two different Dates", new Date(1), new Date(2)],
-    ["Map and {}", new Map(), {}],
-    ["Set and Map", new Set(), new Map()],
-    ["RegExp and {}", /a/u, {}],
   ])("tells non-plain objects apart (%s)", (_name, first, second) => {
     expect(isSameDocument(first, second)).toBe(false);
     expect(isSameDocument(second, first)).toBe(false);

@@ -77,11 +77,6 @@ describe("mailquilt CLI binary", () => {
       JSON.stringify(editor.getDocument(), null, 2)
     );
 
-    const rendered = await runBin(["render", "hello.json"], { cwd: dir });
-    const checked = await runBin(["check", "hello.json", "--json"], {
-      cwd: dir,
-    });
-
     const mcpPayload = [
       JSON.stringify({
         id: 1,
@@ -91,10 +86,14 @@ describe("mailquilt CLI binary", () => {
       }),
       JSON.stringify({ id: 2, jsonrpc: "2.0", method: "tools/list" }),
     ].join("\n");
-    const mcp = await runBin(["mcp", "--root", dir], {
-      cwd: dir,
-      stdin: `${mcpPayload}\n`,
-    });
+    const [rendered, checked, mcp] = await Promise.all([
+      runBin(["render", "hello.json"], { cwd: dir }),
+      runBin(["check", "hello.json", "--json"], { cwd: dir }),
+      runBin(["mcp", "--root", dir], {
+        cwd: dir,
+        stdin: `${mcpPayload}\n`,
+      }),
+    ]);
     const mcpLines = mcp.stdout.trim().split("\n");
     const toolsList = JSON.parse(mcpLines[1] ?? "{}") as {
       result: { tools: { name: string }[] };

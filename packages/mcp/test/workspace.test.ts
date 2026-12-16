@@ -9,7 +9,14 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { describe, expect, it, onTestFinished } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 
 import {
   readWorkspaceFile,
@@ -32,6 +39,21 @@ const createTempWorkspace = () => {
 };
 
 describe("workspace path security", () => {
+  let sharedBase = "";
+  let sharedRoot = "";
+
+  beforeAll(() => {
+    sharedBase = mkdtempSync(path.join(tmpdir(), "mailquilt-mcp-ws-shared-"));
+    sharedRoot = path.join(sharedBase, "workspace");
+    mkdirSync(sharedRoot, { recursive: true });
+  });
+
+  afterAll(() => {
+    if (sharedBase) {
+      rmSync(sharedBase, { force: true, recursive: true });
+    }
+  });
+
   it.each([
     ["../outside/secret.json", "outside_root"],
     ["nested/../../outside/secret.json", "outside_root"],
@@ -42,16 +64,14 @@ describe("workspace path security", () => {
   ] as const)(
     "refuses unsafe path %j on read and write",
     async (badPath, code) => {
-      const { root } = createTempWorkspace();
-
       await expect(
-        resolveWorkspaceReadPath(root, badPath)
+        resolveWorkspaceReadPath(sharedRoot, badPath)
       ).rejects.toMatchObject({
         code,
         name: WorkspacePathError.name,
       });
       await expect(
-        resolveWorkspaceWritePath(root, badPath)
+        resolveWorkspaceWritePath(sharedRoot, badPath)
       ).rejects.toMatchObject({
         code,
         name: WorkspacePathError.name,

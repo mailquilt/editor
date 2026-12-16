@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "check-types": "tsc --noEmit",
-    "test": "node --test runner.test.ts && node run.ts"
+    "test": "node --test runner.test.ts node-checks.test.ts && node run.ts",
+    "test:browser": "node run.ts",
+    "test:node": "node --test runner.test.ts node-checks.test.ts"
   },
   "devDependencies": {
     "@mailquilt/core": "workspace:*",

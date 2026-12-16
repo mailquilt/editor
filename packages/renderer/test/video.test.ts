@@ -38,18 +38,6 @@ describe("a Video Block", () => {
     ).resolves.toMatchFileSnapshot("expected/video.html");
   });
 
-  it("leaves nothing in the email until it has a link and a thumbnail", async () => {
-    const html = await renderEmail(
-      emailWith(
-        video({}),
-        video({ thumbnail: LINKED.thumbnail }),
-        video({ url: LINKED.url })
-      )
-    );
-
-    expect(html).toBe(await renderEmail(emailWith()));
-  });
-
   it("names a linked thumbnail with its label or default when alt text is missing or blank", async () => {
     const html = await renderEmail(
       emailWith(

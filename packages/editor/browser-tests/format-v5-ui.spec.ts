@@ -15,7 +15,6 @@ import {
   settle,
   setValue,
   test,
-  textBlock,
   undoButton,
   viewButton,
   violations,
@@ -292,260 +291,256 @@ test.describe("Format v5 UI — Table Block (Direction A)", () => {
       "A table needs at least one cell."
     );
   });
-
-  test("adds Table via Simple mode /table slash command", async ({ page }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).preset = "simple";
-    });
-    await textBlock(page).click();
-    await page.keyboard.press("End");
-    await page.keyboard.type(" /tab");
-    const menu = canvas(page).getByTestId("slash-menu");
-    await expect(menu).toBeVisible();
-    await expect(menu).toContainText("Table");
-    await page.keyboard.press("Enter");
-    await expect(canvas(page).getByTestId("table-block")).toBeVisible();
-  });
 });
 
 test.describe("Format v5 UI — HTML Block (Direction A & Security Gate)", () => {
-  test("hides HTML block when allowHtmlBlock is false (default) and renders loaded HTML sanitized & read-only", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
+  test(
+    "hides HTML block when allowHtmlBlock is false (default) and renders loaded HTML sanitized & read-only",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP_VIEWPORT);
+      await openTestPage(page);
 
-    // Default allowHtmlBlock is false -> hidden in Add panel
-    await openAddPanel(page);
-    await expect(
-      addPanel(page).getByRole("button", { name: "Add HTML Block" })
-    ).toHaveCount(0);
+      // Default allowHtmlBlock is false -> hidden in Add panel
+      await openAddPanel(page);
+      await expect(
+        addPanel(page).getByRole("button", { name: "Add HTML Block" })
+      ).toHaveCount(0);
 
-    // Load document with script + onclick -> must never execute, shows read-only notice
-    await setValue(
-      page,
-      htmlDoc(
-        '<div data-testid="safe-snippet">Safe badge</div><script>window.__xss=1</script><img src="x" onerror="window.__xss=2">'
-      )
-    );
-    const ranScript = await page.evaluate(() => Reflect.get(window, "__xss"));
-    expect(ranScript).toBeUndefined();
-    await expect(canvas(page).getByTestId("html-preview")).toContainText(
-      "Safe badge"
-    );
+      // Load document with script + onclick -> must never execute, shows read-only notice
+      await setValue(
+        page,
+        htmlDoc(
+          '<div data-testid="safe-snippet">Safe badge</div><script>window.__xss=1</script><img src="x" onerror="window.__xss=2">'
+        )
+      );
+      const ranScript = await page.evaluate(() => Reflect.get(window, "__xss"));
+      expect(ranScript).toBeUndefined();
+      await expect(canvas(page).getByTestId("html-preview")).toContainText(
+        "Safe badge"
+      );
 
-    // Clicking the block shows read-only notice in Inspector and no Code editor
-    await canvas(page).locator('[data-block-id="html-1"]').click();
-    await expect(canvas(page).getByTestId("html-disabled-notice")).toHaveText(
-      /HTML editing is turned off by this app\./u
-    );
-    await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(0);
-  });
+      // Clicking the block shows read-only notice in Inspector and no Code editor
+      await canvas(page).locator('[data-block-id="html-1"]').click();
+      await expect(canvas(page).getByTestId("html-disabled-notice")).toHaveText(
+        /HTML editing is turned off by this app\./u
+      );
+      await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(
+        0
+      );
+    }
+  );
 
-  test("isolates HTML and Custom Block canvas CSS/positioning and blocks link navigation while still selecting blocks", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
+  test(
+    "isolates HTML and Custom Block canvas CSS/positioning and blocks link navigation while still selecting blocks",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP_VIEWPORT);
+      await openTestPage(page);
 
-    await canvas(page).evaluate((el) => {
-      const editor = el as MailquiltEditor;
-      editor.customBlocks = [
-        {
-          defaults: {},
-          fields: [],
-          label: "Link Widget",
-          renderHtml: () =>
-            '<div class="tooltip" style="position:fixed;top:0;left:0">Custom fake</div><div class="format-bar"><a href="https://example.com/custom-shop">Custom Shop</a></div>',
-          type: "link-widget",
-        },
-        {
-          defaults: {},
-          fields: [],
-          label: "Broken Widget",
-          renderHtml: () => {
-            throw new Error("boom");
+      await canvas(page).evaluate((el) => {
+        const editor = el as MailquiltEditor;
+        editor.customBlocks = [
+          {
+            defaults: {},
+            fields: [],
+            label: "Link Widget",
+            renderHtml: () =>
+              '<div class="tooltip" style="position:fixed;top:0;left:0">Custom fake</div><div class="format-bar"><a href="https://example.com/custom-shop">Custom Shop</a></div>',
+            type: "link-widget",
           },
-          type: "broken-widget",
-        },
-        {
-          defaults: {},
-          fields: [],
-          label: "Empty Widget",
-          renderHtml: () => "   ",
-          type: "empty-widget",
-        },
-      ];
-    });
-
-    // allowHtmlBlock stays false (default) — untrusted HTML must still stay isolated
-    await setValue(
-      page,
-      baseDoc([
-        {
-          columns: [
-            {
-              blocks: [
-                {
-                  id: "html-iso-1",
-                  props: {
-                    html: '<div class="tooltip" style="position:fixed;top:0;left:0">Fake login</div><div class="format-bar"><a href="https://example.com/shop">Shop</a></div>',
-                  },
-                  type: "html",
-                },
-                {
-                  id: "custom-iso-1",
-                  props: { customType: "link-widget", data: {} },
-                  type: "custom",
-                },
-                {
-                  id: "custom-err-1",
-                  props: { customType: "broken-widget", data: {} },
-                  type: "custom",
-                },
-                {
-                  id: "custom-empty-1",
-                  props: { customType: "empty-widget", data: {} },
-                  type: "custom",
-                },
-              ],
-              id: "col-1",
-              props: {},
-              width: 100,
+          {
+            defaults: {},
+            fields: [],
+            label: "Broken Widget",
+            renderHtml: () => {
+              throw new Error("boom");
             },
-          ],
-          id: "row-1",
-          props: {},
-        },
-      ])
-    );
+            type: "broken-widget",
+          },
+          {
+            defaults: {},
+            fields: [],
+            label: "Empty Widget",
+            renderHtml: () => "   ",
+            type: "empty-widget",
+          },
+        ];
+      });
 
-    const htmlBlockEl = canvas(page).locator('[data-block-id="html-iso-1"]');
-    const htmlBox = await htmlBlockEl.boundingBox();
-    expect(htmlBox).not.toBeNull();
-    const fakeLogin = htmlBlockEl.getByText("Fake login");
-    const fakeLoginBox = await fakeLogin.boundingBox();
-    expect(fakeLoginBox).not.toBeNull();
-    expect(
-      await fakeLogin.evaluate((el) => getComputedStyle(el).position)
-    ).not.toBe("fixed");
-    if (htmlBox && fakeLoginBox) {
-      expect(fakeLoginBox.x).toBeGreaterThanOrEqual(htmlBox.x - 1);
-      expect(fakeLoginBox.y).toBeGreaterThanOrEqual(htmlBox.y - 1);
-      expect(fakeLoginBox.x + fakeLoginBox.width).toBeLessThanOrEqual(
-        htmlBox.x + htmlBox.width + 1
+      // allowHtmlBlock stays false (default) — untrusted HTML must still stay isolated
+      await setValue(
+        page,
+        baseDoc([
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "html-iso-1",
+                    props: {
+                      html: '<div class="tooltip" style="position:fixed;top:0;left:0">Fake login</div><div class="format-bar"><a href="https://example.com/shop">Shop</a></div>',
+                    },
+                    type: "html",
+                  },
+                  {
+                    id: "custom-iso-1",
+                    props: { customType: "link-widget", data: {} },
+                    type: "custom",
+                  },
+                  {
+                    id: "custom-err-1",
+                    props: { customType: "broken-widget", data: {} },
+                    type: "custom",
+                  },
+                  {
+                    id: "custom-empty-1",
+                    props: { customType: "empty-widget", data: {} },
+                    type: "custom",
+                  },
+                ],
+                id: "col-1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "row-1",
+            props: {},
+          },
+        ])
       );
-      expect(fakeLoginBox.y + fakeLoginBox.height).toBeLessThanOrEqual(
-        htmlBox.y + htmlBox.height + 1
+
+      const htmlBlockEl = canvas(page).locator('[data-block-id="html-iso-1"]');
+      const htmlBox = await htmlBlockEl.boundingBox();
+      expect(htmlBox).not.toBeNull();
+      const fakeLogin = htmlBlockEl.getByText("Fake login");
+      const fakeLoginBox = await fakeLogin.boundingBox();
+      expect(fakeLoginBox).not.toBeNull();
+      expect(
+        await fakeLogin.evaluate((el) => getComputedStyle(el).position)
+      ).not.toBe("fixed");
+      if (htmlBox && fakeLoginBox) {
+        expect(fakeLoginBox.x).toBeGreaterThanOrEqual(htmlBox.x - 1);
+        expect(fakeLoginBox.y).toBeGreaterThanOrEqual(htmlBox.y - 1);
+        expect(fakeLoginBox.x + fakeLoginBox.width).toBeLessThanOrEqual(
+          htmlBox.x + htmlBox.width + 1
+        );
+        expect(fakeLoginBox.y + fakeLoginBox.height).toBeLessThanOrEqual(
+          htmlBox.y + htmlBox.height + 1
+        );
+      }
+
+      const customBlockEl = canvas(page).locator(
+        '[data-block-id="custom-iso-1"]'
+      );
+      const customBox = await customBlockEl.boundingBox();
+      const customFake = customBlockEl.getByText("Custom fake");
+      const customFakeBox = await customFake.boundingBox();
+      expect(customBox).not.toBeNull();
+      expect(customFakeBox).not.toBeNull();
+      if (customBox && customFakeBox) {
+        expect(customFakeBox.x).toBeGreaterThanOrEqual(customBox.x - 1);
+        expect(customFakeBox.y).toBeGreaterThanOrEqual(customBox.y - 1);
+        expect(customFakeBox.x + customFakeBox.width).toBeLessThanOrEqual(
+          customBox.x + customBox.width + 1
+        );
+        expect(customFakeBox.y + customFakeBox.height).toBeLessThanOrEqual(
+          customBox.y + customBox.height + 1
+        );
+      }
+
+      // Clicking links inside HTML Block and Custom Block selects the Block without navigating
+      const initialUrl = page.url();
+      await htmlBlockEl.getByRole("link", { name: "Shop" }).click();
+      expect(page.url()).toBe(initialUrl);
+      await expect(htmlBlockEl).toHaveAttribute("aria-current", "true");
+
+      await customBlockEl.getByRole("link", { name: "Custom Shop" }).click();
+      expect(page.url()).toBe(initialUrl);
+      await expect(customBlockEl).toHaveAttribute("aria-current", "true");
+
+      // Registered custom block render error and empty preview show distinct messages
+      await expect(canvas(page).getByTestId("custom-error-slot")).toContainText(
+        "Couldn't preview this block."
+      );
+      await expect(canvas(page).getByTestId("custom-empty-slot")).toContainText(
+        "Empty Widget — empty preview"
       );
     }
+  );
 
-    const customBlockEl = canvas(page).locator(
-      '[data-block-id="custom-iso-1"]'
-    );
-    const customBox = await customBlockEl.boundingBox();
-    const customFake = customBlockEl.getByText("Custom fake");
-    const customFakeBox = await customFake.boundingBox();
-    expect(customBox).not.toBeNull();
-    expect(customFakeBox).not.toBeNull();
-    if (customBox && customFakeBox) {
-      expect(customFakeBox.x).toBeGreaterThanOrEqual(customBox.x - 1);
-      expect(customFakeBox.y).toBeGreaterThanOrEqual(customBox.y - 1);
-      expect(customFakeBox.x + customFakeBox.width).toBeLessThanOrEqual(
-        customBox.x + customBox.width + 1
+  test(
+    "enables HTML block editing with Preview | Code toggle, sanitization pill, and Phone sheet when allowHtmlBlock is true",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await page.setViewportSize(DESKTOP_VIEWPORT);
+      await openTestPage(page);
+      await canvas(page).evaluate((el) => {
+        (el as MailquiltEditor).allowHtmlBlock = true;
+      });
+
+      // Add HTML block from Add panel -> starts as quiet empty slot
+      await openAddPanel(page);
+      await addPanel(page)
+        .getByRole("button", { exact: true, name: "Add HTML Block" })
+        .click();
+      await expect(canvas(page).getByTestId("html-empty-slot")).toBeVisible();
+
+      // Click "Edit HTML" -> switches inline to Code mode
+      await canvas(page).locator('[data-action="html-edit"]').click();
+      const textarea = canvas(page).getByTestId("html-code-textarea");
+      await expect(textarea).toBeFocused();
+      await textarea.fill(
+        "<p>Hello <strong>{{first_name}}</strong></p><script>window.__evil=1</script>"
       );
-      expect(customFakeBox.y + customFakeBox.height).toBeLessThanOrEqual(
-        customBox.y + customBox.height + 1
+
+      // Sanitization pill appears for stripped <script>
+      await expect(
+        canvas(page)
+          .getByTestId("html-code-editor")
+          .getByTestId("html-sanitized-pill")
+      ).toBeVisible();
+
+      // Switch to Preview -> shows sanitized HTML without executing script
+      await canvas(page)
+        .locator('[data-testid="html-block"] [data-action="html-mode-preview"]')
+        .click();
+      await expect(canvas(page).getByTestId("html-preview")).toContainText(
+        "Hello {{first_name}}"
+      );
+      expect(
+        await page.evaluate(() => Reflect.get(window, "__evil"))
+      ).toBeUndefined();
+
+      // Double-click Preview switches back to Code, and Escape returns focus to the HTML Block
+      await canvas(page).getByTestId("html-preview").dblclick();
+      const codeArea = canvas(page).getByTestId("html-code-textarea");
+      await expect(codeArea).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(
+        0
+      );
+      await expect(
+        canvas(page).locator('[data-place="block"][aria-current="true"]')
+      ).toBeFocused();
+
+      // Phone viewport opens modal bottom sheet (<dialog>) for HTML editing
+      await page.setViewportSize(PHONE_VIEWPORT_V5);
+      await setValue(page, htmlDoc("<p>Mobile snippet</p>"));
+      await canvas(page).locator('[data-block-id="html-1"]').click();
+      await canvas(page).getByTestId("html-preview").dblclick();
+      const dialog = canvas(page).getByTestId("html-code-sheet");
+      await expect(dialog).toBeVisible();
+      await dialog
+        .getByTestId("html-code-textarea")
+        .fill("<p>Updated phone</p>");
+      await dialog.getByRole("button", { name: "Done" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(canvas(page).getByTestId("html-preview")).toContainText(
+        "Updated phone"
       );
     }
-
-    // Clicking links inside HTML Block and Custom Block selects the Block without navigating
-    const initialUrl = page.url();
-    await htmlBlockEl.getByRole("link", { name: "Shop" }).click();
-    expect(page.url()).toBe(initialUrl);
-    await expect(htmlBlockEl).toHaveAttribute("aria-current", "true");
-
-    await customBlockEl.getByRole("link", { name: "Custom Shop" }).click();
-    expect(page.url()).toBe(initialUrl);
-    await expect(customBlockEl).toHaveAttribute("aria-current", "true");
-
-    // Registered custom block render error and empty preview show distinct messages
-    await expect(canvas(page).getByTestId("custom-error-slot")).toContainText(
-      "Couldn't preview this block."
-    );
-    await expect(canvas(page).getByTestId("custom-empty-slot")).toContainText(
-      "Empty Widget — empty preview"
-    );
-  });
-
-  test("enables HTML block editing with Preview | Code toggle, sanitization pill, and Phone sheet when allowHtmlBlock is true", async ({
-    page,
-  }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await openTestPage(page);
-    await canvas(page).evaluate((el) => {
-      (el as MailquiltEditor).allowHtmlBlock = true;
-    });
-
-    // Add HTML block from Add panel -> starts as quiet empty slot
-    await openAddPanel(page);
-    await addPanel(page)
-      .getByRole("button", { exact: true, name: "Add HTML Block" })
-      .click();
-    await expect(canvas(page).getByTestId("html-empty-slot")).toBeVisible();
-
-    // Click "Edit HTML" -> switches inline to Code mode
-    await canvas(page).locator('[data-action="html-edit"]').click();
-    const textarea = canvas(page).getByTestId("html-code-textarea");
-    await expect(textarea).toBeFocused();
-    await textarea.fill(
-      "<p>Hello <strong>{{first_name}}</strong></p><script>window.__evil=1</script>"
-    );
-
-    // Sanitization pill appears for stripped <script>
-    await expect(
-      canvas(page)
-        .getByTestId("html-code-editor")
-        .getByTestId("html-sanitized-pill")
-    ).toBeVisible();
-
-    // Switch to Preview -> shows sanitized HTML without executing script
-    await canvas(page)
-      .locator('[data-testid="html-block"] [data-action="html-mode-preview"]')
-      .click();
-    await expect(canvas(page).getByTestId("html-preview")).toContainText(
-      "Hello {{first_name}}"
-    );
-    expect(
-      await page.evaluate(() => Reflect.get(window, "__evil"))
-    ).toBeUndefined();
-
-    // Double-click Preview switches back to Code, and Escape returns focus to the HTML Block
-    await canvas(page).getByTestId("html-preview").dblclick();
-    const codeArea = canvas(page).getByTestId("html-code-textarea");
-    await expect(codeArea).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(canvas(page).getByTestId("html-code-textarea")).toHaveCount(0);
-    await expect(
-      canvas(page).locator('[data-place="block"][aria-current="true"]')
-    ).toBeFocused();
-
-    // Phone viewport opens modal bottom sheet (<dialog>) for HTML editing
-    await page.setViewportSize(PHONE_VIEWPORT_V5);
-    await setValue(page, htmlDoc("<p>Mobile snippet</p>"));
-    await canvas(page).locator('[data-block-id="html-1"]').click();
-    await canvas(page).getByTestId("html-preview").dblclick();
-    const dialog = canvas(page).getByTestId("html-code-sheet");
-    await expect(dialog).toBeVisible();
-    await dialog.getByTestId("html-code-textarea").fill("<p>Updated phone</p>");
-    await dialog.getByRole("button", { name: "Done" }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(canvas(page).getByTestId("html-preview")).toContainText(
-      "Updated phone"
-    );
-  });
+  );
 });
 
 test.describe("Format v5 UI — Custom Blocks & Built-in Countdown", () => {

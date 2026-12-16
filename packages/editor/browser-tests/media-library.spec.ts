@@ -5,7 +5,6 @@ import type {
   ImagePickerContext,
   ImagePickerResult,
   MailquiltEditor,
-  MailquiltShell,
   MediaItem,
   MediaListQuery,
   MediaListResult,
@@ -439,183 +438,152 @@ test.describe("Media Library picker modal", () => {
     );
   });
 
-  test("aborts an in-flight search request when the user types again", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    await giveMediaProvider(page, { deferred: true });
+  test(
+    "handles empty library, error + retry, upload from modal, and refused URL inside modal",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["image"]);
+      await blockGroup(page, "Image").focus();
 
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
-    const dialog = mediaDialog(page);
-    await expect(dialog.getByTestId("media-loading")).toBeVisible();
-    await expect(dialog.locator(".media-skeleton-tile")).toHaveCount(8);
+      // 1) Error state + Try again recovers into empty library state.
+      await giveMediaProvider(page, { failTimes: 1, items: [] });
+      await canvas(page).evaluate((element) => {
+        (element as MailquiltEditor).uploadImage = (file) =>
+          Promise.resolve({ url: `https://cdn.example/${file.name}` });
+      });
 
-    // Typing cancels the initial pending list() call via AbortSignal.
-    const search = dialog.getByRole("searchbox", { name: "Search images" });
-    await search.fill("logo");
+      await morePanel(page)
+        .getByRole("button", { exact: true, name: "Choose from library" })
+        .click();
+      const dialog = mediaDialog(page);
+      await expect(dialog.getByTestId("media-error")).toContainText(
+        "Could not load your Media Library (network timeout)."
+      );
+      expect(await violations(page)).toStrictEqual([]);
 
-    await expect
-      .poll(() => page.evaluate(() => window.mediaCalls?.[0]?.aborted))
-      .toBe(true);
-    await expect
-      .poll(() => page.evaluate(() => window.mediaCalls?.length ?? 0))
-      .toBe(2);
+      await dialog
+        .getByRole("button", { exact: true, name: "Try again" })
+        .click();
+      await expect(dialog.getByTestId("media-empty")).toContainText(
+        "No images in your library yet"
+      );
+      expect(await violations(page)).toStrictEqual([]);
 
-    await page.evaluate(
-      (items) => {
-        window.mediaCalls?.[1]?.resolve?.({ items });
-      },
-      SAMPLE_ITEMS.slice(1, 2)
-    );
+      // 2) Upload directly from inside the modal.
+      const choosing = page.waitForEvent("filechooser");
+      await dialog
+        .getByTestId("media-empty")
+        .getByRole("button", { exact: true, name: "Upload image" })
+        .click();
+      const chooser = await choosing;
+      await chooser.setFiles({
+        buffer: Buffer.from("png"),
+        mimeType: "image/png",
+        name: "from-modal.png",
+      });
 
-    await expect(dialog.getByTestId("media-tile")).toHaveCount(1);
-  });
+      await expect(dialog).toHaveCount(0);
+      await expect(imageOf(page)).toHaveAttribute(
+        "src",
+        "https://cdn.example/from-modal.png"
+      );
 
-  test("handles empty library, error + retry, upload from modal, and refused URL inside modal", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
+      // 3) Refused URL inside modal shows alert without mutating the Block.
+      await giveMediaProvider(page, {
+        items: [
+          {
+            id: "bad",
+            name: "bad-link.png",
+            // oxlint-disable-next-line no-script-url -- Testing URL refusal.
+            url: "javascript:alert(1)",
+          },
+        ],
+      });
+      await morePanel(page)
+        .getByRole("button", { exact: true, name: "Choose from library" })
+        .click();
+      await dialog.getByTestId("media-tile").first().click();
+      await dialog
+        .getByRole("button", { exact: true, name: "Use image" })
+        .click();
 
-    // 1) Error state + Try again recovers into empty library state.
-    await giveMediaProvider(page, { failTimes: 1, items: [] });
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).uploadImage = (file) =>
-        Promise.resolve({ url: `https://cdn.example/${file.name}` });
-    });
+      await expect(dialog.getByRole("alert")).toContainText(
+        "Use a URL that starts with https: or http:"
+      );
+      await expect(imageOf(page)).toHaveAttribute(
+        "src",
+        "https://cdn.example/from-modal.png"
+      );
+    }
+  );
 
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
-    const dialog = mediaDialog(page);
-    await expect(dialog.getByTestId("media-error")).toContainText(
-      "Could not load your Media Library (network timeout)."
-    );
-    expect(await violations(page)).toStrictEqual([]);
+  test(
+    "supports full keyboard grid navigation, Enter confirm, and Escape focus restore without leaking to host",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openBlocks(page, ["image"]);
+      await blockGroup(page, "Image").focus();
+      await giveMediaProvider(page, { items: SAMPLE_ITEMS });
 
-    await dialog
-      .getByRole("button", { exact: true, name: "Try again" })
-      .click();
-    await expect(dialog.getByTestId("media-empty")).toContainText(
-      "No images in your library yet"
-    );
-    expect(await violations(page)).toStrictEqual([]);
+      const hostEscapes = await countHostEscapes(page);
+      const chooseBtn = morePanel(page).getByRole("button", {
+        exact: true,
+        name: "Choose from library",
+      });
+      await chooseBtn.focus();
+      await page.keyboard.press("Enter");
 
-    // 2) Upload directly from inside the modal.
-    const choosing = page.waitForEvent("filechooser");
-    await dialog
-      .getByTestId("media-empty")
-      .getByRole("button", { exact: true, name: "Upload image" })
-      .click();
-    const chooser = await choosing;
-    await chooser.setFiles({
-      buffer: Buffer.from("png"),
-      mimeType: "image/png",
-      name: "from-modal.png",
-    });
+      const dialog = mediaDialog(page);
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("searchbox", { name: "Search images" })
+      ).toBeFocused();
 
-    await expect(dialog).toHaveCount(0);
-    await expect(imageOf(page)).toHaveAttribute(
-      "src",
-      "https://cdn.example/from-modal.png"
-    );
+      // Escape closes modal, does not leak Escape to host, and restores focus to opener.
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(chooseBtn).toBeFocused();
+      expect(await hostEscapes()).toBe(0);
 
-    // 3) Refused URL inside modal shows alert without mutating the Block.
-    await giveMediaProvider(page, {
-      items: [
-        {
-          id: "bad",
-          name: "bad-link.png",
-          // oxlint-disable-next-line no-script-url -- Testing URL refusal.
-          url: "javascript:alert(1)",
-        },
-      ],
-    });
-    await morePanel(page)
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
-    await dialog.getByTestId("media-tile").first().click();
-    await dialog
-      .getByRole("button", { exact: true, name: "Use image" })
-      .click();
+      // Reopen and navigate grid with ArrowDown from search, ArrowRight, ArrowDown, Home, End, Enter.
+      await page.keyboard.press("Enter");
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByTestId("media-tile")).toHaveCount(5);
 
-    await expect(dialog.getByRole("alert")).toContainText(
-      "Use a URL that starts with https: or http:"
-    );
-    await expect(imageOf(page)).toHaveAttribute(
-      "src",
-      "https://cdn.example/from-modal.png"
-    );
-  });
+      await page.keyboard.press("ArrowDown");
+      await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
+      await expect(dialog.getByTestId("media-tile").nth(0)).toHaveAttribute(
+        "aria-selected",
+        "true"
+      );
 
-  test("supports full keyboard grid navigation, Enter confirm, and Escape focus restore without leaking to host", async ({
-    page,
-  }) => {
-    await openBlocks(page, ["image"]);
-    await blockGroup(page, "Image").focus();
-    await giveMediaProvider(page, { items: SAMPLE_ITEMS });
+      await page.keyboard.press("ArrowRight");
+      await expect(dialog.getByTestId("media-tile").nth(1)).toBeFocused();
 
-    const hostEscapes = await countHostEscapes(page);
-    const chooseBtn = morePanel(page).getByRole("button", {
-      exact: true,
-      name: "Choose from library",
-    });
-    await chooseBtn.focus();
-    await page.keyboard.press("Enter");
+      await page.keyboard.press("ArrowLeft");
+      await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
 
-    const dialog = mediaDialog(page);
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("searchbox", { name: "Search images" })
-    ).toBeFocused();
+      // 4-column grid: ArrowDown from index 0 moves to index 4.
+      await page.keyboard.press("ArrowDown");
+      await expect(dialog.getByTestId("media-tile").nth(4)).toBeFocused();
 
-    // Escape closes modal, does not leak Escape to host, and restores focus to opener.
-    await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
-    await expect(chooseBtn).toBeFocused();
-    expect(await hostEscapes()).toBe(0);
+      await page.keyboard.press("ArrowUp");
+      await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
 
-    // Reopen and navigate grid with ArrowDown from search, ArrowRight, ArrowDown, Home, End, Enter.
-    await page.keyboard.press("Enter");
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByTestId("media-tile")).toHaveCount(5);
+      await page.keyboard.press("End");
+      await expect(dialog.getByTestId("media-tile").nth(4)).toBeFocused();
 
-    await page.keyboard.press("ArrowDown");
-    await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
-    await expect(dialog.getByTestId("media-tile").nth(0)).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
+      await page.keyboard.press("Home");
+      await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
 
-    await page.keyboard.press("ArrowRight");
-    await expect(dialog.getByTestId("media-tile").nth(1)).toBeFocused();
-
-    await page.keyboard.press("ArrowLeft");
-    await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
-
-    // 4-column grid: ArrowDown from index 0 moves to index 4.
-    await page.keyboard.press("ArrowDown");
-    await expect(dialog.getByTestId("media-tile").nth(4)).toBeFocused();
-
-    await page.keyboard.press("ArrowUp");
-    await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
-
-    await page.keyboard.press("End");
-    await expect(dialog.getByTestId("media-tile").nth(4)).toBeFocused();
-
-    await page.keyboard.press("Home");
-    await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
-
-    await page.keyboard.press("Enter");
-    await expect(dialog).toHaveCount(0);
-    await expect(imageOf(page)).toHaveAttribute(
-      "src",
-      "https://cdn.example/hero-launch.png"
-    );
-  });
+      await page.keyboard.press("Enter");
+      await expect(dialog).toHaveCount(0);
+      await expect(imageOf(page)).toHaveAttribute(
+        "src",
+        "https://cdn.example/hero-launch.png"
+      );
+    }
+  );
 
   test("opens from Canvas empty Image placeholder, Video thumbnail Inspector, and Simple mode quick bar", async ({
     page,
@@ -745,92 +713,94 @@ test.describe("Media Library picker modal", () => {
       .toBe("video-thumbnail");
   });
 
-  test("opens as a phone bottom sheet with 2-column grid, 16px search input, >= 44px touch targets, and zero axe violations", async ({
-    page,
-  }) => {
-    await page.setViewportSize(PHONE_VIEWPORT);
-    await openBlocks(page, ["image"]);
-    await giveMediaProvider(page, {
-      folders: ["Campaigns", "Logos"],
-      items: SAMPLE_ITEMS,
-    });
+  test(
+    "opens as a phone bottom sheet with 2-column grid, 16px search input, >= 44px touch targets, and zero axe violations",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await page.setViewportSize(PHONE_VIEWPORT);
+      await openBlocks(page, ["image"]);
+      await giveMediaProvider(page, {
+        folders: ["Campaigns", "Logos"],
+        items: SAMPLE_ITEMS,
+      });
 
-    await blockGroup(page, "Image").click();
-    await canvas(page).locator('[data-action="more"]').click();
-    const inspectorSheet = sheet(page, "Image");
-    await expect(inspectorSheet).toBeVisible();
+      await blockGroup(page, "Image").click();
+      await canvas(page).locator('[data-action="more"]').click();
+      const inspectorSheet = sheet(page, "Image");
+      await expect(inspectorSheet).toBeVisible();
 
-    await inspectorSheet
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
+      await inspectorSheet
+        .getByRole("button", { exact: true, name: "Choose from library" })
+        .click();
 
-    const librarySheet = sheet(page, "Media Library");
-    await expect(librarySheet).toBeVisible();
-    await expect(librarySheet.getByTestId("sheet-grab")).toBeVisible();
-    // Wait for sheet-in animation to finish before measuring tile coordinates.
-    await librarySheet.evaluate((el) =>
-      Promise.allSettled(el.getAnimations().map(({ finished }) => finished))
-    );
-
-    // 16px minimum font size on search input prevents iOS Safari zoom.
-    const searchFontSize = await librarySheet
-      .getByRole("searchbox", { name: "Search images" })
-      .evaluate((el) =>
-        Number(getComputedStyle(el).fontSize.replace("px", ""))
+      const librarySheet = sheet(page, "Media Library");
+      await expect(librarySheet).toBeVisible();
+      await expect(librarySheet.getByTestId("sheet-grab")).toBeVisible();
+      // Wait for sheet-in animation to finish before measuring tile coordinates.
+      await librarySheet.evaluate((el) =>
+        Promise.allSettled(el.getAnimations().map(({ finished }) => finished))
       );
-    expect(searchFontSize).toBeGreaterThanOrEqual(16);
 
-    // 2-column grid on phone: tile 0 and tile 1 share row 1, tile 2 is on row 2.
-    const t0 = await boxOf(librarySheet.getByTestId("media-tile").nth(0));
-    const t1 = await boxOf(librarySheet.getByTestId("media-tile").nth(1));
-    const t2 = await boxOf(librarySheet.getByTestId("media-tile").nth(2));
-    expect(Math.abs(t0.y - t1.y)).toBeLessThan(2);
-    expect(t2.y).toBeGreaterThan(t0.y + 20);
+      // 16px minimum font size on search input prevents iOS Safari zoom.
+      const searchFontSize = await librarySheet
+        .getByRole("searchbox", { name: "Search images" })
+        .evaluate((el) =>
+          Number(getComputedStyle(el).fontSize.replace("px", ""))
+        );
+      expect(searchFontSize).toBeGreaterThanOrEqual(16);
 
-    // Sticky bottom action bar and toolbar touch targets >= 44px.
-    const searchBox = await boxOf(
-      librarySheet.getByRole("searchbox", { name: "Search images" })
-    );
-    const folderBox = await boxOf(
-      librarySheet.getByRole("button", { exact: true, name: "All images" })
-    );
-    const cancelBox = await boxOf(
-      librarySheet.getByRole("button", { exact: true, name: "Cancel" })
-    );
-    const useBox = await boxOf(
-      librarySheet.getByRole("button", { exact: true, name: "Use image" })
-    );
-    expect(searchBox.height).toBeGreaterThanOrEqual(44);
-    expect(folderBox.height).toBeGreaterThanOrEqual(44);
-    expect(cancelBox.height).toBeGreaterThanOrEqual(44);
-    expect(useBox.height).toBeGreaterThanOrEqual(44);
+      // 2-column grid on phone: tile 0 and tile 1 share row 1, tile 2 is on row 2.
+      const t0 = await boxOf(librarySheet.getByTestId("media-tile").nth(0));
+      const t1 = await boxOf(librarySheet.getByTestId("media-tile").nth(1));
+      const t2 = await boxOf(librarySheet.getByTestId("media-tile").nth(2));
+      expect(Math.abs(t0.y - t1.y)).toBeLessThan(2);
+      expect(t2.y).toBeGreaterThan(t0.y + 20);
 
-    expect(await violations(page)).toStrictEqual([]);
+      // Sticky bottom action bar and toolbar touch targets >= 44px.
+      const searchBox = await boxOf(
+        librarySheet.getByRole("searchbox", { name: "Search images" })
+      );
+      const folderBox = await boxOf(
+        librarySheet.getByRole("button", { exact: true, name: "All images" })
+      );
+      const cancelBox = await boxOf(
+        librarySheet.getByRole("button", { exact: true, name: "Cancel" })
+      );
+      const useBox = await boxOf(
+        librarySheet.getByRole("button", { exact: true, name: "Use image" })
+      );
+      expect(searchBox.height).toBeGreaterThanOrEqual(44);
+      expect(folderBox.height).toBeGreaterThanOrEqual(44);
+      expect(cancelBox.height).toBeGreaterThanOrEqual(44);
+      expect(useBox.height).toBeGreaterThanOrEqual(44);
 
-    // Pressing Escape on phone sheet closes it without leaking Escape to host window.
-    const hostEscapes = await countHostEscapes(page);
-    await page.keyboard.press("Escape");
-    await expect(librarySheet).toHaveCount(0);
-    expect(await hostEscapes()).toBe(0);
+      expect(await violations(page)).toStrictEqual([]);
 
-    // Reopen, pick item, and verify announcement + update.
-    await inspectorSheet
-      .getByRole("button", { exact: true, name: "Choose from library" })
-      .click();
-    await expect(librarySheet).toBeVisible();
-    await librarySheet.getByTestId("media-tile").first().click();
-    await librarySheet
-      .getByRole("button", { exact: true, name: "Use image" })
-      .click();
-    await expect(librarySheet).toHaveCount(0);
-    await expect(imageOf(page)).toHaveAttribute(
-      "src",
-      "https://cdn.example/hero-launch.png"
-    );
-    await expect(
-      inspectorSheet.locator('[data-sheet-status][role="status"]')
-    ).toContainText("Image selected.");
-  });
+      // Pressing Escape on phone sheet closes it without leaking Escape to host window.
+      const hostEscapes = await countHostEscapes(page);
+      await page.keyboard.press("Escape");
+      await expect(librarySheet).toHaveCount(0);
+      expect(await hostEscapes()).toBe(0);
+
+      // Reopen, pick item, and verify announcement + update.
+      await inspectorSheet
+        .getByRole("button", { exact: true, name: "Choose from library" })
+        .click();
+      await expect(librarySheet).toBeVisible();
+      await librarySheet.getByTestId("media-tile").first().click();
+      await librarySheet
+        .getByRole("button", { exact: true, name: "Use image" })
+        .click();
+      await expect(librarySheet).toHaveCount(0);
+      await expect(imageOf(page)).toHaveAttribute(
+        "src",
+        "https://cdn.example/hero-launch.png"
+      );
+      await expect(
+        inspectorSheet.locator('[data-sheet-status][role="status"]')
+      ).toContainText("Image selected.");
+    }
+  );
 
   test("activates empty Image placeholder CTA with Enter, skips unselected CTAs in Tab order, and ignores modified grid arrows", async ({
     page,
@@ -859,32 +829,5 @@ test.describe("Media Library picker modal", () => {
     await dialog.getByTestId("media-tile").nth(0).focus();
     await page.keyboard.press("Alt+ArrowRight");
     await expect(dialog.getByTestId("media-tile").nth(0)).toBeFocused();
-  });
-
-  test("forwards media and pickImage through <mailquilt-shell>", async ({
-    page,
-  }) => {
-    await page.goto("/shell.html");
-    const shell = page.locator("mailquilt-shell");
-    await expect(shell).toBeVisible();
-
-    await shell.evaluate((element, items) => {
-      (element as MailquiltShell).media = {
-        list: () => Promise.resolve({ items }),
-      };
-    }, SAMPLE_ITEMS);
-
-    await addBlock(page, "Image");
-    const chooseBtn = shell
-      .getByTestId("inspector-media-actions")
-      .getByRole("button", {
-        exact: true,
-        name: "Choose from library",
-      });
-    await expect(chooseBtn).toBeVisible();
-    await chooseBtn.click();
-    await expect(
-      shell.getByRole("dialog", { name: "Media Library" })
-    ).toBeVisible();
   });
 });

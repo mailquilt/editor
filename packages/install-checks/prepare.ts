@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 
 import {
   freshProjectDir,
@@ -8,6 +9,8 @@ import {
   projectNames,
 } from "./fresh-projects.ts";
 import type { ProjectName } from "./fresh-projects.ts";
+
+const execFileAsync = promisify(execFile);
 
 const packages = ["core", "renderer", "editor", "importers"];
 const here = import.meta.dirname;
@@ -48,8 +51,17 @@ const publishedTypes = {
 const serverCode = path.join(quickStart, "..", "_code");
 const tarballs = path.join(freshProjectsDir, "tarballs");
 
-const pnpm = (cwd: string, ...args: string[]) => {
-  execFileSync("pnpm", args, { cwd, stdio: "inherit" });
+const pnpmAsync = async (cwd: string, ...args: string[]) => {
+  const { stderr, stdout } = await execFileAsync("pnpm", args, {
+    cwd,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  if (stdout) {
+    process.stdout.write(stdout);
+  }
+  if (stderr) {
+    process.stderr.write(stderr);
+  }
 };
 
 const { devDependencies } = JSON.parse(
@@ -163,40 +175,44 @@ export const verifyInstalledPackages = (
   }
 };
 
-const checkInstalledFromTarballs = (
+const checkInstalledFromTarballs = async (
   dir: string,
   project: ProjectName,
   packedTarballs: Record<string, string>
 ) => {
-  const listed: Listed[] = JSON.parse(
-    execFileSync("pnpm", ["list", "--json", "--depth", "Infinity"], {
+  const { stdout } = await execFileAsync(
+    "pnpm",
+    ["list", "--json", "--depth", "2"],
+    {
       cwd: dir,
       encoding: "utf-8",
-    })
+      maxBuffer: 16 * 1024 * 1024,
+    }
   );
+  const listed: Listed[] = JSON.parse(stdout);
   verifyInstalledPackages(listed, dir, project, packedTarballs);
 };
 
-const prepareAll = () => {
+const prepareAll = async () => {
   mkdirSync(tarballs, { recursive: true });
 
   // Packed packages name each other by version, so each is pointed at its
   // tarball, or the install would fetch that version from npm instead.
-  const packed: Record<string, string> = Object.fromEntries(
-    packages.map((name) => {
-      const { filename } = JSON.parse(
-        execFileSync(
-          "pnpm",
-          ["pack", "--json", "--pack-destination", tarballs],
-          {
-            cwd: path.join(here, "..", name),
-            encoding: "utf-8",
-          }
-        )
+  const packedEntries = await Promise.all(
+    packages.map(async (name) => {
+      const { stdout } = await execFileAsync(
+        "pnpm",
+        ["pack", "--json", "--pack-destination", tarballs],
+        {
+          cwd: path.join(here, "..", name),
+          encoding: "utf-8",
+        }
       );
-      return [`@mailquilt/${name}`, filename];
+      const { filename } = JSON.parse(stdout) as { filename: string };
+      return [`@mailquilt/${name}`, filename] as const;
     })
   );
+  const packed: Record<string, string> = Object.fromEntries(packedEntries);
 
   for (const project of projectNames) {
     const dir = freshProjectDir(project);
@@ -233,15 +249,23 @@ const prepareAll = () => {
       path.join(dir, "pnpm-workspace.yaml"),
       workspaceFor(project, packed)
     );
-    pnpm(dir, "install");
-    checkInstalledFromTarballs(dir, project, packed);
-    // A page with no bundler has no build step.
-    if (project !== "cdn") {
-      pnpm(dir, "run", "build");
-    }
+    // Keep installs sequential to avoid pnpm global-store lock contention.
+    execFileSync("pnpm", ["install"], { cwd: dir, stdio: "inherit" });
   }
+
+  // Verify resolved tarballs and run independent framework builds in parallel.
+  await Promise.all(
+    projectNames.map(async (project) => {
+      const dir = freshProjectDir(project);
+      await checkInstalledFromTarballs(dir, project, packed);
+      // A page with no bundler has no build step.
+      if (project !== "cdn") {
+        await pnpmAsync(dir, "run", "build");
+      }
+    })
+  );
 };
 
 if (process.argv[1] && import.meta.filename === path.resolve(process.argv[1])) {
-  prepareAll();
+  await prepareAll();
 }

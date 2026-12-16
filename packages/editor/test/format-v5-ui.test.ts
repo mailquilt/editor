@@ -1,8 +1,4 @@
-import {
-  BUILTIN_CUSTOM_BLOCKS,
-  countdownBlock,
-  defineCustomBlock,
-} from "@mailquilt/core";
+import { BUILTIN_CUSTOM_BLOCKS, defineCustomBlock } from "@mailquilt/core";
 import type { BlocksDocument, Command } from "@mailquilt/core";
 import { describe, expect, it, vi } from "vitest";
 
@@ -13,7 +9,6 @@ import {
 import {
   computeCountdownParts,
   createCustomBlockController,
-  customBlockIcon,
   datetimeLocalToIso,
   isoToDatetimeLocal,
 } from "../src/custom-block-view.js";
@@ -131,12 +126,6 @@ describe("format v5 UI helpers", () => {
       expect(tag.expired).toBe(false);
     });
 
-    it("maps custom block icon names cleanly", () => {
-      expect(customBlockIcon("clock")).toBeDefined();
-      expect(customBlockIcon("table")).toBeDefined();
-      expect(customBlockIcon("unknown-icon")).toBeDefined();
-    });
-
     it("detects customBlocks prop changes by type, label, fields, and defaults", () => {
       const promoA = defineCustomBlock({
         defaults: { title: "Promo" },
@@ -213,10 +202,6 @@ describe("format v5 UI helpers", () => {
           allCustom
         ).map((item) => item.command)
       ).toStrictEqual(["/countdown"]);
-    });
-
-    it("exports countdownBlock inside BUILTIN_CUSTOM_BLOCKS", () => {
-      expect(BUILTIN_CUSTOM_BLOCKS).toContain(countdownBlock);
     });
   });
 

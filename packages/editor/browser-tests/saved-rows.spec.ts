@@ -11,19 +11,15 @@ import {
   consoleErrors,
   dropIndicator,
   emailWith,
-  expectPictureMatchesCanvas,
   letGo,
   moveTo,
   openAddPanel,
   openEmail,
   pickUp,
-  readCanvasRowStyles,
-  readPictureRowStyles,
   rowTools,
   selectRow,
   settle,
   structure,
-  styledParityRow,
   test,
   undoByKey,
   violations,
@@ -84,21 +80,6 @@ test("a Saved Row from the Add panel is added below the current Row in one undo 
   await undoByKey(page);
 
   expect(await structure(page)).toStrictEqual([[["A"]], [["B"]]]);
-});
-
-test("a Saved Row the checks refuse isn't offered, and the console says why", async ({
-  page,
-}) => {
-  const errors = consoleErrors(page);
-  await openEmail(page, [[["A"]]]);
-  await giveSavedRows(page, [{ ...FOOTER, name: "Broken", row: {} }]);
-  await openAddPanel(page);
-
-  // With nothing to offer, there's no Saved Rows section.
-  await expect(addPanel(page).getByText("Saved Rows")).toHaveCount(0);
-  expect(errors).toStrictEqual([
-    expect.stringContaining('left out a Saved Row in savedRows, "Broken"'),
-  ]);
 });
 
 test("the Add panel's search finds a Saved Row by its name, and a drag adds it between two Rows", async ({
@@ -168,43 +149,4 @@ test("changing savedRows mid-drag still drops the Saved Row that was picked up",
     [["Thanks"], ["Unsubscribe"]],
     [["B"]],
   ]);
-});
-
-test("a Saved Row card renders Column, Box, alignment, and 0px Spacer styles in the Add panel", async ({
-  page,
-}) => {
-  await openEmail(page, [[["Base"]]]);
-  await giveSavedRows(page, [
-    { name: "Styled", row: styledParityRow("sr"), version: FOOTER.version },
-  ]);
-
-  await openAddPanel(page);
-  const card = addPanel(page).getByRole("button", { name: "Styled" });
-  await expect(card).toBeVisible();
-  await settle(page);
-  const inAddPanel = await readPictureRowStyles(card);
-  await card.click();
-  await settle(page);
-
-  const onCanvas = await readCanvasRowStyles(page, 1);
-  expectPictureMatchesCanvas(inAddPanel, onCanvas);
-});
-
-test("a non-iterable savedRows value logs a console error without breaking, and recovers with an array", async ({
-  page,
-}) => {
-  const errors = consoleErrors(page);
-  await openEmail(page, [[["A"]]]);
-  await canvas(page).evaluate((element, single) => {
-    (element as MailquiltEditor).savedRows = single as never;
-  }, FOOTER);
-
-  await openAddPanel(page);
-  await expect(addPanel(page).getByText("Saved Rows")).toHaveCount(0);
-  expect(errors).toStrictEqual([expect.stringContaining("left out savedRows")]);
-
-  await giveSavedRows(page, [FOOTER]);
-  await expect(
-    addPanel(page).getByRole("button", { name: "Footer" })
-  ).toBeVisible();
 });

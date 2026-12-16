@@ -222,6 +222,10 @@ describe(usableStarters, () => {
       { description: { text: "Hero" }, email: LETTER, name: "Odd" },
     ],
     [
+      "a value JSON can't hold, such as a BigInt",
+      { email: { version: 10n }, name: "BigInt" },
+    ],
+    [
       "a pick core would refuse",
       {
         email: {

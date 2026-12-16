@@ -13,16 +13,28 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createEditor, createEmail } from "@mailquilt/core";
-import { describe, expect, it, onTestFinished } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 
 import { startDevServer } from "../src/index.js";
 
-const createTempWorkspace = () => {
+const makeTempWorkspace = () => {
   const base = mkdtempSync(path.join(tmpdir(), "mailquilt-cli-dev-"));
   const dir = path.join(base, "emails");
   const outside = path.join(base, "outside");
   mkdirSync(dir, { recursive: true });
   mkdirSync(outside, { recursive: true });
+  return { base, dir, outside };
+};
+
+const createTempWorkspace = () => {
+  const { base, dir, outside } = makeTempWorkspace();
   onTestFinished(() => {
     rmSync(base, { force: true, recursive: true });
   });
@@ -102,96 +114,102 @@ const createSseReader = (
 };
 
 describe("mailquilt dev server", () => {
-  it("binds to 127.0.0.1, creates a starter email when empty, and serves UI + CDN bundle", async () => {
-    const { dir } = createTempWorkspace();
-    const server = await startDevServer({ dir, port: 0 });
-    onTestFinished(async () => {
-      await server.close();
+  describe("read-only startup and header validation", () => {
+    let base: string;
+    let server: Awaited<ReturnType<typeof startDevServer>>;
+
+    beforeAll(async () => {
+      let dir: string;
+      ({ base, dir } = makeTempWorkspace());
+      server = await startDevServer({ dir, port: 0 });
     });
 
-    const [page, cdn] = await Promise.all([
-      fetch(server.url),
-      fetch(`${server.url}/_mailquilt/cdn/index.js`),
-    ]);
-    const [html, cdnJs] = await Promise.all([page.text(), cdn.text()]);
-
-    expect({
-      cdnHasCode: cdnJs.length > 1000,
-      cdnStatus: cdn.status,
-      cdnTypeIsJs:
-        cdn.headers.get("content-type")?.includes("text/javascript") ?? false,
-      files: server.files,
-      pageStatus: page.status,
-      url: server.url,
-    }).toStrictEqual({
-      cdnHasCode: true,
-      cdnStatus: 200,
-      cdnTypeIsJs: true,
-      files: ["welcome.json"],
-      pageStatus: 200,
-      url: `http://127.0.0.1:${server.port}`,
-    });
-    expect(html).toContain("<mailquilt-shell");
-    expect(html).toContain("/_mailquilt/cdn/index.js");
-  });
-
-  it("validates Host, Origin, and Sec-Fetch-Site headers against localhost", async () => {
-    const { dir } = createTempWorkspace();
-    const server = await startDevServer({ dir, port: 0 });
-    onTestFinished(async () => {
-      await server.close();
+    afterAll(async () => {
+      await server?.close();
+      if (base) {
+        rmSync(base, { force: true, recursive: true });
+      }
     });
 
-    const [badHost, lookalikeHost, badOrigin, crossSite, validLocalhost] =
-      await Promise.all([
-        rawHttpRequest({
-          headers: { host: `evil.com:${server.port}` },
-          path: "/api/emails",
-          port: server.port,
-        }),
-        rawHttpRequest({
-          headers: { host: `127.0.0.1.evil.com:${server.port}` },
-          path: "/api/emails",
-          port: server.port,
-        }),
-        rawHttpRequest({
-          headers: {
-            host: `127.0.0.1:${server.port}`,
-            origin: "https://evil.example",
-          },
-          path: "/api/emails",
-          port: server.port,
-        }),
-        rawHttpRequest({
-          headers: {
-            host: `127.0.0.1:${server.port}`,
-            "sec-fetch-site": "cross-site",
-          },
-          path: "/api/emails",
-          port: server.port,
-        }),
-        rawHttpRequest({
-          headers: {
-            host: `localhost:${server.port}`,
-            origin: `http://localhost:${server.port}`,
-          },
-          path: "/api/emails",
-          port: server.port,
-        }),
+    it("binds to 127.0.0.1, creates a starter email when empty, and serves UI + CDN bundle", async () => {
+      const [page, cdn] = await Promise.all([
+        fetch(server.url),
+        fetch(`${server.url}/_mailquilt/cdn/index.js`),
       ]);
+      const [html, cdnJs] = await Promise.all([page.text(), cdn.text()]);
 
-    expect({
-      badHost: badHost.statusCode,
-      badOrigin: badOrigin.statusCode,
-      crossSite: crossSite.statusCode,
-      lookalikeHost: lookalikeHost.statusCode,
-      validLocalhost: validLocalhost.statusCode,
-    }).toStrictEqual({
-      badHost: 403,
-      badOrigin: 403,
-      crossSite: 403,
-      lookalikeHost: 403,
-      validLocalhost: 200,
+      expect({
+        cdnHasCode: cdnJs.length > 1000,
+        cdnStatus: cdn.status,
+        cdnTypeIsJs:
+          cdn.headers.get("content-type")?.includes("text/javascript") ?? false,
+        files: server.files,
+        pageStatus: page.status,
+        url: server.url,
+      }).toStrictEqual({
+        cdnHasCode: true,
+        cdnStatus: 200,
+        cdnTypeIsJs: true,
+        files: ["welcome.json"],
+        pageStatus: 200,
+        url: `http://127.0.0.1:${server.port}`,
+      });
+      expect(html).toContain("<mailquilt-shell");
+      expect(html).toContain("/_mailquilt/cdn/index.js");
+    });
+
+    it("validates Host, Origin, and Sec-Fetch-Site headers against localhost", async () => {
+      const [badHost, lookalikeHost, badOrigin, crossSite, validLocalhost] =
+        await Promise.all([
+          rawHttpRequest({
+            headers: { host: `evil.com:${server.port}` },
+            path: "/api/emails",
+            port: server.port,
+          }),
+          rawHttpRequest({
+            headers: { host: `127.0.0.1.evil.com:${server.port}` },
+            path: "/api/emails",
+            port: server.port,
+          }),
+          rawHttpRequest({
+            headers: {
+              host: `127.0.0.1:${server.port}`,
+              origin: "https://evil.example",
+            },
+            path: "/api/emails",
+            port: server.port,
+          }),
+          rawHttpRequest({
+            headers: {
+              host: `127.0.0.1:${server.port}`,
+              "sec-fetch-site": "cross-site",
+            },
+            path: "/api/emails",
+            port: server.port,
+          }),
+          rawHttpRequest({
+            headers: {
+              host: `localhost:${server.port}`,
+              origin: `http://localhost:${server.port}`,
+            },
+            path: "/api/emails",
+            port: server.port,
+          }),
+        ]);
+
+      expect({
+        badHost: badHost.statusCode,
+        badOrigin: badOrigin.statusCode,
+        crossSite: crossSite.statusCode,
+        lookalikeHost: lookalikeHost.statusCode,
+        validLocalhost: validLocalhost.statusCode,
+      }).toStrictEqual({
+        badHost: 403,
+        badOrigin: 403,
+        crossSite: 403,
+        lookalikeHost: 403,
+        validLocalhost: 200,
+      });
     });
   });
 

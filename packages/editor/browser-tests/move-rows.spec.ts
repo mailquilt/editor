@@ -6,7 +6,6 @@ import {
   bottomOf,
   boxOf,
   canvas,
-  centerOf,
   changesSince,
   dragMarks,
   dropIndicator,
@@ -79,9 +78,13 @@ test.describe("the Move Row buttons", () => {
       "true"
     );
   });
+});
 
-  test("move the Row with its Blocks, as one undo step", async ({ page }) => {
-    await openEmail(page, [[["One"], ["Two"]], [["Three"]]]);
+test.describe("moving a selected Row from the keyboard", () => {
+  test("moves the Row with its Blocks as one undo step, and keeps focus in the Row's margin actions", async ({
+    page,
+  }) => {
+    await openEmail(page, [[["One"], ["Two"]], [["Three"]], [["Four"]]]);
     const expectChanges = await changesSince(page);
 
     await selectRow(page, 1);
@@ -89,37 +92,32 @@ test.describe("the Move Row buttons", () => {
     await expect(structure(page)).resolves.toEqual([
       [["Three"]],
       [["One"], ["Two"]],
+      [["Four"]],
     ]);
     await expectChanges(1);
     await expect(announcement(page)).toHaveText(
-      "Row moved to position 2 of 2."
+      "Row moved to position 2 of 3."
     );
 
     await undoByKey(page);
     await expect(structure(page)).resolves.toEqual([
       [["One"], ["Two"]],
       [["Three"]],
+      [["Four"]],
     ]);
     await expect(announcement(page)).toHaveText(
-      "Undo moved a Row to position 1 of 2."
+      "Undo moved a Row to position 1 of 3."
     );
-  });
-});
 
-test.describe("moving a selected Row from the keyboard", () => {
-  test("works from its Move buttons, whose focus stays in the Row's margin actions", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One"]], [["Two"]], [["Three"]]]);
     await selectRow(page, 2);
     await page.keyboard.press("ArrowRight");
     await expect(rowTool(page, 2, "Move Row down")).toBeFocused();
 
     await page.keyboard.press("Enter");
     await expect(structure(page)).resolves.toEqual([
-      [["One"]],
+      [["One"], ["Two"]],
+      [["Four"]],
       [["Three"]],
-      [["Two"]],
     ]);
     // Off now, on the last Row, it keeps focus, as it stays reachable.
     await expect(rowTool(page, 3, "Move Row down")).toBeFocused();
@@ -132,9 +130,9 @@ test.describe("moving a selected Row from the keyboard", () => {
 
     await page.keyboard.press("Alt+ArrowUp");
     await expect(structure(page)).resolves.toEqual([
-      [["One"]],
-      [["Two"]],
+      [["One"], ["Two"]],
       [["Three"]],
+      [["Four"]],
     ]);
     await expect(rowTools(page, 2)).toBeVisible();
   });
@@ -195,114 +193,99 @@ const belowMiddleOf = (page: Page, position: number) =>
   bottomOf(rowFrame(page, position).getByTestId("row"));
 
 test.describe("dragging a Row", () => {
-  test("by its tag moves it between Rows, as one undo step", async ({
-    page,
-  }) => {
-    await openEmail(page, [[["One"]], [["Two"]], [["Three"]]]);
+  test(
+    "by its tag ignores a drop outside the email, moves between Rows as one undo step, and keeps focus on the Row's tools",
+    { tag: "@cross-browser" },
+    async ({ page }) => {
+      await openEmail(page, [[["One"]], [["Two"]], [["Three"]]]);
+      const expectChanges = await changesSince(page);
 
-    const to = await belowMiddleOf(page, 2);
-    await pickUp(page, await grip(page, 1));
-    await moveTo(page, to);
-    await expect(dropIndicator(page)).toBeVisible();
-    // A Row only ever lands between Rows, never in a Column.
-    await expect(canvas(page).locator("[data-drop-target]")).toHaveCount(0);
-    await letGo(page);
-    await expect(dragMarks(page)).toHaveCount(0);
+      // Letting go far from the email moves nothing.
+      const editor = await boxOf(canvas(page));
+      const away = { x: editor.x + editor.width / 2, y: editor.y - 100 };
+      expect(away.y).toBeGreaterThan(0);
+      await pickUp(page, await grip(page, 1));
+      await moveTo(page, away);
+      await expect(dropIndicator(page)).toBeHidden();
+      await letGo(page);
+      await expect(structure(page)).resolves.toEqual([
+        [["One"]],
+        [["Two"]],
+        [["Three"]],
+      ]);
+      await expectChanges(0);
 
-    await expect(structure(page)).resolves.toEqual([
-      [["Two"]],
-      [["One"]],
-      [["Three"]],
-    ]);
-    await expect(announcement(page)).toHaveText(
-      "Row moved to position 2 of 3."
-    );
-    await undoByKey(page);
-    await expect(structure(page)).resolves.toEqual([
-      [["One"]],
-      [["Two"]],
-      [["Three"]],
-    ]);
-  });
+      await selectRow(page, 1);
+      await rowTool(page, 1, "Move Row up").focus();
+      const to = await belowMiddleOf(page, 2);
+      await pickUp(page, await grip(page, 1));
+      await moveTo(page, to);
+      await expect(dropIndicator(page)).toBeVisible();
+      // A Row only ever lands between Rows, never in a Column.
+      await expect(canvas(page).locator("[data-drop-target]")).toHaveCount(0);
+      await letGo(page);
+      await expect(dragMarks(page)).toHaveCount(0);
 
-  test("letting go where it started moves nothing", async ({ page }) => {
-    await openEmail(page, [[["One"]], [["Two"]], [["Three"]]]);
-    const expectChanges = await changesSince(page);
-    const tag = await grip(page, 2);
-    const start = await centerOf(tag);
+      await expect(structure(page)).resolves.toEqual([
+        [["Two"]],
+        [["One"]],
+        [["Three"]],
+      ]);
+      await expect(announcement(page)).toHaveText(
+        "Row moved to position 2 of 3."
+      );
+      await expect(rowTool(page, 2, "Move Row up")).toBeFocused();
 
-    await pickUp(page, tag);
-    await moveTo(page, start);
-    await letGo(page);
+      await page.keyboard.press("Alt+ArrowDown");
+      await expect(structure(page)).resolves.toEqual([
+        [["Two"]],
+        [["Three"]],
+        [["One"]],
+      ]);
 
-    await expect(structure(page)).resolves.toEqual([
-      [["One"]],
-      [["Two"]],
-      [["Three"]],
-    ]);
-    await expectChanges(0);
-  });
+      await undoByKey(page);
+      await expect(structure(page)).resolves.toEqual([
+        [["Two"]],
+        [["One"]],
+        [["Three"]],
+      ]);
+      await undoByKey(page);
+      await expect(structure(page)).resolves.toEqual([
+        [["One"]],
+        [["Two"]],
+        [["Three"]],
+      ]);
+    }
+  );
 
-  test("letting go far from the email moves nothing", async ({ page }) => {
-    await openEmail(page, [[["One"]], [["Two"]]]);
-    const expectChanges = await changesSince(page);
-    const editor = await boxOf(canvas(page));
-    // Well past the editor's drop margin, and still in the window.
-    const away = { x: editor.x + editor.width / 2, y: editor.y - 100 };
-    expect(away.y).toBeGreaterThan(0);
+  test(
+    "keeps its text's editor, cursor and undo history",
+    { tag: "@cross-browser-smoke" },
+    async ({ page }) => {
+      await openEmail(page, [[["One"]], [["Two"]]]);
+      const one = textBlock(page).first();
+      await one.click();
+      await moveCursorToLineEnd(page);
+      await page.keyboard.type("A");
+      await one.evaluate((element) => {
+        element.dataset.kept = "";
+      });
 
-    await pickUp(page, await grip(page, 1));
-    await moveTo(page, away);
-    await expect(dropIndicator(page)).toBeHidden();
-    await letGo(page);
+      const to = await belowMiddleOf(page, 2);
+      await pickUp(page, await grip(page, 1));
+      await moveTo(page, to);
+      await letGo(page);
+      await expect(structure(page)).resolves.toEqual([[["Two"]], [["OneA"]]]);
+      await page.keyboard.type("B");
 
-    await expect(structure(page)).resolves.toEqual([[["One"]], [["Two"]]]);
-    await expectChanges(0);
-  });
-
-  test("keeps its text's editor, cursor and undo history", async ({ page }) => {
-    await openEmail(page, [[["One"]], [["Two"]]]);
-    const one = textBlock(page).first();
-    await one.click();
-    await moveCursorToLineEnd(page);
-    await page.keyboard.type("A");
-    await one.evaluate((element) => {
-      element.dataset.kept = "";
-    });
-
-    const to = await belowMiddleOf(page, 2);
-    await pickUp(page, await grip(page, 1));
-    await moveTo(page, to);
-    await letGo(page);
-    await expect(structure(page)).resolves.toEqual([[["Two"]], [["OneA"]]]);
-    await page.keyboard.type("B");
-
-    await expect(textBlock(page).last()).toHaveAttribute("data-kept", "");
-    await expect(structure(page)).resolves.toEqual([[["Two"]], [["OneAB"]]]);
-    await undoByKey(page);
-    await expect(structure(page)).resolves.toEqual([[["Two"]], [["OneA"]]]);
-    await undoByKey(page);
-    await expect(structure(page)).resolves.toEqual([[["OneA"]], [["Two"]]]);
-    await undoByKey(page);
-    await expect(structure(page)).resolves.toEqual([[["One"]], [["Two"]]]);
-  });
-
-  test("leaves focus on a selected Row's tools", async ({ page }) => {
-    await openEmail(page, [[["One"]], [["Two"]], [["Three"]]]);
-    await selectRow(page, 1);
-    await rowTool(page, 1, "Move Row up").focus();
-    const to = await belowMiddleOf(page, 2);
-
-    await pickUp(page, await grip(page, 1));
-    await moveTo(page, to);
-    await letGo(page);
-
-    await expect(rowTool(page, 2, "Move Row up")).toBeFocused();
-    await page.keyboard.press("Alt+ArrowDown");
-    await expect(structure(page)).resolves.toEqual([
-      [["Two"]],
-      [["Three"]],
-      [["One"]],
-    ]);
-  });
+      await expect(textBlock(page).last()).toHaveAttribute("data-kept", "");
+      await expect(structure(page)).resolves.toEqual([[["Two"]], [["OneAB"]]]);
+      await undoByKey(page);
+      await expect(structure(page)).resolves.toEqual([[["Two"]], [["OneA"]]]);
+      await undoByKey(page);
+      await expect(structure(page)).resolves.toEqual([[["OneA"]], [["Two"]]]);
+      await undoByKey(page);
+      await expect(structure(page)).resolves.toEqual([[["One"]], [["Two"]]]);
+    }
+  );
 });

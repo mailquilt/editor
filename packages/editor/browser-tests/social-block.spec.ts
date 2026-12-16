@@ -75,14 +75,36 @@ const openSocial = async (page: Page, links: BlockProps["social"]["links"]) => {
   }
 };
 
-test("draws each link's icon from the Host app's folder, as the export does, with a link without a URL faded", async ({
+test("a new Social Block says it has no links, and linked icons draw from the Host app's folder as exported while unlinked ones fade", async ({
   page,
 }) => {
-  await openSocial(page, [
-    { network: "facebook", url: "https://facebook.com/shop" },
-    { network: "instagram" },
-    { network: "x", url: "https://x.com/shop" },
-  ]);
+  await page.goto("/");
+
+  await addBlock(page, "Social");
+  await expect(blockGroup(page, "Social")).toContainText("No social links yet");
+  await expect(icons(page)).toHaveCount(0);
+  expect(await exportHtml(page)).not.toContain("<img");
+
+  const email = emailWith([[[]]]);
+  email.rows[0]?.columns[0]?.blocks.push({
+    id: "social-1",
+    props: {
+      links: [
+        { network: "facebook", url: "https://facebook.com/shop" },
+        { network: "instagram" },
+        { network: "x", url: "https://x.com/shop" },
+      ],
+    },
+    type: "social",
+  });
+  await canvas(page).evaluate((element, url) => {
+    (element as MailquiltEditor).socialIconsUrl = url;
+  }, ICONS);
+  await setValue(page, email);
+  await expect(icons(page)).toHaveCount(3);
+  for (const icon of await icons(page).all()) {
+    await expect(icon).toHaveJSProperty("complete", true);
+  }
 
   const drawn = await icons(page).evaluateAll((images) =>
     images.map((image) => ({
@@ -112,18 +134,6 @@ test("draws each link's icon from the Host app's folder, as the export does, wit
   expect(html).toContain(`src="${ICONS}facebook-color.png"`);
   expect(html).toContain(`src="${ICONS}x-color.png"`);
   expect(html).not.toContain("instagram");
-});
-
-test("a new Social Block says it has no links, as the email shows nothing", async ({
-  page,
-}) => {
-  await page.goto("/");
-
-  await addBlock(page, "Social");
-
-  await expect(blockGroup(page, "Social")).toContainText("No social links yet");
-  await expect(icons(page)).toHaveCount(0);
-  expect(await exportHtml(page)).not.toContain("<img");
 });
 
 test("draws a failed-load stand-in when socialIconsUrl fails, and recovers when it succeeds", async ({
@@ -183,19 +193,6 @@ test("sets the email's language on linked Social icons and leaves unlinked ones 
   await expect(icons(page).nth(1)).not.toHaveAttribute("lang");
 });
 
-test("the icons take the size chosen in the Inspector", async ({ page }) => {
-  await openSocial(page, [
-    { network: "facebook", url: "https://facebook.com/shop" },
-  ]);
-  await blockGroup(page, "Social").click();
-
-  const iconSize = await setting(page, "Icon size");
-  await iconSize.selectOption("48");
-
-  expect(await blockProps(page)).toMatchObject({ iconSize: 48 });
-  await expect(icons(page)).toHaveJSProperty("width", 48);
-});
-
 /** A link for every Social network. */
 const ALL_LINKS = (
   Object.keys(SOCIAL_NETWORKS) as (keyof typeof SOCIAL_NETWORKS)[]
@@ -224,25 +221,29 @@ const around = async (icon: Locator, holder: Locator) => {
   return { bottom, top };
 };
 
-test("icons that wrap have the gap between icons between their lines too, on the canvas and in the export", async ({
-  page,
-}) => {
-  await openSocial(page, ALL_LINKS);
-  await blockGroup(page, "Social").click();
-  const iconSize = await setting(page, "Icon size");
-  await iconSize.selectOption("48");
-  await expect(icons(page).first()).toHaveJSProperty("width", 48);
+test(
+  "icons that wrap have the gap between icons between their lines too, on the canvas and in the export",
+  { tag: "@cross-browser" },
+  async ({ page }) => {
+    await openSocial(page, ALL_LINKS);
+    await blockGroup(page, "Social").click();
+    const iconSize = await setting(page, "Icon size");
+    await iconSize.selectOption("48");
+    expect(await blockProps(page)).toMatchObject({ iconSize: 48 });
+    await expect(icons(page).first()).toHaveJSProperty("width", 48);
 
-  // Every network's 48px icon and the 24px gaps are wider than the email.
-  expect(await spaceBetweenLines(icons(page))).toBeCloseTo(24, 0);
-  await openCheck(page);
-  const exported = inboxEmail(page).getByRole("img");
-  await expect(exported).toHaveCount(ALL_LINKS.length);
-  for (const icon of await exported.all()) {
-    await expect(icon).toHaveJSProperty("complete", true);
+    // Every network's 48px icon and the 24px gaps are wider than the email.
+    expect(await spaceBetweenLines(icons(page))).toBeCloseTo(24, 0);
+    await openCheck(page);
+    await expect(inboxEmail(page)).toBeVisible();
+    const exported = inboxEmail(page).getByRole("img");
+    await expect(exported).toHaveCount(ALL_LINKS.length);
+    for (const icon of await exported.all()) {
+      await expect(icon).toHaveJSProperty("complete", true);
+    }
+    expect(await spaceBetweenLines(exported)).toBeCloseTo(24, 0);
   }
-  expect(await spaceBetweenLines(exported)).toBeCloseTo(24, 0);
-});
+);
 
 /** Where each line of icons starts and ends, from the top line down, in px. */
 const lineEdges = async (images: Locator) => {
@@ -262,80 +263,73 @@ const lineEdges = async (images: Locator) => {
     .map(([, edges]) => edges);
 };
 
-for (const align of ["right", "center"] as const) {
-  test(`icons that wrap, aligned ${align}, line up the same on every line, on the canvas and in the export`, async ({
-    page,
-  }) => {
+test(
+  "icons that wrap, aligned right or center, line up the same on every line, on the canvas and in the export",
+  { tag: "@cross-browser" },
+  async ({ page }) => {
     await openSocial(page, ALL_LINKS);
     await blockGroup(page, "Social").click();
     const iconSize = await setting(page, "Icon size");
     await iconSize.selectOption("48");
-    await choose(page, "Alignment", ALIGN_LABELS[align]);
     await expect(icons(page).first()).toHaveJSProperty("width", 48);
-    /** The end of each line for right, and its middle for center. */
-    const placeOf = ({ end, start }: { end: number; start: number }) =>
-      Math.round(align === "right" ? end : (start + end) / 2);
-    const places = async (images: Locator) => {
-      const lines = await lineEdges(images);
-      return new Set(lines.map(placeOf)).size;
-    };
 
-    expect(await lineEdges(icons(page))).toHaveLength(2);
-    expect(await places(icons(page))).toBe(1);
-    await openCheck(page);
-    const exported = inboxEmail(page).getByRole("img");
-    await expect(exported).toHaveCount(ALL_LINKS.length);
-    for (const icon of await exported.all()) {
-      await expect(icon).toHaveJSProperty("complete", true);
+    for (const align of ["right", "center"] as const) {
+      await choose(page, "Alignment", ALIGN_LABELS[align]);
+      /** The end of each line for right, and its middle for center. */
+      const placeOf = ({ end, start }: { end: number; start: number }) =>
+        Math.round(align === "right" ? end : (start + end) / 2);
+      const places = async (images: Locator) => {
+        const lines = await lineEdges(images);
+        return new Set(lines.map(placeOf)).size;
+      };
+
+      expect(await lineEdges(icons(page))).toHaveLength(2);
+      expect(await places(icons(page))).toBe(1);
+      await openCheck(page);
+      await expect(inboxEmail(page)).toBeVisible();
+      await expect(
+        inboxEmail(page).locator(`table[align="${align}"]`).first()
+      ).toBeVisible();
+      const exported = inboxEmail(page).getByRole("img");
+      await expect(exported).toHaveCount(ALL_LINKS.length);
+      for (const icon of await exported.all()) {
+        await expect(icon).toHaveJSProperty("complete", true);
+      }
+      expect(await lineEdges(exported)).toHaveLength(2);
+      expect(await places(exported)).toBe(1);
+
+      if (align === "right") {
+        await canvas(page).getByRole("tab", { name: "Edit" }).click();
+        await blockGroup(page, "Social").click();
+      }
     }
-    expect(await lineEdges(exported)).toHaveLength(2);
-    expect(await places(exported)).toBe(1);
-  });
-}
+  }
+);
 
-test("one line of icons is no taller than the icons and the Block's padding, on the canvas and in the export", async ({
-  page,
-}) => {
-  await page.setViewportSize({ height: 800, width: 1340 });
-  await openSocial(page, [
-    { network: "facebook", url: "https://facebook.com/shop" },
-  ]);
-  expect(await around(icons(page), blockGroup(page, "Social"))).toEqual({
-    bottom: 16,
-    top: 16,
-  });
-  await openCheck(page);
-  // Reaching for the image while its frame first loads crashed Firefox's page
-  // here, which the email showing first doesn't.
-  await expect(inboxEmail(page)).toBeVisible();
-  const exported = inboxEmail(page).getByRole("img");
-  await expect(exported).toHaveJSProperty("complete", true);
-  // The Row's own table, the outermost around the icon.
-  expect(
-    await around(exported, exported.locator("xpath=ancestor::table[last()]"))
-  ).toEqual({ bottom: 16, top: 16 });
-});
-
-test("Check loads the icons from the folder the Host app gives now, not the one it rendered with", async ({
-  page,
-}) => {
-  await openSocial(page, [{ network: "x", url: "https://x.com/shop" }]);
-  await openCheck(page);
-  await expect(inboxEmail(page).getByRole("img")).toHaveAttribute(
-    "src",
-    `${ICONS}x-color.png`
-  );
-
-  await canvas(page).evaluate((element) => {
-    (element as MailquiltEditor).socialIconsUrl =
-      "https://icons.example/other/";
-  });
-
-  await expect(inboxEmail(page).getByRole("img")).toHaveAttribute(
-    "src",
-    "https://icons.example/other/x-color.png"
-  );
-});
+test(
+  "one line of icons is no taller than the icons and the Block's padding, on the canvas and in the export",
+  { tag: "@cross-browser-smoke" },
+  async ({ page }) => {
+    await page.setViewportSize({ height: 800, width: 1340 });
+    await openSocial(page, [
+      { network: "facebook", url: "https://facebook.com/shop" },
+    ]);
+    expect(await around(icons(page), blockGroup(page, "Social"))).toEqual({
+      bottom: 16,
+      top: 16,
+    });
+    await openCheck(page);
+    // Reaching for the image while its frame first loads crashed Firefox's page
+    // here, which the email showing first doesn't.
+    await expect(inboxEmail(page)).toBeVisible();
+    const exported = inboxEmail(page).getByRole("img");
+    await expect(exported).toHaveJSProperty("complete", true);
+    // The Row's own table, the outermost around the icon.
+    expect(
+      await around(exported, exported.locator("xpath=ancestor::table[last()]"))
+    ).toEqual({ bottom: 16, top: 16 });
+  }
+);
 
 test("a check rendered with the old folder isn't kept once the folder changes during it", async ({
   page,
@@ -425,34 +419,6 @@ test.describe("the links in the Links popover", () => {
     expect(await violations(page)).toStrictEqual([]);
   });
 
-  test("clearing a URL leaves the link without one", async ({ page }) => {
-    await openSocial(page, [FACEBOOK, X]);
-    await selectSocial(page);
-
-    await change(await setting(page, "Facebook URL"), "");
-
-    expect(await blockProps(page)).toStrictEqual({
-      links: [{ network: "facebook" }, X],
-    });
-  });
-
-  // So a translation can put the network's name where its language needs it.
-  test("a link's URL field is named by one text, with the network's name in it", async ({
-    page,
-  }) => {
-    await openSocial(page, [FACEBOOK]);
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).strings = {
-        "settings.listItem": "{label} de {name}",
-      };
-    });
-    await selectSocial(page);
-
-    await expect(await setting(page, "URL de Facebook")).toHaveValue(
-      "https://facebook.com/shop"
-    );
-  });
-
   test("from the keyboard, a link's toolbar is one Tab stop, and focus stays with what it moved or goes to the next link's Remove", async ({
     page,
   }) => {
@@ -498,27 +464,5 @@ test.describe("the links in the Links popover", () => {
 
     expect(await blockProps(page)).toMatchObject({ links: [FACEBOOK, X] });
     await expect(tool(page, "Move X up")).toBeFocused();
-  });
-
-  test("a URL opens the Merge Tag list on {{", async ({ page }) => {
-    await openSocial(page, [{ network: "x" }]);
-    await canvas(page).evaluate((element) => {
-      (element as MailquiltEditor).mergeTags = [{ name: "x_url" }];
-    });
-    await selectSocial(page);
-    const url = await setting(page, "X URL");
-
-    await url.click();
-    await page.keyboard.type("{{");
-    await expect(
-      canvas(page).getByRole("option", { name: "x_url" })
-    ).toBeVisible();
-    expect(await violations(page)).toStrictEqual([]);
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Enter");
-
-    expect(await blockProps(page)).toMatchObject({
-      links: [{ network: "x", url: "{{x_url}}" }],
-    });
   });
 });

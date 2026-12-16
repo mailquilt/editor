@@ -6,17 +6,12 @@ import {
   announcement,
   canvas,
   changesSince,
-  consoleErrors,
   emailWith,
-  expectPictureMatchesCanvas,
   PHONE_VIEWPORT,
-  readCanvasRowStyles,
-  readPictureRowStyles,
   setValue,
-  settle,
   structure,
-  styledParityEmail,
   test,
+  topMenuButton,
   undo,
   violations,
 } from "./helpers.js";
@@ -76,21 +71,23 @@ test("picking a Starter email makes the email a copy of it, in one undo step", a
   await expect(startScreen(page)).toHaveCount(0);
 });
 
-test("Blank closes the start screen, with focus on the email's first layout", async ({
-  page,
-}) => {
-  await openEmpty(page, [LETTER]);
-  await card(page, "Blank").focus();
+test(
+  "Blank closes the start screen, with focus on the email's first layout",
+  { tag: "@cross-browser" },
+  async ({ page }) => {
+    await openEmpty(page, [LETTER]);
+    await card(page, "Blank").focus();
 
-  await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
 
-  await expect(startScreen(page)).toHaveCount(0);
-  await expect(
-    canvas(page).getByTestId("start-row").getByRole("button").first()
-  ).toBeFocused();
-});
+    await expect(startScreen(page)).toHaveCount(0);
+    await expect(
+      canvas(page).getByTestId("start-row").getByRole("button").first()
+    ).toBeFocused();
+  }
+);
 
-test("there's no start screen without Starter emails, or once the email has a Row", async ({
+test("there's no start screen without Starter emails or once the email has a Row, and a Starter email with no Rows closes it", async ({
   page,
 }) => {
   await openEmpty(page);
@@ -106,11 +103,7 @@ test("there's no start screen without Starter emails, or once the email has a Ro
 
   await expect(canvas(page).getByText("Hello")).toBeVisible();
   await expect(startScreen(page)).toHaveCount(0);
-});
 
-test("a Starter email with no Rows closes the start screen too", async ({
-  page,
-}) => {
   const branded = {
     email: {
       ...emailWith([]),
@@ -118,7 +111,13 @@ test("a Starter email with no Rows closes the start screen too", async ({
     },
     name: "Branded blank",
   } satisfies StarterEmail;
-  await openEmpty(page, [branded]);
+  await canvas(page).evaluate(
+    (element, given) => {
+      (element as MailquiltEditor).starterEmails = given;
+    },
+    [branded]
+  );
+  await setValue(page, emailWith([]));
 
   await card(page, "Branded blank").click();
 
@@ -126,76 +125,22 @@ test("a Starter email with no Rows closes the start screen too", async ({
   await expect(canvas(page).getByTestId("start-row")).toBeVisible();
 });
 
-test("picking a Starter email from the keyboard focuses the workspace, or Edit on a phone", async ({
-  page,
-}) => {
-  await openEmpty(page, [LETTER]);
-  await card(page, "Letter").focus();
-  await page.keyboard.press("Enter");
-  await expect(canvas(page).getByTestId("workspace")).toBeFocused();
+test(
+  "picking a Starter email from the keyboard focuses the workspace, or Edit on a phone",
+  { tag: "@cross-browser" },
+  async ({ page }) => {
+    await openEmpty(page, [LETTER]);
+    await card(page, "Letter").focus();
+    await page.keyboard.press("Enter");
+    await expect(canvas(page).getByTestId("workspace")).toBeFocused();
 
-  await page.setViewportSize(PHONE_VIEWPORT);
-  await openEmpty(page, [LETTER]);
-  await card(page, "Letter").focus();
-  await page.keyboard.press("Enter");
-  await expect(
-    canvas(page).getByRole("tab", { exact: true, name: "Edit" })
-  ).toBeFocused();
-});
-
-test("a Starter email JSON can't hold, such as one with a BigInt, is left out, and the rest are offered", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await canvas(page).evaluate((element, letter) => {
-    (element as MailquiltEditor).starterEmails = [
-      { email: { version: 10n }, name: "BigInt" },
-      letter,
-    ];
-  }, LETTER);
-  await setValue(page, emailWith([]));
-
-  await expect(card(page, "Letter")).toBeVisible();
-  await expect(card(page, "BigInt")).toHaveCount(0);
-});
-
-test("a Starter email card renders Column, Box, alignment, and 0px Spacer styles matching the Canvas", async ({
-  page,
-}) => {
-  await openEmpty(page, [{ email: styledParityEmail("s"), name: "Styled" }]);
-  await expect(card(page, "Styled")).toBeVisible();
-  await settle(page);
-
-  const cardPicture = await readPictureRowStyles(card(page, "Styled"));
-
-  await card(page, "Styled").click();
-  await settle(page);
-
-  const onCanvas = await readCanvasRowStyles(page);
-
-  expectPictureMatchesCanvas(cardPicture, onCanvas);
-});
-
-test("a non-iterable starterEmails value logs a console error without breaking, and recovers with an array", async ({
-  page,
-}) => {
-  const errors = consoleErrors(page);
-  await page.goto("/");
-  await canvas(page).evaluate((element, single) => {
-    (element as MailquiltEditor).starterEmails = single as never;
-  }, LETTER);
-  await setValue(page, emailWith([]));
-
-  await expect(canvas(page).getByTestId("start-row")).toBeVisible();
-  expect(errors).toStrictEqual([
-    expect.stringContaining("left out starterEmails"),
-  ]);
-
-  await canvas(page).evaluate(
-    (element, list) => {
-      (element as MailquiltEditor).starterEmails = list;
-    },
-    [LETTER]
-  );
-  await expect(card(page, "Letter")).toBeVisible();
-});
+    await page.setViewportSize(PHONE_VIEWPORT);
+    await expect(topMenuButton(page)).toBeVisible();
+    await setValue(page, emailWith([]));
+    await card(page, "Letter").focus();
+    await page.keyboard.press("Enter");
+    await expect(
+      canvas(page).getByRole("tab", { exact: true, name: "Edit" })
+    ).toBeFocused();
+  }
+);

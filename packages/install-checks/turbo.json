@@ -14,18 +14,31 @@
       ]
     },
     "test": {
+      "dependsOn": ["^build", "@mailquilt/importers#build"],
       // The fresh projects are built from the docs' quick-start, Shell
-      // and server code, and the checks post the docs' example email. Every CDN
-      // URL in the docs, the READMEs and the skill must name its package's version.
+      // and server code, and the checks post the docs' example email.
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/PROJECT.md",
-        "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/apps/docs/docs/**",
-        "$TURBO_ROOT$/apps/docs/site/starter-emails.ts",
-        "$TURBO_ROOT$/packages/*/README.md",
-        "$TURBO_ROOT$/playwright-policy.ts",
-        "$TURBO_ROOT$/skills/**"
+        "$TURBO_ROOT$/playwright-policy.ts"
+      ]
+    },
+    "test:browser": {
+      "dependsOn": ["^build", "@mailquilt/importers#build"],
+      "env": ["CI"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/docs/**",
+        "$TURBO_ROOT$/playwright-policy.ts"
+      ],
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
+    },
+    "test:node": {
+      "dependsOn": ["^build", "@mailquilt/importers#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/docs/docs/_code/**",
+        "$TURBO_ROOT$/apps/docs/docs/_document-format/**"
       ]
     }
   }

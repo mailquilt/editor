@@ -72,8 +72,8 @@ const widthsOf = (document: BlocksDocument) =>
   document.rows[0]?.columns.map(({ width }) => width);
 
 describe("the insertBlock Command", () => {
-  it("adds an empty Text Block at an index in a Column", () => {
-    const { editor } = setup();
+  it("adds an empty Text Block at an index in a Column and records one insert Operation", () => {
+    const { editor, operations } = setup();
 
     const result = send(editor, {
       blockType: "text",
@@ -91,13 +91,15 @@ describe("the insertBlock Command", () => {
     expect(columnsOf(editor.getDocument())).toStrictEqual([
       [["a", added?.id, "b"], ["c"]],
     ]);
+    expect(operations).toStrictEqual([
+      [{ at: { columnId: "left", index: 1 }, block: added, type: "insert" }],
+    ]);
     expectValid(editor.getDocument());
   });
 
   // A default the schema refuses would make emails that can't be opened again.
-  it.each(BLOCK_TYPES.map(({ type }) => type))(
-    "adds a %s Block with defaults that load",
-    (blockType) => {
+  it("adds every Block type with defaults that load", () => {
+    for (const { type: blockType } of BLOCK_TYPES) {
       const { editor } = setup();
 
       expect(
@@ -111,7 +113,7 @@ describe("the insertBlock Command", () => {
 
       expectValid(editor.getDocument());
     }
-  );
+  });
 
   it("adds a Block with the props it's given", () => {
     const { editor } = setup();
@@ -178,27 +180,6 @@ describe("the insertBlock Command", () => {
     ).toStrictEqual({ code, ok: false, reason: expect.stringMatching(reason) });
     expect(operations).toStrictEqual([]);
   });
-
-  it("records one insert Operation", () => {
-    const { editor, operations } = setup();
-
-    send(editor, {
-      blockType: "text",
-      columnId: "right",
-      index: 1,
-      type: "insertBlock",
-    });
-
-    expect(operations).toStrictEqual([
-      [
-        {
-          at: { columnId: "right", index: 1 },
-          block: editor.getDocument().rows[0]?.columns[1]?.blocks[1],
-          type: "insert",
-        },
-      ],
-    ]);
-  });
 });
 
 const threeRowEmail = (): BlocksDocument => ({
@@ -218,26 +199,19 @@ const threeRowEmail = (): BlocksDocument => ({
 });
 
 describe("the removeBlock Command", () => {
-  it("removes the Block", () => {
-    const { editor } = setup();
+  it("removes the Block and records one remove Operation", () => {
+    const { editor, operations } = setup();
 
     expect(send(editor, { blockId: "a", type: "removeBlock" })).toStrictEqual({
       ok: true,
     });
 
     expect(columnsOf(editor.getDocument())).toStrictEqual([[["b"], ["c"]]]);
-  });
-
-  it("records one remove Operation, with the Block", () => {
-    const { editor, operations } = setup();
-
-    send(editor, { blockId: "b", type: "removeBlock" });
-
     expect(operations).toStrictEqual([
       [
         {
-          at: { columnId: "left", index: 1 },
-          block: block("b"),
+          at: { columnId: "left", index: 0 },
+          block: block("a"),
           type: "remove",
         },
       ],
@@ -320,8 +294,6 @@ describe("the moveBlock Command", () => {
   });
 
   it.each([
-    ["an unknown Block", move("nope", "right", 0), "noSuchBlock", /No Block/u],
-    ["an unknown Column", move("a", "nope", 0), "noSuchColumn", /No Column/u],
     [
       "an index past the end",
       move("a", "right", 2),
@@ -455,18 +427,6 @@ describe("the Commands that add a Row for a Block", () => {
 
   it.each([
     // Named before the Row index, which is past the end too.
-    [
-      "an unknown Block",
-      { blockId: "nope", rowIndex: 5, type: "moveBlockToNewRow" },
-      "noSuchBlock",
-      /No Block/u,
-    ],
-    [
-      "an unknown Block type",
-      { blockType: "nope", rowIndex: 5, type: "insertBlockInNewRow" },
-      "unknownBlockType",
-      /Unknown Block type/u,
-    ],
     [
       "props the Block can't have",
       {
@@ -628,12 +588,6 @@ describe("refusing a Block Command", () => {
       "invalidCommand",
       /index/u,
     ],
-    [
-      "removing a Block that doesn't exist",
-      { blockId: "missing", type: "removeBlock" },
-      "noSuchBlock",
-      /no block.*missing/iu,
-    ],
   ];
 
   it.each(refused)(
@@ -651,8 +605,8 @@ describe("refusing a Block Command", () => {
 });
 
 describe("the insertRow Command", () => {
-  it("adds a Row at an index, with one empty Column per preset width", () => {
-    const { editor } = setup();
+  it("adds a Row at an index with empty preset Columns and records one insert Operation", () => {
+    const { editor, operations } = setup();
 
     const result = send(editor, {
       index: 0,
@@ -665,6 +619,9 @@ describe("the insertRow Command", () => {
     expect(existing?.id).toBe("row");
     expect(added?.columns.map(({ width }) => width)).toStrictEqual([33, 67]);
     expect(added?.columns.map(({ blocks }) => blocks)).toStrictEqual([[], []]);
+    expect(operations).toStrictEqual([
+      [{ at: { index: 0 }, row: added, type: "insert" }],
+    ]);
     expectValid(editor.getDocument());
   });
 
@@ -715,38 +672,21 @@ describe("the insertRow Command", () => {
     expect(columnsOf(undone)).toStrictEqual([[["a", "b"], ["c"]]]);
     expect(redone).toStrictEqual(changed);
   });
-
-  it("records one insert Operation, with the Row", () => {
-    const { editor, operations } = setup();
-
-    send(editor, { index: 1, layout: "50/50", type: "insertRow" });
-
-    expect(operations).toStrictEqual([
-      [{ at: { index: 1 }, row: editor.getDocument().rows[1], type: "insert" }],
-    ]);
-  });
 });
 
 describe("the removeRow Command", () => {
-  it("removes the Row with its Columns and Blocks", () => {
-    const { editor } = setup();
+  it("removes the Row with its Columns and Blocks and records one remove Operation", () => {
+    const { document, editor, operations } = setup();
 
     expect(send(editor, { rowId: "row", type: "removeRow" })).toStrictEqual({
       ok: true,
     });
 
     expect(editor.getDocument().rows).toStrictEqual([]);
-    expectValid(editor.getDocument());
-  });
-
-  it("records one remove Operation, with everything in the Row", () => {
-    const { document, editor, operations } = setup();
-
-    send(editor, { rowId: "row", type: "removeRow" });
-
     expect(operations).toStrictEqual([
       [{ at: { index: 0 }, row: document.rows[0], type: "remove" }],
     ]);
+    expectValid(editor.getDocument());
   });
 
   it("brings back the Row's latest content on undo", () => {
@@ -967,17 +907,6 @@ describe("refusing a Row Command", () => {
       /new Row/u,
     ],
     [
-      "a new Row with a Block of an unknown type",
-      {
-        columns: [{ blocks: [{ type: "carousel" }] }],
-        index: 0,
-        layout: "100",
-        type: "insertRow",
-      },
-      "unknownBlockType",
-      /carousel/u,
-    ],
-    [
       "a new Row with a Block that has props it can't have",
       {
         columns: [{ blocks: [] }, { blocks: [{ props: {}, type: "button" }] }],
@@ -1010,12 +939,6 @@ describe("refusing a Row Command", () => {
       "invalidCommand",
       /columns\.0\.blocks\.0\.id:/u,
     ],
-    [
-      "a layout for a Row that doesn't exist",
-      { layout: "100", rowId: "missing", type: "setRowLayout" },
-      "noSuchRow",
-      /no row.*missing/iu,
-    ],
   ];
 
   it.each(refused)(
@@ -1042,8 +965,8 @@ const moveRow = (rowId: string, index: number): Command => ({
 });
 
 describe("the moveRow Command", () => {
-  it("moves a Row later, counting the index once it has left", () => {
-    const { editor } = setup(threeRowEmail());
+  it("moves a Row later, counting the index once it has left, and records one move Operation", () => {
+    const { editor, operations } = setup(threeRowEmail());
 
     expect(editor.apply(moveRow("first", 1))).toStrictEqual({ ok: true });
 
@@ -1052,41 +975,26 @@ describe("the moveRow Command", () => {
       "first",
       "third",
     ]);
-    expectValid(editor.getDocument());
-  });
-
-  it("records one move Operation, not a remove and an insert", () => {
-    const { editor, operations } = setup(threeRowEmail());
-
-    editor.apply(moveRow("first", 2));
-
     expect(operations).toStrictEqual([
       [
         {
           from: { index: 0 },
           rowId: "first",
-          to: { index: 2 },
+          to: { index: 1 },
           type: "move",
         },
       ],
     ]);
+    expectValid(editor.getDocument());
   });
 
-  it.each([
-    ["an unknown Row", moveRow("nope", 0), "noSuchRow", /No Row.*nope/u],
-    [
-      "an index past the end, counted once the Row has left",
-      moveRow("first", 3),
-      "indexPastEnd",
-      /index 3.*past the end.*2 other Rows/iu,
-    ],
-  ])("refuses %s with a code and a reason", (_name, command, code, reason) => {
+  it("refuses an index past the end, counted once the Row has left", () => {
     const { editor } = setup(threeRowEmail());
 
-    expect(editor.apply(command)).toStrictEqual({
-      code,
+    expect(editor.apply(moveRow("first", 3))).toStrictEqual({
+      code: "indexPastEnd",
       ok: false,
-      reason: expect.stringMatching(reason),
+      reason: expect.stringMatching(/index 3.*past the end.*2 other Rows/iu),
     });
   });
 

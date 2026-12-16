@@ -2,10 +2,15 @@ name: CI
 
 on:
   pull_request:
-    # Ready for review is when a draft starts being checked.
-    types: [opened, synchronize, reopened, ready_for_review]
+    # Ready for review is when a draft starts being checked; adding `full-ci`
+    # runs the full cross-browser Firefox/WebKit matrix on the PR.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   push:
     branches: [main]
+  schedule:
+    # Full cross-browser matrix verification nightly (04:17 UTC).
+    - cron: "17 4 * * *"
+  workflow_dispatch:
 
 # Read-only. The release job alone adds what it needs to publish.
 permissions:
@@ -13,36 +18,38 @@ permissions:
 
 # A newer push to a pull request replaces its run. On main every commit is
 # checked to the end, as a rerun of any of them can release, so each one has a
-# group of its own. In a shared group, a run waiting behind another is
-# cancelled when a newer one joins.
+# group of its own.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# The check and browser jobs run in Playwright's own image, which has every
-# browser and the system libraries they need, so they install nothing from
-# Ubuntu's package servers. The image's browsers are the ones its own version
-# of Playwright runs, so its tag is read from @playwright/test in the lockfile on
-# purpose: a Dependabot bump of the package moves the image with it. The
-# release-pack and release jobs run directly on ubuntu-latest outside it.
-
+# Browser and install-check jobs run in Playwright's own image, which includes
+# every browser and its Ubuntu system libraries. Pure Node jobs (`check`,
+# `node-22`, `prepare`, `ci`, `release-pack`, `release`) run directly on
+# `ubuntu-latest` without pulling a container image.
+#
 # Each action is pinned to a commit, as a tag can be moved to other code.
 # Dependabot keeps the pins current, as .github/dependabot.yml sets out.
 
 jobs:
-  playwright:
-    name: Playwright version
+  prepare:
+    name: Prepare and detect affected packages
     # A draft is still being worked on, so it isn't checked until it's ready.
-    if: ${{ !github.event.pull_request.draft }}
+    # Unrelated PR labels don't need to trigger a new CI run; only `full-ci` does.
+    if: ${{ !github.event.pull_request.draft && (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'full-ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
+      tested: ${{ steps.files.outputs.tested }}
+      editor_affected: ${{ steps.files.outputs.editor_affected }}
+      docs_affected: ${{ steps.files.outputs.docs_affected }}
+      install_affected: ${{ steps.files.outputs.install_affected }}
+      full_browsers: ${{ steps.files.outputs.full_browsers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: pnpm-lock.yaml
-          sparse-checkout-cone-mode: false
+          fetch-depth: 2
           persist-credentials: false
       # One version for every package, as there is one image.
       - id: version
@@ -53,63 +60,86 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-
-  # A pull request that changes only files no check reads, such as the agent
-  # docs, ADRs and changesets, is linted and has its changesets checked, and the
-  # rest is skipped. The jobs still run, as their names are required checks, and
-  # their steps are what is skipped. A push to main is always checked in full.
-  changes:
-    name: Files to check
-    if: ${{ !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      tested: ${{ steps.files.outputs.tested }}
-    steps:
-      # A pull request's checkout merges it into main, so the merge's first
-      # parent is main and the diff between them is the pull request's.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
       - id: files
         env:
           EVENT: ${{ github.event_name }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         run: |
           if [ "$EVENT" != "pull_request" ]; then
-            echo "tested=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "tested=true"
+              echo "editor_affected=true"
+              echo "docs_affected=true"
+              echo "install_affected=true"
+              echo "full_browsers=true"
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
+
           # Without renames, a file moved into docs/ shows where it came from too.
           changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
-          # README.md and PROJECT.md aren't here, as the install checks read their CDN URLs.
+          # README.md and PROJECT.md aren't ignored, as docs/install checks read their CDN URLs.
           tested=$(echo "$changed" | grep -vE '^(docs/|\.changeset/[^/]+\.md$|(AGENTS|CLAUDE|CONTRIBUTING|GLOSSARY|SECURITY)\.md$|\.coderabbit\.yaml$)' || true)
-          if [ -z "$changed" ] || [ -n "$tested" ]; then
-            echo "tested=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Only files no check reads changed, so the build and tests are skipped."
-            echo "tested=false" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$changed" ] && [ -z "$tested" ]; then
+            echo "Only files no check reads changed, so build and tests are skipped."
+            {
+              echo "tested=false"
+              echo "editor_affected=false"
+              echo "docs_affected=false"
+              echo "install_affected=false"
+              echo "full_browsers=false"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
+          root_infra='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|playwright-policy\.ts|vitest\.shared\.mts|\.github/(workflows/ci\.yml|scripts/)|packages/typescript-config/)'
+          editor_re="${root_infra}|^packages/(core|renderer|editor)/"
+          docs_re="${root_infra}|^apps/docs/|^skills/|^packages/(core|renderer|editor|importers|templates)/|^(README|PROJECT)\.md$|^packages/[^/]+/README\.md$"
+          install_re="${root_infra}|^packages/(core|renderer|editor|importers|install-checks)/|^apps/docs/docs/|^(README|PROJECT)\.md$|^skills/"
+
+          match_flag() {
+            if [ -z "$changed" ] || echo "$changed" | grep -qE "$1"; then
+              echo "true"
+            else
+              echo "false"
+            fi
+          }
+
+          {
+            echo "tested=true"
+            echo "editor_affected=$(match_flag "$editor_re")"
+            echo "docs_affected=$(match_flag "$docs_re")"
+            echo "install_affected=$(match_flag "$install_re")"
+            echo "full_browsers=$([ "$HAS_FULL_LABEL" = "true" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+  # Fast pure-Node quality gate: lint, changesets, package builds, types,
+  # all Vitest unit suites, docs Node tests, and packed-tarball Node smoke.
+  # Runs directly on ubuntu-latest (no Playwright Docker pull).
   check:
-    name: Lint, types, unit tests and install checks
-    needs: [playwright, changes]
+    name: Lint, types and unit tests
+    needs: [prepare]
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-noble
-      options: --user 1001
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The whole history, so a pull request can be compared with main.
+          # Full commit history (blobless for speed) so changesets compare against main.
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-node24-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-node24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       # A pull request that changes a published package adds a changeset, an
       # empty one if it needs no release. A release uses up every changeset,
@@ -132,23 +162,111 @@ jobs:
             pnpm changeset status --since=origin/main
           fi
       - run: pnpm lint
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: pnpm build
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
+      - if: ${{ needs.prepare.outputs.tested == 'true' }}
+        run: pnpm turbo run build --filter=!docs
+      - if: ${{ needs.prepare.outputs.tested == 'true' }}
         run: node --test .github/scripts/test-release-checks.mjs
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
+      - if: ${{ needs.prepare.outputs.tested == 'true' }}
         run: node .github/scripts/release-checks.mjs verify-pack
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: pnpm check-types
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/mcp --filter=@mailquilt/cli --filter=@repo/install-checks
+      - if: ${{ needs.prepare.outputs.tested == 'true' }}
+        run: pnpm turbo run check-types --filter=!docs
+      - if: ${{ needs.prepare.outputs.tested == 'true' }}
+        run: >-
+          pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/mcp --filter=@mailquilt/cli
         env:
           CI: true
-      # The editor's code that needs no page. Its other tests run in the browsers below.
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: pnpm turbo run test:unit --filter=@mailquilt/editor
-      # A failed install check leaves its screenshot, error snapshot and trace.
-      - if: ${{ !cancelled() && needs.changes.outputs.tested == 'true' }}
+      - if: ${{ needs.prepare.outputs.tested == 'true' }}
+        run: pnpm turbo run test:unit --filter=@mailquilt/editor --filter=docs
+      - if: ${{ needs.prepare.outputs.tested == 'true' }}
+        run: pnpm turbo run test:node --filter=@repo/install-checks
+
+  # Published packages declare Node >=22, so all Node unit suites and the
+  # packed-tarball Node smoke check run on Node 22 in parallel without Docker.
+  node-22:
+    name: Node 22 tests
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.tested == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: >-
+          pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/mcp --filter=@mailquilt/cli
+        env:
+          CI: true
+      - run: pnpm turbo run test:node --filter=@repo/install-checks
+
+  # Builds the docs site once, type-checks Astro/MDX pages, and runs its
+  # Chromium-only Playwright suite reusing the built dist/ without rebuilding.
+  docs:
+    name: Docs build, types and browser tests
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.docs_affected == 'true' }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.prepare.outputs.version }}-noble
+      options: --user 1001
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=docs
+      - run: pnpm turbo run check-types --filter=docs
+      - run: pnpm --filter docs exec playwright test
+        env:
+          CI: true
+          SKIP_BLUME_BUILD: "1"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-docs
+          path: apps/docs/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Packs tarballs and verifies real fresh installs, published types, and
+  # browser execution across CDN, plain JS, React, Vue, Svelte, and Angular.
+  install-checks:
+    name: Published package install checks
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.install_affected == 'true' }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.prepare.outputs.version }}-noble
+      options: --user 1001
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run test:browser --filter=@repo/install-checks
+        env:
+          CI: true
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: install-check-results
@@ -156,100 +274,170 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # core and renderer support Node 22 too, so what runs in Node runs there
-  # again, in a job of its own so it runs beside the one above. The install is
-  # on Node 24, which the repo's own tools need, and the build and tests on 22.
-  node-22:
-    name: Node 22 tests
-    needs: [playwright, changes]
+  # Editor browser tests:
+  # - Chromium runs the full suite (including all WCAG 2.2 AA axe-core scans)
+  #   across 4 duration-balanced shards on every editor-affecting PR and main.
+  # - PR fast-path runs Firefox (1 shard) and WebKit (2 shards) on the
+  #   @cross-browser-smoke security & engine-quirk suite.
+  # - Main pushes, nightly runs, and PRs labeled `full-ci` run the complete
+  #   @cross-browser suite across Firefox (2 shards) and WebKit (3 shards).
+  browsers-chromium:
+    name: Browser tests (chromium ${{ matrix.shard }}/${{ matrix.shards }})
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.editor_affected == 'true' }}
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.prepare.outputs.version }}-noble
       options: --user 1001
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: 1, shards: 4 }
+          - { shard: 2, shards: 4 }
+          - { shard: 3, shards: 4 }
+          - { shard: 4, shards: 4 }
     steps:
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: pnpm install --frozen-lockfile
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/mcp --filter=@mailquilt/cli --filter=@repo/install-checks
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@mailquilt/editor^...
+      - working-directory: packages/editor
+        run: node ../../.github/scripts/shard-playwright.mjs --project=chromium --shard=${{ matrix.shard }}/${{ matrix.shards }}
         env:
           CI: true
-      - if: ${{ !cancelled() && needs.changes.outputs.tested == 'true' }}
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: install-check-results-node-22
-          path: packages/install-checks/test-results/
+          name: test-results-chromium-${{ matrix.shard }}
+          path: packages/editor/test-results/
           if-no-files-found: ignore
           retention-days: 14
 
-  browsers:
-    name: Browser tests (${{ matrix.browser }} ${{ matrix.shard }}/${{ matrix.shards }})
-    needs: [playwright, changes]
+  browsers-pr-smoke:
+    name: Browser tests (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.shards }})
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.editor_affected == 'true' && needs.prepare.outputs.full_browsers != 'true' }}
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-noble
+      image: mcr.microsoft.com/playwright:v${{ needs.prepare.outputs.version }}-noble
       options: --user 1001
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-      # WebKit runs on two workers where the others run on four, as the
-      # editor's Playwright config says, so it has twice the shards.
       matrix:
         include:
-          - { browser: chromium, shard: 1, shards: 2 }
-          - { browser: chromium, shard: 2, shards: 2 }
-          - { browser: firefox, shard: 1, shards: 2 }
-          - { browser: firefox, shard: 2, shards: 2 }
-          - { browser: webkit, shard: 1, shards: 4 }
-          - { browser: webkit, shard: 2, shards: 4 }
-          - { browser: webkit, shard: 3, shards: 4 }
-          - { browser: webkit, shard: 4, shards: 4 }
+          - { project: firefox-smoke, shard: 1, shards: 1 }
+          - { project: webkit-smoke, shard: 1, shards: 2 }
+          - { project: webkit-smoke, shard: 2, shards: 2 }
     steps:
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: pnpm install --frozen-lockfile
-      # One suite at a time, as each builds and serves its own page first.
-      - if: ${{ needs.changes.outputs.tested == 'true' }}
-        run: >-
-          pnpm turbo run test --concurrency=1 --filter=@mailquilt/editor --filter=docs -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@mailquilt/editor^...
+      - working-directory: packages/editor
+        run: node ../../.github/scripts/shard-playwright.mjs --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
         env:
           CI: true
-      # A failed first try leaves its screenshot, error snapshot and trace, even
-      # when a retry passes. A run where nothing failed leaves none.
-      - if: ${{ !cancelled() && needs.changes.outputs.tested == 'true' }}
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results-${{ matrix.browser }}-${{ matrix.shard }}
-          path: |
-            packages/*/test-results/
-            apps/*/test-results/
+          name: test-results-${{ matrix.project }}-${{ matrix.shard }}
+          path: packages/editor/test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  browsers-full:
+    name: Browser tests (${{ matrix.project }} ${{ matrix.shard }}/${{ matrix.shards }})
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.editor_affected == 'true' && needs.prepare.outputs.full_browsers == 'true' }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.prepare.outputs.version }}-noble
+      options: --user 1001
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: firefox, shard: 1, shards: 2 }
+          - { project: firefox, shard: 2, shards: 2 }
+          - { project: webkit, shard: 1, shards: 3 }
+          - { project: webkit, shard: 2, shards: 3 }
+          - { project: webkit, shard: 3, shards: 3 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@mailquilt/editor^...
+      - working-directory: packages/editor
+        run: node ../../.github/scripts/shard-playwright.mjs --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${{ matrix.shards }}
+        env:
+          CI: true
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.project }}-${{ matrix.shard }}
+          path: packages/editor/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Single stable required status check for the `main` GitHub ruleset so matrix
+  # or shard adjustments never deadlock PRs.
+  ci:
+    name: CI
+    needs:
+      [
+        prepare,
+        check,
+        node-22,
+        docs,
+        install-checks,
+        browsers-chromium,
+        browsers-pr-smoke,
+        browsers-full,
+      ]
+    if: ${{ always() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'full-ci') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all required CI jobs passed or were intentionally skipped
+        env:
+          RESULTS: ${{ toJson(needs) }}
+        run: |
+          node -e '
+            const needs = JSON.parse(process.env.RESULTS);
+            const bad = Object.entries(needs)
+              .filter(([, info]) => info.result !== "success" && info.result !== "skipped")
+              .map(([name, info]) => `${name}: ${info.result}`);
+            if (needs.prepare?.result !== "success" || needs.check?.result !== "success") {
+              bad.push(`mandatory job not successful (prepare=${needs.prepare?.result}, check=${needs.check?.result})`);
+            }
+            if (bad.length > 0) {
+              console.error("CI gate failed:\n" + bad.join("\n"));
+              process.exit(1);
+            }
+            console.log("All CI jobs passed or were legitimately skipped.");
+          '
 
   # A commit on main that every job above passed, and that raised a package's
   # version, publishes the versions npm doesn't have yet. That is the version
@@ -262,7 +450,7 @@ jobs:
   # read-only permissions. Its tarballs are all the next job publishes.
   release-pack:
     name: Pack for npm
-    needs: [check, node-22, browsers]
+    needs: [ci]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
