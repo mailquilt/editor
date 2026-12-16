@@ -777,6 +777,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     preset: { reflect: true },
     presets: { attribute: false, hasChanged: hasHostListChanged },
     readOnly: { attribute: "read-only", reflect: true, type: Boolean },
+    requireMergeTagFallbacks: { attribute: false, type: Boolean },
     richTextPlugins: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
@@ -909,6 +910,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare presets: HostAppProperties["presets"];
   /** When `true`, disables all UI mutations without modifying the document. */
   declare readOnly: HostAppProperties["readOnly"];
+  /** When `true`, Check Mode flags Merge Tags without fallback values (`missing-merge-tag-fallback`). */
+  declare requireMergeTagFallbacks: HostAppProperties["requireMergeTagFallbacks"];
   /** Optional ProseMirror plugin factory mounted on each Text and Heading Block view (e.g. `y-prosemirror`). */
   declare richTextPlugins: HostAppProperties["richTextPlugins"];
   /** Ready-made Saved Rows offered in the Rows list `+` menu and Add panel. */
@@ -1215,6 +1218,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       mergeTagSyntax: () => this.mergeTagSyntax,
       personas: () => this.personas,
       requestUpdate: () => this.requestUpdate(),
+      requireMergeTagFallbacks: () => this.requireMergeTagFallbacks,
       say: (words) => this.#announcements.say(words),
       sendTest: () => this.sendTest,
       subject: () => this.subject,
@@ -3376,7 +3380,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       changed.has("brand") ||
       changed.has("checkLinks") ||
       changed.has("checkRules") ||
-      changed.has("compatibility")
+      changed.has("compatibility") ||
+      changed.has("requireMergeTagFallbacks")
     ) {
       this.#check?.forget();
     }
@@ -4974,6 +4979,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         !this.readOnly &&
         !isHtmlDocument(checkDoc) &&
         this.#allowedModes.includes("edit"),
+      canEditPlainText:
+        !this.readOnly &&
+        this.#allowedModes.includes("edit") &&
+        (!isHtmlDocument(checkDoc) || Boolean(this.allowHtmlMode)),
       check,
       checksLinks: Boolean(this.checkLinks),
       email: checkDoc,
@@ -5049,6 +5058,35 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#plainTextSession += 1;
     },
     onPlainTextChange: (next: string | null) => {
+      const htmlEditor = this.#htmlEditor;
+      if (htmlEditor) {
+        if (!this.allowHtmlMode || this.readOnly) {
+          return;
+        }
+        const mergeOptions =
+          next === null
+            ? undefined
+            : { mergeKey: `check-plain-text:${this.#plainTextSession}` };
+        if (next === null) {
+          this.#plainTextSession += 1;
+        }
+        const result = htmlEditor.apply(
+          { settings: { plainText: next }, type: "updateHtmlSettings" },
+          mergeOptions
+        );
+        if (!result.ok) {
+          return;
+        }
+        const doc = htmlEditor.getDocument();
+        this.#htmlMode?.onDocumentChanged(doc, true);
+        this.#check?.forget();
+        this.requestUpdate();
+        this.#emitChange(doc);
+        if (next === null) {
+          this.#announcements.say(this.#text("check.plainTextResetSaid"));
+        }
+        return;
+      }
       if (next === null) {
         this.#plainTextSession += 1;
         this.#apply({

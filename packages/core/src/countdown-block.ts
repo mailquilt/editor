@@ -222,6 +222,69 @@ const renderPillCountdown = (
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:0 auto;"><tbody><tr><td align="center" style="background-color:${escapeHtml(bg)};color:${escapeHtml(digitColor)};border-radius:999px;padding:10px 20px;font-family:${escapeHtml(fontFamily)};font-size:18px;font-weight:700;line-height:24px;letter-spacing:0.04em;">${escapeHtml(summary)}</td></tr></tbody></table>`;
 };
 
+const checkCountdownDigits = (
+  props: CountdownBlockProps,
+  visualStyle: CountdownStyle,
+  surfaceBg: readonly [number, number, number, number],
+  defaultTextColor: string
+): CustomBlockCheckProblem | undefined => {
+  if (props.imageUrl !== undefined) {
+    return undefined;
+  }
+  const bg =
+    visualStyle === "minimal"
+      ? surfaceBg
+      : parseColor(props.backgroundColor ?? COUNTDOWN_DEFAULTS.backgroundColor);
+  const fg = parseColor(
+    props.digitColor ??
+      (visualStyle === "minimal"
+        ? defaultTextColor
+        : COUNTDOWN_DEFAULTS.digitColor)
+  );
+  if (!bg || !fg) {
+    return undefined;
+  }
+  // Pill renders 18px bold (< 18.67px / 14pt WCAG large-bold threshold), so it needs 4.5:1.
+  const required = visualStyle === "pill" ? 4.5 : 3;
+  const ratio = contrastRatio(
+    relativeLuminance(fg[0], fg[1], fg[2]),
+    relativeLuminance(bg[0], bg[1], bg[2])
+  );
+  if (ratio >= required) {
+    return undefined;
+  }
+  return {
+    code: "low-countdown-contrast",
+    field: "digitColor",
+    message: `Countdown digits have low contrast (${ratio.toFixed(2)}:1; needs ${required}:1) against their background.`,
+  };
+};
+
+const checkCountdownLabel = (
+  props: CountdownBlockProps,
+  surfaceBg: readonly [number, number, number, number]
+): CustomBlockCheckProblem | undefined => {
+  if ((props.label ?? COUNTDOWN_DEFAULTS.label).trim() === "") {
+    return undefined;
+  }
+  const labelFg = parseColor(props.labelColor ?? COUNTDOWN_DEFAULTS.labelColor);
+  if (!labelFg) {
+    return undefined;
+  }
+  const ratio = contrastRatio(
+    relativeLuminance(labelFg[0], labelFg[1], labelFg[2]),
+    relativeLuminance(surfaceBg[0], surfaceBg[1], surfaceBg[2])
+  );
+  if (ratio >= 4.5) {
+    return undefined;
+  }
+  return {
+    code: "low-countdown-contrast",
+    field: "labelColor",
+    message: `Countdown label has low contrast (${ratio.toFixed(2)}:1; needs 4.5:1) against the email background.`,
+  };
+};
+
 /**
  * Built-in Countdown Block dogfooding `defineCustomBlock()`.
  * Renders either a dynamic countdown GIF (`imageUrl`) or an email-client-safe
@@ -230,7 +293,7 @@ const renderPillCountdown = (
 export const countdownBlock: CustomBlockDefinition<CountdownBlockProps> =
   defineCustomBlock<CountdownBlockProps>({
     category: "Engagement",
-    check(props) {
+    check(props, ctx) {
       const problems: CustomBlockCheckProblem[] = [];
       if (
         typeof props.targetDate !== "string" ||
@@ -244,26 +307,22 @@ export const countdownBlock: CustomBlockDefinition<CountdownBlockProps> =
         });
       }
       const visualStyle = props.style ?? COUNTDOWN_DEFAULTS.style;
-      if (visualStyle !== "minimal" && props.imageUrl === undefined) {
-        const bg = parseColor(
-          props.backgroundColor ?? COUNTDOWN_DEFAULTS.backgroundColor
-        );
-        const fg = parseColor(
-          props.digitColor ?? COUNTDOWN_DEFAULTS.digitColor
-        );
-        if (bg && fg) {
-          const ratio = contrastRatio(
-            relativeLuminance(fg[0], fg[1], fg[2]),
-            relativeLuminance(bg[0], bg[1], bg[2])
-          );
-          if (ratio < 3) {
-            problems.push({
-              code: "low-countdown-contrast",
-              field: "digitColor",
-              message: `Countdown digits have low contrast (${ratio.toFixed(2)}:1) against their tile background.`,
-            });
-          }
-        }
+      const surfaceBg =
+        parseColor(
+          ctx.style.emailBackgroundColor ?? ctx.settings.backgroundColor
+        ) ?? ([1, 1, 1, 1] as const);
+      const digitProblem = checkCountdownDigits(
+        props,
+        visualStyle,
+        surfaceBg,
+        ctx.style.textColor ?? "#14161a"
+      );
+      if (digitProblem) {
+        problems.push(digitProblem);
+      }
+      const labelProblem = checkCountdownLabel(props, surfaceBg);
+      if (labelProblem) {
+        problems.push(labelProblem);
       }
       return problems;
     },

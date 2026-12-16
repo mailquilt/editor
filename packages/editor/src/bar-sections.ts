@@ -82,6 +82,14 @@ export const blockDraftKey = (
     part
   );
 
+/** Where what's typed in a selected Row's field is kept. */
+export const rowDraftKey = (rowId: string, fieldKey: string) =>
+  draftKey({ id: "row", targetId: rowId }, { key: fieldKey });
+
+/** Where what's typed in a selected Column's field is kept. */
+export const columnDraftKey = (columnId: string, fieldKey: string) =>
+  draftKey({ id: "column", targetId: columnId }, { key: fieldKey });
+
 /**
  * In the Phone view, `section` as a phone shows it: each field that can have
  * a Phone value shows and changes that, or the setting's own value while it

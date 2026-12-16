@@ -196,6 +196,30 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       expect(
         cleanProblems.filter((item) => item.code === "brand-word")
       ).toStrictEqual([]);
+
+      // Phrases starting with a symbol followed by digits (e.g. "$100") must match even after letters.
+      const digitSymbol = ready({
+        props: {
+          content: {
+            content: [
+              {
+                content: [{ text: "Save USD$100 today!", type: "text" }],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
+        },
+        type: "text",
+      });
+      const digitProblems = await checkEmail(digitSymbol, {
+        brand: { disallowedWords: ["$100"] },
+      });
+      expect(
+        digitProblems
+          .filter((item) => item.code === "brand-word")
+          .map((item) => item.brand?.actual)
+      ).toStrictEqual(["$100"]);
     });
 
     it("enforces allowedLinkDomains (including subdomains) and maxHtmlKilobytes", async () => {
@@ -372,6 +396,56 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
           url: "https://acme.example/missing",
         },
       });
+    });
+
+    it("checks HTML Block accessibility (missing alt/src, vague links) and compatibility (including stripped CSS, rgba, border-radius)", async () => {
+      const email = ready({
+        props: {
+          html: '<style>.x{color:red}</style><div style="position:fixed;box-shadow:0 2px 4px #000;background:rgba(0,0,0,0.2);border-radius:8px"><img src="https://acme.example/pic.png"><img src=""><a href="https://acme.example/go">Click here</a></div>',
+        },
+        type: "html",
+      });
+
+      const problems = await checkEmail(email, { compatibility: true });
+      expect(problems.map((p) => p.code)).toStrictEqual(
+        expect.arrayContaining([
+          "image-without-alt",
+          "image-without-src",
+          "vague-link-text",
+          "client-compatibility",
+        ])
+      );
+      const compatFeatures = problems
+        .filter((p) => p.code === "client-compatibility")
+        .map((p) => p.compatibility?.feature);
+      expect(compatFeatures).toStrictEqual(
+        expect.arrayContaining(["html-css", "rgba-background", "border-radius"])
+      );
+      const htmlCssNote = problems.find(
+        (p) => p.compatibility?.feature === "html-css"
+      )?.compatibility?.note;
+      expect(htmlCssNote).toContain("box-shadow");
+      expect(htmlCssNote).toContain("position");
+    });
+
+    it("extracts checkableLinkUrls using active locale overrides", () => {
+      const email = ready({
+        props: { href: "https://acme.example/en", label: "Read" },
+        type: "button",
+      });
+      email.translations = {
+        fr: {
+          blocks: {
+            "block-0": { href: "https://acme.example/fr", label: "Lire" },
+          },
+        },
+      };
+      expect(checkableLinkUrls(email)).toStrictEqual([
+        "https://acme.example/en",
+      ]);
+      expect(checkableLinkUrls(email, { locale: "fr" })).toStrictEqual([
+        "https://acme.example/fr",
+      ]);
     });
 
     it("aborts cleanly when signal is already aborted", async () => {

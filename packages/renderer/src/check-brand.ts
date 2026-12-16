@@ -397,8 +397,8 @@ const compileWordMatcher = (phrase: string): RegExp | undefined => {
   const parts = trimmed.split(/\s+/u).map(escapeRegex);
   const body = parts.join(String.raw`\s+`);
   // Enforce non-word boundaries on edges that start/end with a letter or digit
-  // so "free" doesn't match "freedom", while symbols like "$$$" still match.
-  const startBoundary = /^\p{L}|\p{N}/u.test(trimmed)
+  // so "free" doesn't match "freedom", while symbols like "$$$" or "$100" still match.
+  const startBoundary = /^[\p{L}\p{N}]/u.test(trimmed)
     ? String.raw`(?<![\p{L}\p{N}])`
     : "";
   const endBoundary = /[\p{L}\p{N}]$/u.test(trimmed)

@@ -1,6 +1,7 @@
 import {
   BUILTIN_CUSTOM_BLOCKS,
   countTranslationProgress,
+  evaluateCondition,
   isHtmlDocument,
   isRtlLanguage,
   loadDocument,
@@ -55,6 +56,7 @@ import {
   collectCheckableLinks,
   collectHtmlCheckableLinks,
   linksIn,
+  stripHtmlComments,
   writtenLinksIn,
 } from "./check-links.js";
 import type {
@@ -354,16 +356,26 @@ const mergeTagsIn = (texts: readonly string[]) =>
     )
   );
 
+const isKnownMergeTag = (
+  name: string,
+  known: ReadonlySet<string>,
+  loopAlias?: string
+): boolean =>
+  known.has(name) ||
+  (loopAlias !== undefined &&
+    (name === loopAlias || name.startsWith(`${loopAlias}.`)));
+
 /** A Problem for each tag in each field that isn't in the Host app's list. */
 const unknownMergeTags = (
   fields: Record<string, unknown>,
-  known: ReadonlySet<string> | undefined
+  known: ReadonlySet<string> | undefined,
+  loopAlias?: string
 ): BlockProblem[] =>
   known === undefined
     ? []
     : Object.entries(fields).flatMap(([field, value]) =>
         [...mergeTagsIn(textsIn(value))]
-          .filter((name) => !known.has(name))
+          .filter((name) => !isKnownMergeTag(name, known, loopAlias))
           .map((name) => ({
             code: "unknown-merge-tag" as const,
             field,
@@ -371,6 +383,36 @@ const unknownMergeTags = (
             message: `The Merge Tag {{${name}}} isn't one of the Host app's, so it may reach readers as it's written.`,
           }))
       );
+
+const unknownConditionFields = (
+  condition: { rules: readonly { field: string }[] } | undefined,
+  known: ReadonlySet<string> | undefined,
+  loopAlias?: string
+): BlockProblem[] => {
+  if (known === undefined || !condition) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const problems: BlockProblem[] = [];
+  for (const { field } of condition.rules) {
+    const trimmed = field.trim();
+    if (
+      trimmed === "" ||
+      seen.has(trimmed) ||
+      isKnownMergeTag(trimmed, known, loopAlias)
+    ) {
+      continue;
+    }
+    seen.add(trimmed);
+    problems.push({
+      code: "unknown-merge-tag",
+      field: "condition",
+      mergeTag: trimmed,
+      message: `The Merge Tag {{${trimmed}}} used in a Display Condition isn't one of the Host app's.`,
+    });
+  }
+  return problems;
+};
 
 /** WCAG 2.2's relative luminance. */
 const luminance = ([red, green, blue]: Rgba) =>
@@ -806,7 +848,8 @@ const blockProblems = (
   style: EmailStyle,
   rowHiddenOnDesktop: boolean,
   rowHiddenOnPhone: boolean,
-  customBlocks: ReadonlyMap<string, CustomBlockDefinition>
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>,
+  loopAlias?: string
 ): BlockProblem[] => {
   const problems: BlockProblem[] = [];
   switch (block.type) {
@@ -865,6 +908,21 @@ const blockProblems = (
       }
       break;
     }
+    case "html": {
+      const sanitized = sanitizeEmailHtml(block.props.html);
+      for (const found of [
+        ...collectHtmlImageProblems(sanitized),
+        ...collectHtmlAnchorInfo(sanitized).problems,
+      ]) {
+        problems.push({
+          code: found.code,
+          field: "html",
+          ...(found.linkText === undefined ? {} : { linkText: found.linkText }),
+          message: found.message,
+        });
+      }
+      break;
+    }
     case "custom": {
       problems.push(
         ...customBlockProblems(block, settings, style, customBlocks)
@@ -884,7 +942,8 @@ const blockProblems = (
     ...vagueLinks(block),
     // A Menu's link without a label or a URL isn't in the email, nor what an
     // omitted Image or Video doesn't show.
-    ...unknownMergeTags(shownProps(block), knownTags)
+    ...unknownMergeTags(shownProps(block), knownTags, loopAlias),
+    ...unknownConditionFields(block.props.condition, knownTags, loopAlias)
   );
   return problems;
 };
@@ -1016,9 +1075,30 @@ const collectRowProblems = (
   const problems: Problem[] = [];
   const rowHiddenOnDesktop = isHiddenOn(row, "desktop");
   const rowHiddenOnPhone = isHiddenOn(row, "phone");
+  const loopAlias = row.props.loop?.itemAlias;
+  if (
+    knownTags !== undefined &&
+    row.props.loop &&
+    !knownTags.has(row.props.loop.collection)
+  ) {
+    problems.push({
+      code: "unknown-merge-tag",
+      field: "loop",
+      mergeTag: row.props.loop.collection,
+      message: `The Merge Tag {{${row.props.loop.collection}}} used in a Repeating Row Loop isn't one of the Host app's.`,
+      rowId: row.id,
+    });
+  }
+  for (const problem of unknownConditionFields(
+    row.props.condition,
+    knownTags
+  )) {
+    problems.push({ ...problem, rowId: row.id });
+  }
   for (const problem of unknownMergeTags(
     { backgroundImage: row.props.backgroundImage?.url },
-    knownTags
+    knownTags,
+    loopAlias
   )) {
     problems.push({ ...problem, rowId: row.id });
   }
@@ -1026,7 +1106,8 @@ const collectRowProblems = (
   for (const column of row.columns) {
     for (const problem of unknownMergeTags(
       { backgroundImage: column.props.backgroundImage?.url },
-      knownTags
+      knownTags,
+      loopAlias
     )) {
       problems.push({ ...problem, columnId: column.id, rowId: row.id });
     }
@@ -1056,7 +1137,8 @@ const collectRowProblems = (
         style,
         rowHiddenOnDesktop,
         rowHiddenOnPhone,
-        customBlocks
+        customBlocks,
+        loopAlias
       )) {
         problems.push({
           ...problem,
@@ -1068,6 +1150,137 @@ const collectRowProblems = (
     }
   }
   return problems;
+};
+
+const collectPersonaBlockTemplateChecks = (
+  row: Row,
+  columnId: string,
+  block: Block,
+  options: {
+    desktopLinks: string[];
+    knownTags: ReadonlySet<string> | undefined;
+    loopAlias: string | undefined;
+    personaValues: Readonly<Record<string, unknown>>;
+    phoneLinks: string[];
+    rowHiddenOnDesktop: boolean;
+    rowHiddenOnPhone: boolean;
+    tagProblems: Problem[];
+  }
+) => {
+  if (
+    block.props.condition &&
+    !evaluateCondition(block.props.condition, options.personaValues)
+  ) {
+    return;
+  }
+  const onDesktop =
+    !options.rowHiddenOnDesktop && !isHiddenOn(block, "desktop");
+  const onPhoneView = !options.rowHiddenOnPhone && !isHiddenOn(block, "phone");
+  if (onDesktop || onPhoneView) {
+    const blockLinks = blockLinksIn(block);
+    if (onDesktop) {
+      options.desktopLinks.push(...blockLinks);
+    }
+    if (onPhoneView) {
+      options.phoneLinks.push(...blockLinks);
+    }
+  }
+  for (const problem of [
+    ...unknownMergeTags(
+      shownProps(block),
+      options.knownTags,
+      options.loopAlias
+    ),
+    ...unknownConditionFields(
+      block.props.condition,
+      options.knownTags,
+      options.loopAlias
+    ),
+  ]) {
+    options.tagProblems.push({
+      ...problem,
+      blockId: block.id,
+      columnId,
+      rowId: row.id,
+    });
+  }
+};
+
+/**
+ * Evaluates template-level Merge Tag & unsubscribe link checks before persona
+ * value substitution while still respecting persona Display Conditions.
+ */
+const collectPersonaTemplateChecks = (
+  localizedDocument: BlocksDocument,
+  knownTags: ReadonlySet<string> | undefined,
+  personaValues: Readonly<Record<string, unknown>>
+): {
+  desktopLinks: string[];
+  phoneLinks: string[];
+  tagProblems: Problem[];
+} => {
+  const tagProblems: Problem[] = [];
+  const desktopLinks: string[] = [];
+  const phoneLinks: string[] = [];
+  for (const row of localizedDocument.rows) {
+    if (
+      row.props.condition &&
+      !evaluateCondition(row.props.condition, personaValues)
+    ) {
+      continue;
+    }
+    const rowHiddenOnDesktop = isHiddenOn(row, "desktop");
+    const rowHiddenOnPhone = isHiddenOn(row, "phone");
+    const loopAlias = row.props.loop?.itemAlias;
+    if (
+      knownTags !== undefined &&
+      row.props.loop &&
+      !knownTags.has(row.props.loop.collection)
+    ) {
+      tagProblems.push({
+        code: "unknown-merge-tag",
+        field: "loop",
+        mergeTag: row.props.loop.collection,
+        message: `The Merge Tag {{${row.props.loop.collection}}} used in a Repeating Row Loop isn't one of the Host app's.`,
+        rowId: row.id,
+      });
+    }
+    for (const problem of unknownConditionFields(
+      row.props.condition,
+      knownTags
+    )) {
+      tagProblems.push({ ...problem, rowId: row.id });
+    }
+    for (const problem of unknownMergeTags(
+      { backgroundImage: row.props.backgroundImage?.url },
+      knownTags,
+      loopAlias
+    )) {
+      tagProblems.push({ ...problem, rowId: row.id });
+    }
+    for (const column of row.columns) {
+      for (const problem of unknownMergeTags(
+        { backgroundImage: column.props.backgroundImage?.url },
+        knownTags,
+        loopAlias
+      )) {
+        tagProblems.push({ ...problem, columnId: column.id, rowId: row.id });
+      }
+      for (const block of column.blocks) {
+        collectPersonaBlockTemplateChecks(row, column.id, block, {
+          desktopLinks,
+          knownTags,
+          loopAlias,
+          personaValues,
+          phoneLinks,
+          rowHiddenOnDesktop,
+          rowHiddenOnPhone,
+          tagProblems,
+        });
+      }
+    }
+  }
+  return { desktopLinks, phoneLinks, tagProblems };
 };
 
 const checkHtmlSizeProblem = (
@@ -1208,6 +1421,40 @@ const collectExtendedProblems = async (
   return problems;
 };
 
+const translatableBlockField = (block: Block): string => {
+  switch (block.type) {
+    case "button":
+    case "video": {
+      return "label";
+    }
+    case "image": {
+      return "alt";
+    }
+    case "table": {
+      return "rows";
+    }
+    default: {
+      return "content";
+    }
+  }
+};
+
+const findBlockLocation = (
+  document: BlocksDocument,
+  blockId: string
+): { block: Block; columnId: string; rowId: string } | undefined => {
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (block.id === blockId) {
+          return { block, columnId: column.id, rowId: row.id };
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
 const collectMissingTranslationProblems = (
   document: BlocksDocument,
   locale?: string
@@ -1226,10 +1473,26 @@ const collectMissingTranslationProblems = (
       progress.missingBlockIds.length + (progress.missingPreheader ? 1 : 0);
     if (missingCount > 0) {
       const [firstBlockId] = progress.missingBlockIds;
+      const located =
+        !progress.missingPreheader && firstBlockId !== undefined
+          ? findBlockLocation(document, firstBlockId)
+          : undefined;
+      let field = "content";
+      if (progress.missingPreheader) {
+        field = "preheader";
+      } else if (located) {
+        field = translatableBlockField(located.block);
+      }
       problems.push({
-        ...(firstBlockId === undefined ? {} : { blockId: firstBlockId }),
+        ...(located === undefined
+          ? {}
+          : {
+              blockId: located.block.id,
+              columnId: located.columnId,
+              rowId: located.rowId,
+            }),
         code: "missing-translation",
-        field: progress.missingPreheader ? "preheader" : "content",
+        field,
         message: `Translation "${code}" is missing ${missingCount} ${missingCount === 1 ? "field" : "fields"} (${progress.translated}/${progress.total} translated).`,
       });
     }
@@ -1278,7 +1541,8 @@ const collectMissingFallbackProblems = (
 };
 
 const collectV6GovernanceProblems = (
-  document: BlocksDocument,
+  loadedDocument: BlocksDocument,
+  targetDocument: BlocksDocument,
   options: {
     locale?: string | undefined;
     requireMergeTagFallbacks?: boolean | undefined;
@@ -1286,24 +1550,37 @@ const collectV6GovernanceProblems = (
 ): Problem[] => {
   const problems: Problem[] = [];
   if (
-    isRtlLanguage(document.settings.language) &&
-    document.settings.direction !== "rtl"
+    isRtlLanguage(targetDocument.settings.language) &&
+    targetDocument.settings.direction !== "rtl"
   ) {
+    const canFixBaseSettings =
+      !options.locale ||
+      !loadedDocument.translations ||
+      !Object.hasOwn(loadedDocument.translations, options.locale);
     problems.push({
       code: "rtl-direction-mismatch",
       field: "direction",
-      fix: {
-        commands: [
-          { settings: { direction: "rtl" }, type: "updateEmailSettings" },
-        ],
-        label: "Set direction to RTL",
-      },
-      message: `Language "${document.settings.language}" is written right-to-left, but email direction is not set to RTL.`,
+      ...(canFixBaseSettings
+        ? {
+            fix: {
+              commands: [
+                {
+                  settings: { direction: "rtl" },
+                  type: "updateEmailSettings",
+                },
+              ],
+              label: "Set direction to RTL",
+            },
+          }
+        : {}),
+      message: `Language "${targetDocument.settings.language}" is written right-to-left, but email direction is not set to RTL.`,
     });
   }
-  problems.push(...collectMissingTranslationProblems(document, options.locale));
+  problems.push(
+    ...collectMissingTranslationProblems(loadedDocument, options.locale)
+  );
   if (options.requireMergeTagFallbacks) {
-    problems.push(...collectMissingFallbackProblems(document));
+    problems.push(...collectMissingFallbackProblems(targetDocument));
   }
   return problems;
 };
@@ -1316,27 +1593,31 @@ const collectV6GovernanceProblems = (
  * with the reason if it isn't an email Mailquilt accepts. It renders the email
  * to measure its HTML, unless `html` is given.
  */
-const HTML_LANG_ATTR =
-  /<html\b[^>]*\blang\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
+const ATTR_VALUE = String.raw`(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>\x60]+))`;
+const HTML_LANG_ATTR = new RegExp(
+  String.raw`<html\b[^>]*\blang\s*=\s*${ATTR_VALUE}`,
+  "iu"
+);
 const HTML_DIR_RTL_ATTR =
   /<(?:html|body)\b[^>]*\bdir\s*=\s*(?:"rtl"|'rtl'|rtl\b)/iu;
 const HTML_IMG_TAG = /<img\b(?<attrs>[^>]*)>/giu;
 const HTML_ANCHOR_TAG = /<a\b(?<attrs>[^>]*)>(?<inner>[\s\S]*?)<\/a>/giu;
-const ATTR_SRC = /\bsrc\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
-const ATTR_ALT = /\balt\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
-const ATTR_HREF = /\bhref\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)')/iu;
+const ATTR_SRC = new RegExp(String.raw`\bsrc\s*=\s*${ATTR_VALUE}`, "iu");
+const ATTR_ALT = new RegExp(String.raw`\balt\s*=\s*${ATTR_VALUE}`, "iu");
+const ATTR_HREF = new RegExp(String.raw`\bhref\s*=\s*${ATTR_VALUE}`, "iu");
 const ATTR_DECORATIVE =
-  /\b(?:role\s*=\s*(?:"presentation"|"none"|'presentation'|'none')|aria-hidden\s*=\s*(?:"true"|'true'))/iu;
+  /\b(?:role\s*=\s*(?:"presentation"|"none"|'presentation'|'none'|presentation\b|none\b)|aria-hidden\s*=\s*(?:"true"|'true'|true\b))/iu;
 
 const attrValue = (match: RegExpExecArray | null): string =>
-  (match?.groups?.dq ?? match?.groups?.sq ?? "").trim();
+  (match?.groups?.dq ?? match?.groups?.sq ?? match?.groups?.uq ?? "").trim();
 
 const collectHtmlImageProblems = (rawHtml: string): Problem[] => {
+  const cleaned = stripHtmlComments(rawHtml);
   const problems: Problem[] = [];
   let reportedMissingAlt = false;
   let reportedMissingSrc = false;
 
-  for (const match of rawHtml.matchAll(HTML_IMG_TAG)) {
+  for (const match of cleaned.matchAll(HTML_IMG_TAG)) {
     const attrs = match.groups?.attrs ?? "";
     if (attrValue(ATTR_SRC.exec(attrs)) === "") {
       if (!reportedMissingSrc) {
@@ -1369,11 +1650,12 @@ const collectHtmlImageProblems = (rawHtml: string): Problem[] => {
 const collectHtmlAnchorInfo = (
   rawHtml: string
 ): { links: string[]; problems: Problem[] } => {
+  const cleaned = stripHtmlComments(rawHtml);
   const links: string[] = [];
   const problems: Problem[] = [];
   let reportedVague = false;
 
-  for (const match of rawHtml.matchAll(HTML_ANCHOR_TAG)) {
+  for (const match of cleaned.matchAll(HTML_ANCHOR_TAG)) {
     const attrs = match.groups?.attrs ?? "";
     const inner = match.groups?.inner ?? "";
     const href = attrValue(ATTR_HREF.exec(attrs));
@@ -1408,7 +1690,8 @@ const collectHtmlSettingsProblems = (
   knownTags: ReadonlySet<string> | undefined
 ): Problem[] => {
   const { settings } = document;
-  const htmlLang = attrValue(HTML_LANG_ATTR.exec(renderedHtml));
+  const cleanedHtml = stripHtmlComments(renderedHtml);
+  const htmlLang = attrValue(HTML_LANG_ATTR.exec(cleanedHtml));
   const effectiveLang = settings.language?.trim() || htmlLang || undefined;
   const problems: Problem[] = [];
 
@@ -1431,7 +1714,7 @@ const collectHtmlSettingsProblems = (
   if (
     isRtlLanguage(effectiveLang) &&
     settings.direction !== "rtl" &&
-    !HTML_DIR_RTL_ATTR.test(renderedHtml)
+    !HTML_DIR_RTL_ATTR.test(cleanedHtml)
   ) {
     problems.push({
       code: "rtl-direction-mismatch",
@@ -1477,16 +1760,11 @@ const checkHtmlDocument = async (
   } = options;
   const renderedHtml =
     html ?? (await renderLoadedDocument(document, renderOptions));
-  // Inspect unsubstituted template HTML for Merge Tag / unsubscribe checks so
-  // `sampleValues` matches BlocksDocument behavior (no false-positive
-  // `no-unsubscribe-link` or false-negative `unknown-merge-tag`).
-  const inspectionHtml =
-    html === undefined && renderOptions.sampleValues !== undefined
-      ? await renderLoadedDocument(document, {
-          ...renderOptions,
-          sampleValues: undefined,
-        })
-      : renderedHtml;
+  // Inspect unsubstituted template HTML (stripped of comments) for Merge Tag
+  // and unsubscribe checks so persona, sampleValues, and non-Handlebars
+  // mergeTagSyntax never cause false-positive `no-unsubscribe-link` or
+  // false-negative `unknown-merge-tag`.
+  const inspectionHtml = stripHtmlComments(document.html);
   const knownTags = mergeTags
     ? new Set(mergeTags.map(({ name }) => name))
     : undefined;
@@ -1594,10 +1872,17 @@ export const checkEmail = async (
       signal,
     });
   }
-  const { document: targetDocument } = prepareDynamicDocument(loaded.document, {
-    locale: renderOptions.locale,
-    persona: renderOptions.persona,
-  });
+  const { document: localizedDocument } = prepareDynamicDocument(
+    loaded.document,
+    { locale: renderOptions.locale }
+  );
+  const { persona } = renderOptions;
+  const { document: targetDocument } = persona
+    ? prepareDynamicDocument(loaded.document, {
+        locale: renderOptions.locale,
+        persona,
+      })
+    : { document: localizedDocument };
   const { rows, settings } = targetDocument;
   const style = settings.style ?? {};
   const knownTags = mergeTags
@@ -1607,7 +1892,10 @@ export const checkEmail = async (
     renderOptions.customBlocks,
     BUILTIN_CUSTOM_BLOCKS
   );
-  const problems = settingsProblems(settings, knownTags);
+  const problems = settingsProblems(
+    persona ? localizedDocument.settings : settings,
+    knownTags
+  );
   const desktopLinks: string[] = [];
   const phoneLinks: string[] = [];
   for (const row of rows) {
@@ -1616,19 +1904,29 @@ export const checkEmail = async (
         row,
         settings,
         style,
-        knownTags,
+        persona ? undefined : knownTags,
         desktopLinks,
         phoneLinks,
         customBlocks
       )
     );
   }
+  const personaTemplate = persona
+    ? collectPersonaTemplateChecks(localizedDocument, knownTags, persona.values)
+    : undefined;
+  if (personaTemplate) {
+    problems.push(...personaTemplate.tagProblems);
+  }
   const renderedHtml =
     html ?? (await renderLoadedDocument(targetDocument, renderOptions));
   problems.push(
     ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
-    ...missingUnsubscribeProblem(mergeTags, desktopLinks, phoneLinks),
-    ...collectV6GovernanceProblems(loaded.document, {
+    ...missingUnsubscribeProblem(
+      mergeTags,
+      personaTemplate ? personaTemplate.desktopLinks : desktopLinks,
+      personaTemplate ? personaTemplate.phoneLinks : phoneLinks
+    ),
+    ...collectV6GovernanceProblems(loaded.document, localizedDocument, {
       locale: renderOptions.locale,
       requireMergeTagFallbacks,
     }),

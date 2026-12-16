@@ -979,7 +979,7 @@ export const STRINGS = {
     "Classic Outlook for Windows doesn't support transparent RGBA backgrounds and may ignore or flatten them.",
   "problem.compatBgFallback": "Background image has no fallback color",
   "problem.compatBgFallbackWhy":
-    "Classic Outlook for Windows ignores CSS background images without a VML fallback; set a solid background color behind it.",
+    "Set a solid background color behind a background image so text stays readable when images are blocked or in dark mode.",
   "problem.compatBorderRadius": "Rounded corners",
   "problem.compatBorderRadiusWhy":
     "Classic Outlook for Windows doesn't support border-radius and draws corners square.",

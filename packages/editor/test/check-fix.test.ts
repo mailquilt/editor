@@ -305,4 +305,74 @@ describe(createCheckFix, () => {
     expect(harness.close).toHaveBeenCalledTimes(2);
     expect(harness.say).not.toHaveBeenCalled();
   });
+
+  it("focuses the block for HTML Block problems and targets row/column fields", () => {
+    const email = documentWith([
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "h1",
+                props: { html: '<img src="https://acme.example/a.png">' },
+                type: "html",
+              },
+            ],
+            id: "c1",
+            props: { backgroundColor: "rgba(0, 0, 0, 0.2)" },
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: { backgroundColor: "rgba(0, 0, 0, 0.1)" },
+      },
+    ]);
+    const harness = makeHost(email);
+
+    harness.host.fix(
+      {
+        blockId: "h1",
+        code: "image-without-alt",
+        columnId: "c1",
+        field: "html",
+        message: "alt",
+        rowId: "r1",
+      },
+      { title: "No alt", why: "Add alt" }
+    );
+    expect(harness.select).toHaveBeenCalledWith({ blockId: "h1" });
+    expect(harness.focusWhenRendered).toHaveBeenLastCalledWith(
+      { blockId: "h1", on: "block" },
+      { focusVisible: true }
+    );
+
+    harness.host.fix(
+      {
+        code: "brand-color",
+        columnId: "c1",
+        field: "backgroundColor",
+        message: "bg",
+        rowId: "r1",
+      },
+      { title: "Off-brand", why: "Change color" }
+    );
+    expect(harness.focusWhenRendered).toHaveBeenLastCalledWith(
+      { draftKey: "column:c1:backgroundColor", on: "field" },
+      { focusVisible: true }
+    );
+
+    harness.host.fix(
+      {
+        code: "brand-color",
+        field: "backgroundColor",
+        message: "bg",
+        rowId: "r1",
+      },
+      { title: "Off-brand", why: "Change color" }
+    );
+    expect(harness.focusWhenRendered).toHaveBeenLastCalledWith(
+      { draftKey: "row:r1:backgroundColor", on: "field" },
+      { focusVisible: true }
+    );
+  });
 });

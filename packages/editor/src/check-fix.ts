@@ -4,7 +4,12 @@ import type { Problem } from "@mailquilt/renderer";
 
 import { BORDER_KEYS } from "./bar-controls.js";
 import type { BarPanels } from "./bar-panels.js";
-import { blockDraftKey, emailDraftKey } from "./bar-sections.js";
+import {
+  blockDraftKey,
+  columnDraftKey,
+  emailDraftKey,
+  rowDraftKey,
+} from "./bar-sections.js";
 import type { NotOnDevice } from "./canvas.js";
 import type { FixNote } from "./check-mode.js";
 import type { EditorFocus, FocusTarget } from "./focus.js";
@@ -204,6 +209,68 @@ export const createCheckFix = ({
     }
   };
 
+  const resolveContainerFixTarget = (
+    email: BlocksDocument,
+    problem: Problem
+  ): { handled: boolean; showNote: boolean; target?: FocusTarget } => {
+    const { field } = problem;
+    if (problem.columnId !== undefined) {
+      selection.selectColumn(problem.columnId, true);
+      openFieldIn();
+      if (problem.rowId !== undefined) {
+        focus.revealRow(problem.rowId);
+      }
+      return {
+        handled: true,
+        showNote: true,
+        ...(field === undefined
+          ? {}
+          : {
+              target: {
+                draftKey: columnDraftKey(problem.columnId, field),
+                on: "field" as const,
+              },
+            }),
+      };
+    }
+    if (problem.rowId !== undefined) {
+      selection.selectRow(problem.rowId, true);
+      openFieldIn();
+      focus.revealRow(problem.rowId);
+      return {
+        handled: true,
+        showNote: true,
+        ...(field === undefined
+          ? {}
+          : {
+              target: {
+                draftKey: rowDraftKey(problem.rowId, field),
+                on: "field" as const,
+              },
+            }),
+      };
+    }
+    if (field) {
+      selection.select(undefined);
+      openFieldIn();
+      return {
+        handled: true,
+        showNote: true,
+        target: { draftKey: emailDraftKey(field), on: "field" },
+      };
+    }
+    if (problem.code === "no-unsubscribe-link") {
+      closeChromeForCanvas();
+      const last = email.rows.at(-1);
+      if (last) {
+        selection.selectRow(last.id, true);
+        focus.revealRow(last.id);
+        return { handled: true, showNote: true };
+      }
+    }
+    return { handled: false, showNote: false };
+  };
+
   const resolveFixTarget = (
     email: BlocksDocument,
     problem: Problem,
@@ -218,6 +285,15 @@ export const createCheckFix = ({
         openFieldIn();
       }
       return { ...resolved, handled: true };
+    }
+    if (position && field === "html" && position.block.type === "html") {
+      closeChromeForCanvas();
+      selection.select({ blockId: position.block.id });
+      return {
+        handled: true,
+        showNote: true,
+        target: { blockId: position.block.id, on: "block" },
+      };
     }
     if (position && field) {
       selection.select({ blockId: position.block.id });
@@ -235,37 +311,8 @@ export const createCheckFix = ({
           };
       return { handled: true, showNote: true, target };
     }
-    if (blockId === undefined && problem.columnId !== undefined) {
-      selection.selectColumn(problem.columnId, true);
-      openFieldIn();
-      if (problem.rowId !== undefined) {
-        focus.revealRow(problem.rowId);
-      }
-      return { handled: true, showNote: true };
-    }
-    if (blockId === undefined && problem.rowId !== undefined) {
-      selection.selectRow(problem.rowId, true);
-      openFieldIn();
-      focus.revealRow(problem.rowId);
-      return { handled: true, showNote: true };
-    }
-    if (field && blockId === undefined) {
-      selection.select(undefined);
-      openFieldIn();
-      return {
-        handled: true,
-        showNote: true,
-        target: { draftKey: emailDraftKey(field), on: "field" },
-      };
-    }
-    if (problem.code === "no-unsubscribe-link") {
-      closeChromeForCanvas();
-      const last = email.rows.at(-1);
-      if (last) {
-        selection.selectRow(last.id, true);
-        focus.revealRow(last.id);
-        return { handled: true, showNote: true };
-      }
+    if (blockId === undefined) {
+      return resolveContainerFixTarget(email, problem);
     }
     return { handled: false, showNote: false };
   };

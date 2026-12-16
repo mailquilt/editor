@@ -514,4 +514,111 @@ describe(createCheck, () => {
     await Promise.resolve();
     expect(parseSpy).not.toHaveBeenCalled();
   });
+
+  it("checks localized links in runCheckLinks(), forwards requireMergeTagFallbacks, and aborts link checks on persona/syntax changes", async () => {
+    const email = createEmail();
+    email.settings.language = "en";
+    email.settings.preheader = "Update";
+    email.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "t1",
+                props: {
+                  content: {
+                    content: [
+                      {
+                        content: [
+                          { text: "Hi ", type: "text" },
+                          { attrs: { name: "first_name" }, type: "mergeTag" },
+                        ],
+                        type: "paragraph",
+                      },
+                    ],
+                    type: "doc",
+                  },
+                },
+                type: "text",
+              },
+              {
+                id: "b1",
+                props: { href: "https://acme.example/en", label: "Read" },
+                type: "button",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    email.translations = {
+      fr: {
+        blocks: {
+          b1: { href: "https://acme.example/fr", label: "Lire" },
+        },
+        preheader: "Mise à jour",
+      },
+    };
+
+    const seenUrls: string[][] = [];
+    let observedSignal: { readonly aborted: boolean } | undefined;
+    const checkLinks = vi.fn<
+      (
+        urls: readonly string[],
+        ctx: { readonly signal?: { readonly aborted: boolean } | undefined }
+      ) => Promise<readonly { ok: boolean; url: string }[]>
+    >((urls, ctx) => {
+      seenUrls.push([...urls]);
+      observedSignal = ctx.signal;
+      if (seenUrls.length === 1) {
+        return Promise.resolve(urls.map((url) => ({ ok: true, url })));
+      }
+      // oxlint-disable-next-line promise/avoid-new -- Intentionally pending link check to verify abort.
+      return new Promise<readonly { ok: boolean; url: string }[]>(() => {});
+    });
+
+    const check = createCheck({
+      activeLocale: () => "fr",
+      checkLinks: () => checkLinks,
+      email: () => email,
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => [{ name: "first_name" }],
+      requestUpdate: () => {},
+      requireMergeTagFallbacks: () => true,
+      say: () => {},
+      sendTest: () => {},
+      subject: () => {},
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(() => {
+      expect(check.run?.result && "html" in check.run.result).toBe(true);
+    });
+    const checked = check.run?.result;
+    expect(
+      checked &&
+        "problems" in checked &&
+        checked.problems.some((p) => p.code === "missing-merge-tag-fallback")
+    ).toBe(true);
+
+    await check.runCheckLinks();
+    expect(seenUrls[0]).toStrictEqual(["https://acme.example/fr"]);
+
+    void check.runCheckLinks();
+    await vi.waitFor(() => {
+      expect(seenUrls).toHaveLength(2);
+    });
+    expect(observedSignal?.aborted).toBe(false);
+    check.selectPersona("p1");
+    expect(observedSignal?.aborted).toBe(true);
+  });
 });

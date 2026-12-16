@@ -303,6 +303,12 @@ export interface HostAppProperties {
    */
   readOnly?: boolean | undefined;
   /**
+   * When `true`, Check Mode flags Merge Tags in Text and Heading Blocks that
+   * have no fallback value (`missing-merge-tag-fallback` advisory). Defaults to
+   * `false`.
+   */
+  requireMergeTagFallbacks?: boolean | undefined;
+  /**
    * Optional ProseMirror plugin factory mounted on each Heading and Text Block
    * view so hosts can connect `y-prosemirror` or custom collaborative text
    * plugins with zero bundled CRDT dependency.
@@ -415,6 +421,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   presence: true,
   presets: true,
   readOnly: true,
+  requireMergeTagFallbacks: true,
   replyToComment: true,
   resolveComment: true,
   richTextPlugins: true,

@@ -216,6 +216,52 @@ describe("custom Block", () => {
       })
     ).toMatchObject({ ok: true });
   });
+
+  it("enforces WCAG AA 4.5:1 contrast for 18px pill digits and checks label contrast", () => {
+    const email = createEmail();
+    // 3.95:1 passes 3:1 (24px boxed) but fails 4.5:1 (18px bold pill).
+    const pillProblems = countdownBlock.check?.(
+      {
+        backgroundColor: "#ffffff",
+        digitColor: "#808080",
+        label: "Ends soon",
+        labelColor: "#14161a",
+        style: "pill",
+        targetDate: "2027-01-01T00:00:00Z",
+      },
+      { settings: email.settings, style: email.settings.style ?? {} }
+    );
+    expect(pillProblems).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "low-countdown-contrast",
+          field: "digitColor",
+        }),
+      ])
+    );
+
+    // 3.95:1 passes 3:1 for 24px bold boxed digits, while #e5e5e5 fails label contrast.
+    const boxedProblems = countdownBlock.check?.(
+      {
+        backgroundColor: "#ffffff",
+        digitColor: "#808080",
+        label: "Ends soon",
+        labelColor: "#e5e5e5",
+        style: "boxed",
+        targetDate: "2027-01-01T00:00:00Z",
+      },
+      { settings: email.settings, style: email.settings.style ?? {} }
+    );
+    expect(boxedProblems?.some((p) => p.field === "digitColor")).toBe(false);
+    expect(boxedProblems).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "low-countdown-contrast",
+          field: "labelColor",
+        }),
+      ])
+    );
+  });
 });
 
 describe("html Block", () => {

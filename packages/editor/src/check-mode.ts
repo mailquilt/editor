@@ -1469,7 +1469,10 @@ const EMAIL_FIELD_LABELS: Readonly<Record<string, StringId>> = {
 const ITEM_FIELD_LABELS: Readonly<Record<string, StringId>> = {
   backgroundColor: "field.backgroundColor",
   borderColor: "field.borderColor",
+  boxBackgroundColor: "field.backgroundColor",
   color: "field.color",
+  headerBackgroundColor: "table.headerFill",
+  headerTextColor: "table.headerText",
   textColor: "field.textColor",
 };
 
@@ -1551,10 +1554,12 @@ const WORDS: Partial<
     why: "problem.contrastWhy",
   },
   "missing-merge-tag-fallback": {
+    fix: "check.showInEdit",
     title: "problem.missingFallback",
     why: "problem.missingFallbackWhy",
   },
   "missing-translation": {
+    fix: "check.showInEdit",
     title: "problem.missingTranslation",
     why: "problem.missingTranslationWhy",
   },
@@ -1835,6 +1840,7 @@ interface CheckHost {
   mergeTags: () => MergeTags;
   mergeTagSyntax?: () => MergeTagSyntax | undefined;
   personas?: () => readonly TestPersona[] | undefined;
+  requireMergeTagFallbacks?: () => HostAppProperties["requireMergeTagFallbacks"];
   sendTest: () => HostAppProperties["sendTest"];
   subject: () => string | undefined;
   /** Whether Check is shown, so a result that arrives after is still heard. */
@@ -1926,13 +1932,17 @@ const buildCheckedResult = (
   meta: {
     brandConfig: HostAppProperties["brand"];
     compatConfig: NonNullable<HostAppProperties["compatibility"]>;
+    locale: string | undefined;
     persona: TestPersona | undefined;
     personaEval: PersonaEvaluationSummary | undefined;
     tags: MergeTags;
     templateHtml: string;
   }
 ): Checked => ({
-  checkableUrlCount: checkableLinkUrls(document).length,
+  checkableUrlCount: checkableLinkUrls(document, {
+    locale: meta.locale,
+    persona: meta.persona,
+  }).length,
   html: exported,
   ...(meta.brandConfig?.maxHtmlKilobytes === undefined
     ? {}
@@ -1975,6 +1985,7 @@ export const createCheck = ({
   mergeTagSyntax: hostSyntax,
   personas: hostPersonas,
   requestUpdate,
+  requireMergeTagFallbacks: hostRequireFallbacks,
   say,
   sendTest: hostSendTest,
   subject,
@@ -2115,6 +2126,7 @@ export const createCheck = ({
         customBlocks: customBlocks?.(),
         html: exported,
         mergeTags: tags,
+        ...(hostRequireFallbacks?.() ? { requireMergeTagFallbacks: true } : {}),
         ...(rulesConfig === undefined ? {} : { rules: rulesConfig }),
       });
       if (current !== run) {
@@ -2123,6 +2135,7 @@ export const createCheck = ({
       run.result = buildCheckedResult(document, exported, problems, {
         brandConfig,
         compatConfig,
+        locale: renderOpts.locale,
         persona,
         personaEval,
         tags,
@@ -2273,6 +2286,8 @@ export const createCheck = ({
 
     selectPersona: (next: string | undefined) => {
       if (next !== selectedPersonaId) {
+        abortLinks(current);
+        clearLoadingTimer();
         selectedPersonaId = next;
         current = undefined;
         requestUpdate();
@@ -2285,6 +2300,8 @@ export const createCheck = ({
 
     selectSyntax: (next: BuiltinMergeTagSyntax | undefined) => {
       if (next !== selectedSyntax) {
+        abortLinks(current);
+        clearLoadingTimer();
         selectedSyntax = next;
         current = undefined;
         requestUpdate();
@@ -2413,7 +2430,9 @@ export const createCheck = ({
       run.links = { controller, state: "running" };
       requestUpdate();
       try {
+        const { renderOpts } = resolveDynamicCheckContext(document);
         const found = await checkEmail(document, {
+          ...renderOpts,
           checkLinks: checker,
           customBlocks: customBlocks?.(),
           html: result.html,
@@ -2604,6 +2623,8 @@ interface CheckView {
   ai?: AiController | undefined;
   /** Whether Edit mode is enabled, so Fix buttons can jump to a field there. */
   canEdit?: boolean;
+  /** Whether Custom Plain Text editing is allowed (true even in Full HTML Mode when not read-only). */
+  canEditPlainText?: boolean;
   /** Whether the Host app supplied `checkLinks`, so there's a "Check links" button. */
   checksLinks?: boolean;
   check: Check;
@@ -2723,7 +2744,11 @@ const whereOf = (problem: Problem, email: EmailDocument, text: Text) => {
     }
   }
   if (problem.rowId !== undefined) {
-    const rowIndex = email.rows.findIndex((row) => row.id === problem.rowId);
+    // Expanded loop rows in Persona previews have synthetic IDs `${row.id}__item_${index}`.
+    const baseRowId = problem.rowId.replace(/__item_\d+$/u, "");
+    const rowIndex = email.rows.findIndex(
+      (row) => row.id === problem.rowId || row.id === baseRowId
+    );
     const row = rowIndex === -1 ? undefined : email.rows[rowIndex];
     if (row !== undefined) {
       const columnIndex =
@@ -2819,31 +2844,59 @@ const resolveProblemWordIds = (
   return { titleId: words.title, whyId: words.why };
 };
 
-/** A Problem's title and why, for the note beside the field its fix focuses. */
-const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
-  const { text, email } = view;
-  const where = whereOf(problem, email, text);
+const dynamicProblemWords = (
+  problem: Problem,
+  whereWords: string,
+  text: Text
+) => {
   if (problem.code === "client-compatibility" && problem.compatibility) {
     const { feature } = problem.compatibility;
-    const actionable = ACTIONABLE_COMPAT_FEATURES.has(feature);
     return {
-      fix: actionable ? text("check.showInEdit") : undefined,
+      fix: ACTIONABLE_COMPAT_FEATURES.has(feature)
+        ? text("check.showInEdit")
+        : undefined,
       title: text(COMPAT_TITLES[feature]),
-      where: where.words,
+      where: whereWords,
       why: text(COMPAT_WHY[feature]),
     };
   }
-  if (problem.code === "custom-rule") {
+  if (problem.code === "custom-rule" || problem.code === "custom-block") {
     const hasLocation =
       problem.blockId !== undefined ||
       problem.rowId !== undefined ||
       problem.field !== undefined;
     return {
       fix: hasLocation ? text("check.showInEdit") : undefined,
-      title: problem.title ?? text("problem.customRule"),
-      where: where.words,
+      title:
+        problem.title ??
+        text(
+          problem.code === "custom-block"
+            ? "problem.customBlock"
+            : "problem.customRule"
+        ),
+      where: whereWords,
       why: problem.message,
     };
+  }
+  if (problem.code === "missing-translation") {
+    const hasLocation =
+      problem.blockId !== undefined || problem.field !== undefined;
+    return {
+      fix: hasLocation ? text("check.showInEdit") : undefined,
+      title: text("problem.missingTranslation"),
+      where: whereWords,
+      why: problem.message || text("problem.missingTranslationWhy"),
+    };
+  }
+};
+
+/** A Problem's title and why, for the note beside the field its fix focuses. */
+const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
+  const { text, email } = view;
+  const where = whereOf(problem, email, text);
+  const dynamic = dynamicProblemWords(problem, where.words, text);
+  if (dynamic) {
+    return dynamic;
   }
   const block =
     problem.blockId === undefined || isHtmlDocument(email)
@@ -2894,6 +2947,14 @@ const localizedFixText = (
       announcement: text("check.fixChangedSaid", { value: font }),
       banner: text("check.fixChanged", { value: font }),
       button: text("check.fixUseFont", { font }),
+    };
+  }
+  if (problem.code === "rtl-direction-mismatch") {
+    const label = text("problem.rtlMismatchFix");
+    return {
+      announcement: text("check.fixAppliedSaid", { label }),
+      banner: text("check.fixApplied", { label }),
+      button: label,
     };
   }
   const label = fix?.label ?? "";
@@ -3647,7 +3708,8 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
     samples
   );
   const canEditPlainText =
-    view.canEdit !== false && Boolean(events.onPlainTextChange);
+    (view.canEditPlainText ?? view.canEdit !== false) &&
+    Boolean(events.onPlainTextChange);
   const modeSwitch = canEditPlainText
     ? html`<div
         aria-label=${text("check.plainTextMode")}
@@ -3675,7 +3737,9 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
           type="button"
           @click=${() => {
             if (!isCustom) {
-              events.onPlainTextChange?.(run?.text ?? "");
+              // Always seed Custom plain text from the clean template (with Merge Tags),
+              // never persona-evaluated text, so recipient data isn't saved into the email.
+              events.onPlainTextChange?.(run?.templateText ?? run?.text ?? "");
             }
           }}
         >

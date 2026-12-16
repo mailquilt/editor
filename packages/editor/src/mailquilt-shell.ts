@@ -360,6 +360,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     presence: { attribute: false, hasChanged: hasHostListChanged },
     presets: { attribute: false, hasChanged: hasHostListChanged },
     readOnly: { attribute: "read-only", reflect: true, type: Boolean },
+    requireMergeTagFallbacks: { attribute: false, type: Boolean },
     replyToComment: { attribute: false, noAccessor: true },
     resolveComment: { attribute: false, noAccessor: true },
     richTextPlugins: { attribute: false, noAccessor: true },
@@ -1113,6 +1114,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare presets: HostAppProperties["presets"];
   /** When `true`, disables all UI mutations without modifying the document. */
   declare readOnly: HostAppProperties["readOnly"];
+  /** When `true`, Check Mode flags Merge Tags without fallback values. */
+  declare requireMergeTagFallbacks: HostAppProperties["requireMergeTagFallbacks"];
   /** Optional ProseMirror plugin factory mounted on each Text and Heading Block view. */
   get richTextPlugins(): HostAppProperties["richTextPlugins"] {
     return this.#editor.richTextPlugins;

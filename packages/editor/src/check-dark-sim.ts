@@ -75,6 +75,12 @@ const transformColorForDarken = (
 const COLOR_TOKEN =
   /#(?:[0-9a-f]{3}|[0-9a-f]{6})\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*[\d.]+)?\s*\)/giu;
 
+/** Matches CSS `url(...)` calls (quoted or unquoted) or color tokens so `#hex` fragments inside URLs stay untouched. */
+const URL_OR_COLOR_TOKEN = new RegExp(
+  String.raw`url\(\s*(?:'[^']*'|"[^"]*"|[^)]*)\s*\)|${COLOR_TOKEN.source}`,
+  "giu"
+);
+
 const transformStyleDeclaration = (declaration: string): string => {
   const colon = declaration.indexOf(":");
   if (colon === -1) {
@@ -84,8 +90,11 @@ const transformStyleDeclaration = (declaration: string): string => {
   const value = declaration.slice(colon + 1);
   if (prop === "background-color" || prop === "background") {
     return `${declaration.slice(0, colon + 1)}${value.replaceAll(
-      COLOR_TOKEN,
-      (token) => transformColorForDarken(token, "background")
+      URL_OR_COLOR_TOKEN,
+      (token) =>
+        /^url\(/iu.test(token)
+          ? token
+          : transformColorForDarken(token, "background")
     )}`;
   }
   if (prop === "color") {

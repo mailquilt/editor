@@ -150,13 +150,22 @@ const PHONE_ONLY_DETAIL: CompatibilityDetail = {
 const checkHtmlBlockCompatibility = (
   rawHtml: string,
   location: Pick<Problem, "blockId" | "columnId" | "rowId">,
+  state: { reportedBorderRadius: boolean },
   pushAdvisory: PushAdvisory
 ) => {
   const sanitized = sanitizeEmailHtml(rawHtml);
   const matchedLabels: string[] = [];
   const affectedClients = new Set<string>();
+  // Inspect authored HTML (not just sanitized) so stripped CSS rules like
+  // position/box-shadow/transform/gap and <style> blocks are reported instead
+  // of being silently discarded before checking.
+  if (/<style\b/iu.test(rawHtml)) {
+    matchedLabels.push("<style> block");
+    affectedClients.add(CLASSIC_OUTLOOK);
+    affectedClients.add("Gmail");
+  }
   for (const rule of HTML_CSS_RULES) {
-    if (rule.pattern.test(sanitized)) {
+    if (rule.pattern.test(rawHtml)) {
       matchedLabels.push(rule.label);
       for (const client of rule.clients) {
         affectedClients.add(client);
@@ -173,6 +182,24 @@ const checkHtmlBlockCompatibility = (
       },
       { ...location, field: "html" },
       `HTML Block uses CSS with limited email support (${list}).`
+    );
+  }
+  if (
+    !state.reportedBorderRadius &&
+    /\bborder-radius\s*:\s*[1-9]/iu.test(sanitized)
+  ) {
+    state.reportedBorderRadius = true;
+    pushAdvisory(
+      BORDER_RADIUS_DETAIL,
+      { ...location, field: "html" },
+      "HTML Block uses rounded corners (border-radius), which draw square in Classic Outlook for Windows."
+    );
+  }
+  if (/\brgba\s*\(/iu.test(sanitized)) {
+    pushAdvisory(
+      RGBA_DETAIL,
+      { ...location, field: "html" },
+      "HTML Block uses rgba() transparency, which Classic Outlook for Windows ignores."
     );
   }
 };
@@ -226,7 +253,12 @@ const checkBlockCompatibility = (
     );
   }
   if (block.type === "html") {
-    checkHtmlBlockCompatibility(block.props.html, location, pushAdvisory);
+    checkHtmlBlockCompatibility(
+      block.props.html,
+      location,
+      state,
+      pushAdvisory
+    );
   }
 };
 
