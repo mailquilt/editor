@@ -489,7 +489,8 @@ export interface ExtractedLinkLocation {
 const collectDisallowedWordProblems = (
   document: BlocksDocument,
   disallowedWords: readonly string[] | undefined,
-  extractTexts: (value: unknown) => string[]
+  extractTexts: (value: unknown) => string[],
+  subject?: string
 ): Problem[] => {
   const wordMatchers = (disallowedWords ?? [])
     .map((phrase) => ({
@@ -504,6 +505,18 @@ const collectDisallowedWordProblems = (
     return [];
   }
   const problems: Problem[] = [];
+  if (subject && subject.trim() !== "") {
+    for (const { matcher, phrase } of wordMatchers) {
+      if (matcher.test(subject)) {
+        problems.push({
+          brand: { actual: phrase, kind: "word", target: "settings" },
+          code: "brand-word",
+          field: "subject",
+          message: `Subject contains restricted phrase “${phrase}”.`,
+        });
+      }
+    }
+  }
   const preheader = document.settings.preheader ?? "";
   if (preheader.trim() !== "") {
     for (const { matcher, phrase } of wordMatchers) {
@@ -651,7 +664,8 @@ export const collectBrandProblems = (
   document: BlocksDocument,
   brand: BrandCheckOptions,
   links: readonly ExtractedLinkLocation[],
-  extractTexts: (value: unknown) => string[]
+  extractTexts: (value: unknown) => string[],
+  subject?: string
 ): Problem[] => {
   const { rows, settings } = document;
   const style = settings.style ?? {};
@@ -661,7 +675,8 @@ export const collectBrandProblems = (
     ...collectDisallowedWordProblems(
       document,
       brand.disallowedWords,
-      extractTexts
+      extractTexts,
+      subject
     ),
     ...collectAllowedDomainProblems(links, brand.allowedLinkDomains),
   ];
@@ -672,7 +687,8 @@ export const collectHtmlBrandProblems = (
   preheader: string | undefined,
   renderedText: string,
   brand: BrandCheckOptions,
-  links: readonly ExtractedLinkLocation[]
+  links: readonly ExtractedLinkLocation[],
+  subject?: string
 ): Problem[] => {
   const problems: Problem[] = [];
   const wordMatchers = (brand.disallowedWords ?? [])
@@ -684,6 +700,18 @@ export const collectHtmlBrandProblems = (
       (entry): entry is { readonly matcher: RegExp; readonly phrase: string } =>
         entry.matcher !== undefined
     );
+  if (subject && subject.trim() !== "") {
+    for (const { matcher, phrase } of wordMatchers) {
+      if (matcher.test(subject)) {
+        problems.push({
+          brand: { actual: phrase, kind: "word", target: "settings" },
+          code: "brand-word",
+          field: "subject",
+          message: `Subject contains restricted phrase “${phrase}”.`,
+        });
+      }
+    }
+  }
   if (preheader && preheader.trim() !== "") {
     for (const { matcher, phrase } of wordMatchers) {
       if (matcher.test(preheader)) {

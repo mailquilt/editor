@@ -3372,17 +3372,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (changed.has("socialIconsUrl")) {
       this.#failedImages.clear();
     }
-    if (
-      changed.has("socialIconsUrl") ||
-      changed.has("mergeTags") ||
-      changed.has("mergeTagSyntax") ||
-      changed.has("personas") ||
-      changed.has("brand") ||
-      changed.has("checkLinks") ||
-      changed.has("checkRules") ||
-      changed.has("compatibility") ||
-      changed.has("requireMergeTagFallbacks")
-    ) {
+    const checkInvalidatingProps = [
+      "socialIconsUrl",
+      "subject",
+      "mergeTags",
+      "mergeTagSyntax",
+      "personas",
+      "brand",
+      "checkLinks",
+      "checkRules",
+      "compatibility",
+      "requireMergeTagFallbacks",
+    ] as const;
+    if (checkInvalidatingProps.some((prop) => changed.has(prop))) {
       this.#check?.forget();
     }
   }

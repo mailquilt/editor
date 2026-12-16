@@ -621,4 +621,41 @@ describe(createCheck, () => {
     check.selectPersona("p1");
     expect(observedSignal?.aborted).toBe(true);
   });
+
+  it("forwards subject to checkEmail() for Merge Tag and brand-word validation", async () => {
+    const email = createEmail();
+    email.settings.language = "en";
+    email.settings.preheader = "Spring update";
+
+    const check = createCheck({
+      brand: () => ({ disallowedWords: ["free"] }),
+      email: () => email,
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => [{ name: "first_name" }],
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => "Free gift for {{unknown_name}} and {{broken_tag}",
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(() => {
+      expect(check.run?.result && "html" in check.run.result).toBe(true);
+    });
+    const checked = check.run?.result;
+    if (!checked || !("problems" in checked)) {
+      throw new Error("Expected check result with problems");
+    }
+    const subjectProblems = checked.problems.filter(
+      (p) => p.field === "subject"
+    );
+    expect(subjectProblems.map((p) => p.code).toSorted()).toStrictEqual([
+      "brand-word",
+      "malformed-merge-tag",
+      "unknown-merge-tag",
+    ]);
+  });
 });

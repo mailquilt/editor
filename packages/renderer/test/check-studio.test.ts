@@ -534,4 +534,241 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
       });
     });
   });
+
+  describe("Tier 2 email QA checks", () => {
+    it("detects malformed merge tags, placeholder links, multilingual vague links, and subject issues", async () => {
+      const email = ready(
+        {
+          props: {
+            content: {
+              content: [
+                {
+                  content: [
+                    { text: "Hi {{first_name}, welcome!", type: "text" },
+                  ],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          type: "text",
+        },
+        {
+          props: { href: "http://localhost:3000/deals", label: "Cliquez ici" },
+          type: "button",
+        },
+        {
+          props: {
+            html: '<a href="#">こちら</a>',
+          },
+          type: "html",
+        }
+      );
+
+      const problems = await checkEmail(email, {
+        brand: { disallowedWords: ["urgent"] },
+        mergeTags: [{ name: "first_name" }],
+        subject: "Urgent update for {{missing_tag}} and {{broken_tag}",
+      });
+
+      expect(
+        problems.filter((item) => item.code === "malformed-merge-tag")
+      ).toMatchObject([
+        { code: "malformed-merge-tag", field: "subject" },
+        { blockId: "block-0", code: "malformed-merge-tag", field: "content" },
+      ]);
+      expect(
+        problems.some(
+          (item) =>
+            item.code === "unknown-merge-tag" &&
+            item.field === "subject" &&
+            item.mergeTag === "missing_tag"
+        )
+      ).toBe(true);
+      expect(
+        problems.some(
+          (item) =>
+            item.code === "brand-word" &&
+            item.field === "subject" &&
+            item.brand?.actual === "urgent"
+        )
+      ).toBe(true);
+      expect(
+        problems.filter((item) => item.code === "placeholder-link")
+      ).toHaveLength(2);
+      expect(
+        problems
+          .filter((item) => item.code === "vague-link-text")
+          .map((item) => item.linkText)
+      ).toStrictEqual(["Cliquez ici", "こちら"]);
+    });
+
+    it("checks custom plainText for emptiness and missing unsubscribe tag", async () => {
+      const emptyPlain = ready({
+        props: { href: "{{unsubscribe_url}}", label: "Unsubscribe" },
+        type: "button",
+      });
+      emptyPlain.settings.plainText = "   ";
+      const emptyProblems = await checkEmail(emptyPlain, {
+        mergeTags: [{ name: "unsubscribe_url", unsubscribe: true }],
+      });
+      expect(
+        emptyProblems.some(
+          (item) =>
+            item.code === "empty-plain-text" && item.field === "plainText"
+        )
+      ).toBe(true);
+
+      const missingUnsubPlain = ready({
+        props: { href: "{{unsubscribe_url}}", label: "Unsubscribe" },
+        type: "button",
+      });
+      missingUnsubPlain.settings.plainText = "Hello! Thanks for reading.";
+      const unsubProblems = await checkEmail(missingUnsubPlain, {
+        mergeTags: [{ name: "unsubscribe_url", unsubscribe: true }],
+      });
+      expect(
+        unsubProblems.some(
+          (item) =>
+            item.code === "no-unsubscribe-link" && item.field === "plainText"
+        )
+      ).toBe(true);
+    });
+
+    it("flags dynamic loops and multi-rule conditions unsupported by Mailchimp syntax", async () => {
+      const email = ready({
+        props: {
+          content: {
+            content: [
+              {
+                content: [{ text: "Item {{item.name}}", type: "text" }],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
+        },
+        type: "text",
+      });
+      const [row] = email.rows;
+      if (row) {
+        row.props.loop = { collection: "items", itemAlias: "item" };
+        row.props.condition = {
+          match: "all",
+          rules: [
+            { field: "tier", operator: "equals", value: "pro" },
+            { field: "region", operator: "contains", value: "EU" },
+          ],
+        };
+      }
+
+      const mailchimpProblems = await checkEmail(email, {
+        mergeTagSyntax: "mailchimp",
+      });
+      expect(
+        mailchimpProblems
+          .filter((item) => item.code === "unsupported-dynamic-syntax")
+          .map((item) => item.field)
+      ).toStrictEqual(["loop", "condition"]);
+
+      const liquidProblems = await checkEmail(email, {
+        mergeTagSyntax: "liquid",
+      });
+      expect(
+        liquidProblems.filter(
+          (item) => item.code === "unsupported-dynamic-syntax"
+        )
+      ).toStrictEqual([]);
+    });
+
+    it("emits new compatibility advisories for image format, http images, width, small font, shorteners, dark-mode contrast, heading hierarchy, and Gmail 85 KB buffer", async () => {
+      const email = ready(
+        {
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Main title", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+            level: 1,
+          },
+          type: "heading",
+        },
+        {
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Skipped subhead", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+            level: 3,
+          },
+          type: "heading",
+        },
+        {
+          props: {
+            alt: "Logo",
+            src: "http://acme.example/logo.svg",
+          },
+          type: "image",
+        },
+        {
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Fine print", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+            fontSize: 11,
+          },
+          type: "text",
+        },
+        {
+          props: {
+            backgroundColor: "#f97316",
+            color: "#14161a",
+            href: "https://bit.ly/spring-sale",
+            label: "Shop the collection",
+          },
+          type: "button",
+        }
+      );
+      email.settings.width = 760;
+
+      const paddedHtml = `<html><body>${"a".repeat(88 * 1024)}</body></html>`;
+      const problems = await checkEmail(email, {
+        compatibility: true,
+        html: paddedHtml,
+      });
+      const features = problems
+        .filter((item) => item.code === "client-compatibility")
+        .map((item) => item.compatibility?.feature);
+
+      expect(features).toStrictEqual(
+        expect.arrayContaining([
+          "email-too-wide",
+          "image-format",
+          "insecure-image",
+          "small-font-size",
+          "url-shortener",
+          "dark-mode-contrast",
+          "heading-hierarchy",
+          "gmail-size-warning",
+        ])
+      );
+    });
+  });
 });

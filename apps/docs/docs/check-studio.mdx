@@ -42,7 +42,7 @@ editor.brand = {
 
 ## Email client advisories (`compatibility`)
 
-Mailquilt includes an offline Can I email ruleset for common client quirks:
+Mailquilt includes an offline Can I email and email-safety ruleset for common client quirks:
 
 | Feature | What it flags |
 | --- | --- |
@@ -51,12 +51,23 @@ Mailquilt includes an offline Can I email ruleset for common client quirks:
 | `border-radius` | Rounded corners that Classic Outlook for Windows draws square. |
 | `web-font-fallback` | Custom web fonts that Gmail, Outlook, and Yahoo replace with a system fallback. |
 | `phone-only` | Phone-only Rows or Blocks that clients ignoring media queries may not hide. |
-| `html-css` | `<style>` rules or complex CSS inside an HTML Block that Gmail or Outlook may strip. |
+| `html-css` | `<style>` rules or complex CSS inside an HTML Block or Full HTML document that Gmail or Outlook may strip. |
+| `html-tags` | Interactive tags (`<form>`, `<script>`, `<iframe>`, `<video>`), `<img>` missing `width`, or layout `<table>` missing `role="presentation"` in Full HTML documents. |
+| `image-format` | SVG, AVIF, WebP, `data:` URI, or inline `<svg>` images that fail to render in Gmail or Outlook. |
+| `insecure-image` | `http://` image URLs that webmail clients may block as mixed content. |
+| `gmail-size-warning` | Rendered HTML between 85 KB and 102 KB, leaving thin headroom for ESP link tracking and Merge Tag expansion. |
+| `small-font-size` | Visible text smaller than `13px`, which is hard to read on phones and triggers iOS Mail auto-zoom. |
+| `email-too-wide` | Emails wider than `680px`, which can force horizontal scrolling in desktop reading panes. |
+| `url-shortener` | Public URL shorteners (such as `bit.ly` or `tinyurl.com`) that frequently trigger spam filters. |
+| `dark-mode-contrast` | Mid-tone buttons that pass light mode (`>= 3:1`) but drop below `3:1` under partial dark-mode darkening. |
+| `heading-hierarchy` | Skipped heading levels (such as `H1` jumping to `H3`) that break screen-reader document outlines. |
 
 Advisories carry `severity: "advisory"` and code `client-compatibility`. In the editor they appear in a collapsible **Client notes** section so they never block **Ready to export** or inflate the **To fix** badge.
 
 - In `<mailquilt-editor>` and `<mailquilt-shell>`, `compatibility` defaults to `true`. Set `compatibility = false` to hide Client notes, or pass `{ clients: ["Classic Outlook"], features: ["rgba-background", "background-image-fallback"] }` to filter advisories to specific clients or features.
 - In `checkEmail()`, `compatibility` is off by default for backwards compatibility — pass `compatibility: true` (or `{ clients?, features? }`) to include advisories on the server.
+- Pass `subject` to `<mailquilt-editor>`, `<mailquilt-shell>`, or `checkEmail()` to validate subject-line Merge Tags (unknown or malformed braces) and Brand `disallowedWords`.
+- Set `requireMergeTagFallbacks = true` on `<mailquilt-editor>`, `<mailquilt-shell>`, or `checkEmail()` to surface advisory warnings for Merge Tag nodes without a fallback value.
 
 ## On-demand broken-link checking (`checkLinks`)
 

@@ -839,6 +839,7 @@ export const es: MailquiltLocale = {
   "check.linksTryAgain": "Intentar de nuevo",
   "check.clientNotes": "Notas de clientes",
   "check.whereDetail": "{where} · {detail}",
+  "check.subjectField": "Asunto",
   "check.showInEdit": "Ver en Editar",
   "check.undoFix": "Deshacer",
   "check.fixUseColor": "Usar {color}",
@@ -924,7 +925,25 @@ export const es: MailquiltLocale = {
   "problem.unsubscribe": "Sin enlace para cancelar la suscripción",
   "problem.unsubscribeWhy":
     "Tu servicio de envío o la ley del país de tus lectores pueden exigirlo.",
+  "problem.unsubscribePlainTextWhy":
+    "Tu texto sin formato personalizado no incluye la etiqueta de cancelación de suscripción.",
   "problem.unsubscribeFix": "Agregar el enlace",
+  "problem.emptyPlainText": "El texto sin formato personalizado está vacío",
+  "problem.emptyPlainTextWhy":
+    "Los clientes de solo texto recibirán un mensaje en blanco. Escribe texto o restablece a automático.",
+  "problem.emptyPlainTextFix": "Editar texto sin formato",
+  "problem.malformedMergeTag": "Etiqueta de combinación rota",
+  "problem.malformedMergeTagWhy":
+    "Las llaves sin cerrar o vacías como {tag} no serán reemplazadas por tu servicio de envío.",
+  "problem.placeholderLink": "El enlace apunta a un marcador de posición",
+  "problem.placeholderLinkWhy":
+    "Los enlaces a # o localhost no funcionan para los destinatarios.",
+  "problem.styleTooLarge": "Los estilos CSS no se cargarán en Gmail",
+  "problem.styleTooLargeWhy":
+    "Gmail descarta bloques <style> mayores de 16 KB o ubicados dentro de <body>.",
+  "problem.unsupportedDynamic": "Lógica dinámica no admitida por la sintaxis",
+  "problem.unsupportedDynamicWhy":
+    "La sintaxis de etiquetas seleccionada no admite bucles ni condiciones con múltiples reglas.",
   "problem.customBlock": "Problema en el bloque personalizado",
   "problem.customBlockWhy":
     "Revisa los ajustes de este bloque antes de exportar.",
@@ -949,7 +968,7 @@ export const es: MailquiltLocale = {
     "Outlook clásico para Windows no admite fondos RGBA transparentes y puede ignorarlos o aplanarlos.",
   "problem.compatBgFallback": "La imagen de fondo no tiene color de respaldo",
   "problem.compatBgFallbackWhy":
-    "Outlook clásico para Windows ignora imágenes de fondo CSS sin respaldo VML; define un color sólido detrás.",
+    "Define un color de fondo sólido detrás de una imagen de fondo para que el texto siga siendo legible si se bloquean las imágenes o en modo oscuro.",
   "problem.compatBorderRadius": "Esquinas redondeadas",
   "problem.compatBorderRadiusWhy":
     "Outlook clásico para Windows no admite border-radius y dibuja las esquinas cuadradas.",
@@ -962,6 +981,33 @@ export const es: MailquiltLocale = {
   "problem.compatHtmlCss": "Compatibilidad limitada de CSS en el bloque HTML",
   "problem.compatHtmlCssWhy":
     "Gmail y Outlook clásico pueden eliminar reglas <style> incrustadas o CSS complejo dentro de un bloque HTML.",
+  "problem.compatDarkContrast": "Contraste del botón en modo oscuro",
+  "problem.compatDarkContrastWhy":
+    "Este botón cumple en modo claro, pero el oscurecimiento automático puede dificultar la lectura de su etiqueta.",
+  "problem.compatEmailWide": "Correo más ancho que 680 px",
+  "problem.compatEmailWideWhy":
+    "Los correos de más de 680 px pueden forzar desplazamiento horizontal en bandejas de escritorio.",
+  "problem.compatGmailSize": "Cerca del límite de recorte de 102 KB de Gmail",
+  "problem.compatGmailSizeWhy":
+    "El HTML supera 85 KB. El seguimiento de enlaces y las etiquetas al enviar pueden llevarlo por encima de 102 KB.",
+  "problem.compatHeadingOrder": "Nivel de encabezado omitido",
+  "problem.compatHeadingOrderWhy":
+    "Saltar niveles de encabezado (como de H1 a H3) rompe la estructura para lectores de pantalla.",
+  "problem.compatHtmlTags": "Marcado HTML no admitido o incompleto",
+  "problem.compatHtmlTagsWhy":
+    'Los clientes eliminan etiquetas interactivas como <form> o <script>, requieren width en <img> para Outlook y esperan role="presentation" en tablas de diseño.',
+  "problem.compatImageFormat": "Formato de imagen no admitido",
+  "problem.compatImageFormatWhy":
+    "Las imágenes SVG, AVIF, WebP y data: fallan en Gmail u Outlook. Usa PNG, JPEG o GIF alojados.",
+  "problem.compatInsecureImage": "URL de imagen http:// insegura",
+  "problem.compatInsecureImageWhy":
+    "Los clientes web pueden bloquear imágenes http:// como contenido mixto. Usa URLs https://.",
+  "problem.compatSmallFont": "Tamaño de texto pequeño (menor de 13 px)",
+  "problem.compatSmallFontWhy":
+    "El texto menor de 13 px es difícil de leer en teléfonos y activa el zoom automático en iOS Mail.",
+  "problem.compatUrlShortener": "El enlace usa un acortador de URL",
+  "problem.compatUrlShortenerWhy":
+    "Los acortadores públicos (como bit.ly o tinyurl.com) suelen activar filtros de spam.",
   "problem.customRule": "Problema de regla personalizada",
 
   // The Shell.

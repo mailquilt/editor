@@ -856,6 +856,7 @@ export const de: MailquiltLocale = {
   "check.linksTryAgain": "Erneut versuchen",
   "check.clientNotes": "Client-Hinweise",
   "check.whereDetail": "{where} · {detail}",
+  "check.subjectField": "Betreff",
   "check.showInEdit": "In Bearbeiten anzeigen",
   "check.undoFix": "Rückgängig",
   "check.fixUseColor": "{color} verwenden",
@@ -942,7 +943,25 @@ export const de: MailquiltLocale = {
   "problem.unsubscribe": "Kein Abmeldelink",
   "problem.unsubscribeWhy":
     "Ihr Versanddienst oder die Rechtslage am Wohnort Ihrer Empfänger erfordert möglicherweise einen Abmeldelink.",
+  "problem.unsubscribePlainTextWhy":
+    "Ihr benutzerdefinierter Nur-Text enthält keinen Abmelde-Merge-Tag.",
   "problem.unsubscribeFix": "Link hinzufügen",
+  "problem.emptyPlainText": "Benutzerdefinierter Nur-Text ist leer",
+  "problem.emptyPlainTextWhy":
+    "Reine Text-Clients erhalten eine leere Nachricht. Schreiben Sie Nur-Text oder setzen Sie auf Automatisch zurück.",
+  "problem.emptyPlainTextFix": "Nur-Text bearbeiten",
+  "problem.malformedMergeTag": "Fehlerhafter Merge-Tag",
+  "problem.malformedMergeTagWhy":
+    "Nicht geschlossene oder leere Klammern wie {tag} werden vom Versanddienst nicht ersetzt.",
+  "problem.placeholderLink": "Link zeigt auf einen Platzhalter",
+  "problem.placeholderLinkWhy":
+    "Links auf # oder localhost funktionieren für Empfänger nicht.",
+  "problem.styleTooLarge": "CSS-Stile werden in Gmail nicht geladen",
+  "problem.styleTooLargeWhy":
+    "Gmail entfernt <style>-Blöcke über 16 KB oder innerhalb von <body>.",
+  "problem.unsupportedDynamic": "Dynamische Logik nicht von Syntax unterstützt",
+  "problem.unsupportedDynamicWhy":
+    "Schleifen oder mehrteilige Anzeigebedingungen werden von der gewählten Merge-Tag-Syntax nicht unterstützt.",
   "problem.customBlock": "Problem im benutzerdefinierten Block",
   "problem.customBlockWhy":
     "Prüfen Sie die Einstellungen dieses Blocks vor dem Export.",
@@ -969,7 +988,7 @@ export const de: MailquiltLocale = {
     "Das klassische Outlook für Windows unterstützt keine transparenten RGBA-Hintergründe und ignoriert oder glättet sie möglicherweise.",
   "problem.compatBgFallback": "Hintergrundbild ohne Ersatzfarbe",
   "problem.compatBgFallbackWhy":
-    "Das klassische Outlook für Windows ignoriert CSS-Hintergrundbilder ohne VML-Fallback; legen Sie eine deckende Hintergrundfarbe dahinter fest.",
+    "Legen Sie hinter einem Hintergrundbild eine deckende Hintergrundfarbe fest, damit Text bei blockierten Bildern oder im Dunkelmodus lesbar bleibt.",
   "problem.compatBorderRadius": "Abgerundete Ecken",
   "problem.compatBorderRadiusWhy":
     "Das klassische Outlook für Windows unterstützt border-radius nicht und stellt Ecken eckig dar.",
@@ -982,6 +1001,33 @@ export const de: MailquiltLocale = {
   "problem.compatHtmlCss": "Eingeschränkte CSS-Unterstützung im HTML-Block",
   "problem.compatHtmlCssWhy":
     "Eingebettete <style>-Regeln oder komplexes CSS in einem HTML-Block werden von Gmail und dem klassischen Outlook möglicherweise entfernt.",
+  "problem.compatDarkContrast": "Button-Kontrast im Dunkelmodus",
+  "problem.compatDarkContrastWhy":
+    "Dieser Button besteht im hellen Modus, doch automatisches Abdunkeln kann die Beschriftung schwer lesbar machen.",
+  "problem.compatEmailWide": "E-Mail breiter als 680 px",
+  "problem.compatEmailWideWhy":
+    "E-Mails über 680 px können in Desktop-Postfächern horizontales Scrollen erzwingen.",
+  "problem.compatGmailSize": "Nahe an Gmails 102-KB-Kürzungsgrenze",
+  "problem.compatGmailSizeWhy":
+    "Das HTML ist über 85 KB groß. Link-Tracking und Merge-Tag-Werte beim Versand können es über 102 KB bringen.",
+  "problem.compatHeadingOrder": "Übersprungene Überschriftenebene",
+  "problem.compatHeadingOrderWhy":
+    "Sprünge bei Überschriftenebenen (z. B. H1 auf H3) unterbrechen die Gliederung für Screenreader.",
+  "problem.compatHtmlTags": "Nicht unterstütztes oder unvollständiges HTML",
+  "problem.compatHtmlTagsWhy":
+    'E-Mail-Clients entfernen interaktive Tags wie <form> oder <script>, benötigen width auf <img> für Outlook und erwarten role="presentation" für Layout-Tabellen.',
+  "problem.compatImageFormat": "Nicht unterstütztes Bildformat",
+  "problem.compatImageFormatWhy":
+    "SVG-, AVIF-, WebP- und data:-Bilder werden in Gmail oder Outlook nicht angezeigt. Nutzen Sie gehostetes PNG, JPEG oder GIF.",
+  "problem.compatInsecureImage": "Unsichere http://-Bild-URL",
+  "problem.compatInsecureImageWhy":
+    "Webmail-Clients blockieren http://-Bilder oft als gemischte Inhalte. Nutzen Sie https://-URLs.",
+  "problem.compatSmallFont": "Kleine Schriftgröße (unter 13 px)",
+  "problem.compatSmallFontWhy":
+    "Text unter 13 px ist auf Smartphones schwer lesbar und löst in iOS Mail automatisches Zoomen aus.",
+  "problem.compatUrlShortener": "Link nutzt einen URL-Kürzer",
+  "problem.compatUrlShortenerWhy":
+    "Öffentliche URL-Kürzer (wie bit.ly oder tinyurl.com) lösen häufig Spamfilter aus.",
   "problem.customRule": "Hinweis aus eigener Prüfregel",
 
   // The Shell.

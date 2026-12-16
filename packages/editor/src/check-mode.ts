@@ -1408,17 +1408,17 @@ const CHECKS: readonly {
   },
   { codes: ["image-without-alt"], passed: "passed.imageAlt" },
   {
-    codes: ["button-without-link", "video-without-link"],
+    codes: ["button-without-link", "placeholder-link", "video-without-link"],
     passed: "passed.links",
   },
   { codes: ["image-without-src"], passed: "passed.imageSrc" },
   { codes: ["empty-preheader"], passed: "passed.preheader" },
   {
-    codes: ["unknown-merge-tag"],
+    codes: ["unknown-merge-tag", "malformed-merge-tag"],
     needs: "mergeTags",
     passed: "passed.mergeTags",
   },
-  { codes: ["html-too-large"], passed: "passed.size" },
+  { codes: ["html-too-large", "style-too-large"], passed: "passed.size" },
   { codes: ["no-language"], passed: "passed.language" },
   {
     codes: ["low-text-contrast", "low-link-contrast", "low-button-contrast"],
@@ -1440,18 +1440,36 @@ const CHECKS: readonly {
 const COMPAT_TITLES: Readonly<Record<CompatibilityFeature, StringId>> = {
   "background-image-fallback": "problem.compatBgFallback",
   "border-radius": "problem.compatBorderRadius",
+  "dark-mode-contrast": "problem.compatDarkContrast",
+  "email-too-wide": "problem.compatEmailWide",
+  "gmail-size-warning": "problem.compatGmailSize",
+  "heading-hierarchy": "problem.compatHeadingOrder",
   "html-css": "problem.compatHtmlCss",
+  "html-tags": "problem.compatHtmlTags",
+  "image-format": "problem.compatImageFormat",
+  "insecure-image": "problem.compatInsecureImage",
   "phone-only": "problem.compatPhoneOnly",
   "rgba-background": "problem.compatRgba",
+  "small-font-size": "problem.compatSmallFont",
+  "url-shortener": "problem.compatUrlShortener",
   "web-font-fallback": "problem.compatWebFont",
 };
 
 const COMPAT_WHY: Readonly<Record<CompatibilityFeature, StringId>> = {
   "background-image-fallback": "problem.compatBgFallbackWhy",
   "border-radius": "problem.compatBorderRadiusWhy",
+  "dark-mode-contrast": "problem.compatDarkContrastWhy",
+  "email-too-wide": "problem.compatEmailWideWhy",
+  "gmail-size-warning": "problem.compatGmailSizeWhy",
+  "heading-hierarchy": "problem.compatHeadingOrderWhy",
   "html-css": "problem.compatHtmlCssWhy",
+  "html-tags": "problem.compatHtmlTagsWhy",
+  "image-format": "problem.compatImageFormatWhy",
+  "insecure-image": "problem.compatInsecureImageWhy",
   "phone-only": "problem.compatPhoneOnlyWhy",
   "rgba-background": "problem.compatRgbaWhy",
+  "small-font-size": "problem.compatSmallFontWhy",
+  "url-shortener": "problem.compatUrlShortenerWhy",
   "web-font-fallback": "problem.compatWebFontWhy",
 };
 
@@ -1463,7 +1481,10 @@ const EMAIL_FIELD_LABELS: Readonly<Record<string, StringId>> = {
   fontFamily: "style.body",
   headingFontFamily: "style.headings",
   linkColor: "style.links",
+  plainText: "check.viewText",
+  subject: "check.subjectField",
   textColor: "style.text",
+  width: "field.width",
 };
 
 const ITEM_FIELD_LABELS: Readonly<Record<string, StringId>> = {
@@ -1478,8 +1499,15 @@ const ITEM_FIELD_LABELS: Readonly<Record<string, StringId>> = {
 
 const ACTIONABLE_COMPAT_FEATURES = new Set<CompatibilityFeature>([
   "background-image-fallback",
+  "dark-mode-contrast",
+  "email-too-wide",
+  "heading-hierarchy",
   "html-css",
+  "image-format",
+  "insecure-image",
   "rgba-background",
+  "small-font-size",
+  "url-shortener",
 ]);
 
 /** Each Problem's words: what's wrong, why it matters, and its fix button. */
@@ -1522,6 +1550,11 @@ const WORDS: Partial<
     title: "problem.customBlock",
     why: "problem.customBlockWhy",
   },
+  "empty-plain-text": {
+    fix: "problem.emptyPlainTextFix",
+    title: "problem.emptyPlainText",
+    why: "problem.emptyPlainTextWhy",
+  },
   "empty-preheader": {
     fix: "problem.preheaderFix",
     title: "problem.preheader",
@@ -1553,6 +1586,11 @@ const WORDS: Partial<
     title: "problem.textContrast",
     why: "problem.contrastWhy",
   },
+  "malformed-merge-tag": {
+    fix: "problem.mergeTagFix",
+    title: "problem.malformedMergeTag",
+    why: "problem.malformedMergeTagWhy",
+  },
   "missing-merge-tag-fallback": {
     fix: "check.showInEdit",
     title: "problem.missingFallback",
@@ -1573,14 +1611,28 @@ const WORDS: Partial<
     title: "problem.unsubscribe",
     why: "problem.unsubscribeWhy",
   },
+  "placeholder-link": {
+    fix: "problem.brokenLinkFix",
+    title: "problem.placeholderLink",
+    why: "problem.placeholderLinkWhy",
+  },
   "rtl-direction-mismatch": {
     title: "problem.rtlMismatch",
     why: "problem.rtlMismatchWhy",
+  },
+  "style-too-large": {
+    title: "problem.styleTooLarge",
+    why: "problem.styleTooLargeWhy",
   },
   "unknown-merge-tag": {
     fix: "problem.mergeTagFix",
     title: "problem.mergeTag",
     why: "problem.mergeTagWhy",
+  },
+  "unsupported-dynamic-syntax": {
+    fix: "check.showInEdit",
+    title: "problem.unsupportedDynamic",
+    why: "problem.unsupportedDynamicWhy",
   },
   "vague-link-text": {
     fix: "problem.linkTextFix",
@@ -2119,6 +2171,7 @@ export const createCheck = ({
       if (current !== run) {
         return;
       }
+      const currentSubject = subject();
       const problems = await checkEmail(document, {
         ...renderOpts,
         ...(brandConfig === undefined ? {} : { brand: brandConfig }),
@@ -2128,6 +2181,7 @@ export const createCheck = ({
         mergeTags: tags,
         ...(hostRequireFallbacks?.() ? { requireMergeTagFallbacks: true } : {}),
         ...(rulesConfig === undefined ? {} : { rules: rulesConfig }),
+        ...(currentSubject === undefined ? {} : { subject: currentSubject }),
       });
       if (current !== run) {
         return;
@@ -2772,6 +2826,15 @@ const whereOf = (problem: Problem, email: EmailDocument, text: Text) => {
   return { values: {}, words: withDetail(text("check.inEmail")) };
 };
 
+const tagValueOf = (problem: Problem): string | undefined => {
+  if (problem.mergeTag === undefined) {
+    return undefined;
+  }
+  return problem.code === "malformed-merge-tag"
+    ? problem.mergeTag
+    : `{{${problem.mergeTag}}}`;
+};
+
 /** What fills in a Problem's words. */
 const valuesOf = (
   problem: Problem,
@@ -2797,7 +2860,7 @@ const valuesOf = (
     reason: problem.link?.reason,
     size: checked.size,
     status: problem.link?.status,
-    tag: problem.mergeTag === undefined ? undefined : `{{${problem.mergeTag}}}`,
+    tag: tagValueOf(problem),
     text: problem.linkText,
     url: problem.link?.url,
     words:
@@ -2839,6 +2902,12 @@ const resolveProblemWordIds = (
           ? words.title
           : "problem.brokenLinkStatus",
       whyId: problem.link?.reason ? "problem.brokenLinkWhyReason" : words.why,
+    };
+  }
+  if (problem.code === "no-unsubscribe-link" && problem.field === "plainText") {
+    return {
+      titleId: words.title,
+      whyId: "problem.unsubscribePlainTextWhy",
     };
   }
   return { titleId: words.title, whyId: words.why };
@@ -2920,8 +2989,17 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
     values,
     checked
   );
+  let fixId = words.fix;
+  if (problem.field === "subject" && problem.blockId === undefined) {
+    fixId = undefined;
+  } else if (
+    problem.code === "no-unsubscribe-link" &&
+    problem.field === "plainText"
+  ) {
+    fixId = "problem.emptyPlainTextFix";
+  }
   return {
-    fix: words.fix && text(words.fix),
+    fix: fixId && text(fixId),
     title: text(titleId, values),
     where: where.words,
     why: text(whyId, values),

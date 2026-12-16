@@ -56,6 +56,7 @@ import {
   collectCheckableLinks,
   collectHtmlCheckableLinks,
   linksIn,
+  parseHttpUrl,
   stripHtmlComments,
   writtenLinksIn,
 } from "./check-links.js";
@@ -68,7 +69,7 @@ import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
 import type { RenderEmailOptions } from "./compile-html.js";
 import { prepareDynamicDocument } from "./dynamic-render.js";
-import { GMAIL_CLIP_BYTES } from "./gmail-size.js";
+import { GMAIL_CLIP_BYTES, utf8Bytes } from "./gmail-size.js";
 import { renderLoadedDocument } from "./render-email.js";
 import { renderText } from "./render-text.js";
 import { drawnPieces } from "./text-to-html.js";
@@ -98,6 +99,7 @@ export type ProblemCode =
   | "client-compatibility"
   | "custom-block"
   | "custom-rule"
+  | "empty-plain-text"
   | "empty-preheader"
   | "html-too-large"
   | "image-without-alt"
@@ -105,12 +107,16 @@ export type ProblemCode =
   | "low-button-contrast"
   | "low-link-contrast"
   | "low-text-contrast"
+  | "malformed-merge-tag"
   | "missing-merge-tag-fallback"
   | "missing-translation"
   | "no-language"
   | "no-unsubscribe-link"
+  | "placeholder-link"
   | "rtl-direction-mismatch"
+  | "style-too-large"
   | "unknown-merge-tag"
+  | "unsupported-dynamic-syntax"
   | "vague-link-text"
   | "video-without-link";
 
@@ -168,6 +174,7 @@ const KNOWN_PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
   "client-compatibility",
   "custom-block",
   "custom-rule",
+  "empty-plain-text",
   "empty-preheader",
   "html-too-large",
   "image-without-alt",
@@ -175,12 +182,16 @@ const KNOWN_PROBLEM_CODES: ReadonlySet<string> = new Set<ProblemCode>([
   "low-button-contrast",
   "low-link-contrast",
   "low-text-contrast",
+  "malformed-merge-tag",
   "missing-merge-tag-fallback",
   "missing-translation",
   "no-language",
   "no-unsubscribe-link",
+  "placeholder-link",
   "rtl-direction-mismatch",
+  "style-too-large",
   "unknown-merge-tag",
+  "unsupported-dynamic-syntax",
   "vague-link-text",
   "video-without-link",
 ]);
@@ -275,6 +286,8 @@ export interface CheckEmailOptions extends RenderEmailOptions {
   rules?: readonly CheckRule[] | undefined;
   /** Optional AbortSignal forwarded to `checkLinks` and custom `rules`. */
   signal?: CheckAbortSignal | undefined;
+  /** Optional email subject line checked for unknown/malformed Merge Tags and Brand disallowed words. */
+  subject?: string | undefined;
 }
 
 type BlockProblem = Pick<
@@ -365,6 +378,56 @@ const isKnownMergeTag = (
   (loopAlias !== undefined &&
     (name === loopAlias || name.startsWith(`${loopAlias}.`)));
 
+/**
+ * Matches broken/unclosed Merge Tag braces after stripping valid `{{tag}}` tokens:
+ * empty `{{}}`, unclosed `{{first_name}` or `{{first_name`, or unopened `first_name}}`.
+ */
+const MALFORMED_MERGE_TAG =
+  /\{\{\s*\}\}|\{\{[^}\r\n]+\}(?!\})|(?<!\{)\{[^{}\r\n]+\}\}/u;
+
+const stripStyleBlocksAndAttrs = (rawHtml: string): string =>
+  stripHtmlComments(rawHtml)
+    .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
+    .replaceAll(/\bstyle\s*=\s*(?:"[^"]*"|'[^']*')/giu, "");
+
+const firstMalformedMergeTag = (
+  texts: readonly string[],
+  isRawHtml = false
+): string | undefined => {
+  for (const raw of texts) {
+    const cleaned = (isRawHtml ? stripStyleBlocksAndAttrs(raw) : raw)
+      // Remove valid triple-mustache or double-mustache tags first.
+      .replaceAll(/\{\{\{[^{}]+\}\}\}/gu, "")
+      .replaceAll(MERGE_TAGS, "");
+    const match = MALFORMED_MERGE_TAG.exec(cleaned);
+    if (match) {
+      return match[0];
+    }
+  }
+  return undefined;
+};
+
+const malformedMergeTags = (
+  fields: Record<string, unknown>,
+  rawHtmlFields: ReadonlySet<string> = new Set()
+): BlockProblem[] => {
+  const problems: BlockProblem[] = [];
+  for (const [field, value] of Object.entries(fields)) {
+    const malformed = firstMalformedMergeTag(
+      textsIn(value),
+      rawHtmlFields.has(field)
+    );
+    if (malformed !== undefined) {
+      problems.push({
+        code: "malformed-merge-tag",
+        field,
+        mergeTag: malformed,
+        message: `Malformed Merge Tag “${malformed}” has mismatched or empty braces and will reach readers as raw text.`,
+      });
+    }
+  }
+  return problems;
+};
 /** A Problem for each tag in each field that isn't in the Host app's list. */
 const unknownMergeTags = (
   fields: Record<string, unknown>,
@@ -673,14 +736,59 @@ const lowContrast = (
   }
 };
 
-/** Link text that says nothing of where it goes, in English. */
+/** Link text that says nothing of where it goes, across all supported editor locales. */
 const VAGUE_LINK_TEXT = new Set([
+  // English
   "click here",
   "here",
   "learn more",
   "link",
   "read more",
+  "see more",
   "this link",
+  // French
+  "cliquez ici",
+  "en savoir plus",
+  "ici",
+  "lire plus",
+  "voir plus",
+  // German
+  "hier",
+  "hier klicken",
+  "mehr",
+  "mehr erfahren",
+  "weiterlesen",
+  // Spanish
+  "aquí",
+  "clic aquí",
+  "haz clic aquí",
+  "leer más",
+  "más información",
+  "ver más",
+  // Portuguese (BR)
+  "aqui",
+  "clique aqui",
+  "leia mais",
+  "saiba mais",
+  "ver mais",
+  // Arabic
+  "اضغط هنا",
+  "اقرأ المزيد",
+  "المزيد",
+  "انقر هنا",
+  "هنا",
+  // Hebrew
+  "כאן",
+  "לחץ כאן",
+  "לחצו כאן",
+  "למידע נוסף",
+  "קרא עוד",
+  // Japanese
+  "こちら",
+  "こちらをクリック",
+  "詳細",
+  "詳細を見る",
+  "もっと見る",
 ]);
 
 const isVague = (text: string) =>
@@ -840,6 +948,56 @@ const customBlockProblems = (
     });
 };
 
+const LOCAL_PLACEHOLDER_HOSTS = new Set([
+  "0.0.0.0",
+  "127.0.0.1",
+  "[::1]",
+  "localhost",
+]);
+
+const isPlaceholderUrl = (raw: string): boolean => {
+  const trimmed = raw.trim();
+  if (trimmed === "#") {
+    return true;
+  }
+  const parsed = parseHttpUrl(trimmed);
+  if (!parsed) {
+    return false;
+  }
+  return (
+    LOCAL_PLACEHOLDER_HOSTS.has(parsed.hostname) ||
+    parsed.hostname.endsWith(".localhost")
+  );
+};
+
+const placeholderLinkProblems = (block: Block): BlockProblem[] => {
+  if (block.type === "html") {
+    return [];
+  }
+  const links = blockLinksIn(block);
+  const bad = links.find(isPlaceholderUrl);
+  if (bad === undefined) {
+    return [];
+  }
+  let field = "href";
+  if (block.type === "text" || block.type === "heading") {
+    field = "content";
+  } else if (block.type === "menu" || block.type === "social") {
+    field = "links";
+  } else if (block.type === "video") {
+    field = "url";
+  }
+  return [
+    {
+      code: "placeholder-link",
+      field,
+      message: `Link “${bad}” points to a local or placeholder destination that won't work for recipients.`,
+    },
+  ];
+};
+
+const HTML_RAW_FIELDS = new Set(["html"]);
+
 const blockProblems = (
   block: Block,
   knownTags: ReadonlySet<string> | undefined,
@@ -912,7 +1070,7 @@ const blockProblems = (
       const sanitized = sanitizeEmailHtml(block.props.html);
       for (const found of [
         ...collectHtmlImageProblems(sanitized),
-        ...collectHtmlAnchorInfo(sanitized).problems,
+        ...collectHtmlAnchorInfo(block.props.html).problems,
       ]) {
         problems.push({
           code: found.code,
@@ -931,6 +1089,7 @@ const blockProblems = (
     }
     default:
   }
+  const visibleProps = shownProps(block);
   problems.push(
     ...contrastProblems(
       block,
@@ -940,9 +1099,14 @@ const blockProblems = (
       rowHiddenOnPhone
     ),
     ...vagueLinks(block),
+    ...placeholderLinkProblems(block),
     // A Menu's link without a label or a URL isn't in the email, nor what an
     // omitted Image or Video doesn't show.
-    ...unknownMergeTags(shownProps(block), knownTags, loopAlias),
+    ...unknownMergeTags(visibleProps, knownTags, loopAlias),
+    ...malformedMergeTags(
+      visibleProps,
+      block.type === "html" ? HTML_RAW_FIELDS : undefined
+    ),
     ...unknownConditionFields(block.props.condition, knownTags, loopAlias)
   );
   return problems;
@@ -950,7 +1114,8 @@ const blockProblems = (
 
 const settingsProblems = (
   { language, plainText, preheader = "" }: EmailSettings,
-  knownTags: ReadonlySet<string> | undefined
+  knownTags: ReadonlySet<string> | undefined,
+  subject?: string
 ) => {
   const problems: Problem[] = [];
   if (preheader.trim() === "") {
@@ -969,8 +1134,18 @@ const settingsProblems = (
         "The email has no language, so screen readers may read it in the wrong voice.",
     });
   }
+  if (plainText !== undefined && plainText.trim() === "") {
+    problems.push({
+      code: "empty-plain-text",
+      field: "plainText",
+      message:
+        "Custom plain text is empty, so text-only clients receive a blank message.",
+    });
+  }
+  const tagFields = { language, plainText, preheader, subject };
   problems.push(
-    ...unknownMergeTags({ language, plainText, preheader }, knownTags)
+    ...unknownMergeTags(tagFields, knownTags),
+    ...malformedMergeTags(tagFields)
   );
   return problems;
 };
@@ -980,24 +1155,6 @@ const settingsProblems = (
  * For Mailquilt's own packages: not documented, and not yet a promise to hosts.
  */
 export { GMAIL_CLIP_BYTES } from "./gmail-size.js";
-
-/** The size of `text` in UTF-8, as it's sent. */
-const utf8Bytes = (text: string) => {
-  let bytes = 0;
-  for (const character of text) {
-    const code = character.codePointAt(0) as number;
-    if (code < 0x80) {
-      bytes += 1;
-    } else if (code < 0x8_00) {
-      bytes += 2;
-    } else if (code < 0x1_00_00) {
-      bytes += 3;
-    } else {
-      bytes += 4;
-    }
-  }
-  return bytes;
-};
 
 /**
  * The URLs a Block links to, leaving out an Image with no image, a Menu's link
@@ -1034,7 +1191,8 @@ const blockLinksIn = (block: Block) => {
 const missingUnsubscribeProblem = (
   mergeTags: CheckEmailOptions["mergeTags"],
   desktopLinks: readonly string[],
-  phoneLinks: readonly string[]
+  phoneLinks: readonly string[],
+  customPlainText?: string
 ): Problem[] => {
   const unsubscribe = mergeTags
     ?.filter((tag) => tag.unsubscribe)
@@ -1042,25 +1200,134 @@ const missingUnsubscribeProblem = (
   if (unsubscribe === undefined || unsubscribe.length === 0) {
     return [];
   }
+  const problems: Problem[] = [];
   const desktopTags = mergeTagsIn(desktopLinks);
   const phoneTags = mergeTagsIn(phoneLinks);
   const hasDesktop = unsubscribe.some((name) => desktopTags.has(name));
   const hasPhone = unsubscribe.some((name) => phoneTags.has(name));
-  if (hasDesktop && hasPhone) {
-    return [];
-  }
-  let where = "";
-  if (hasDesktop) {
-    where = " on phones,";
-  } else if (hasPhone) {
-    where = " on desktops,";
-  }
-  return [
-    {
+  if (!hasDesktop || !hasPhone) {
+    let where = "";
+    if (hasDesktop) {
+      where = " on phones,";
+    } else if (hasPhone) {
+      where = " on desktops,";
+    }
+    problems.push({
       code: "no-unsubscribe-link",
       message: `The email has no link to the unsubscribe Merge Tag, {{${unsubscribe[0]}}},${where} which the law and sending services ask for.`,
-    },
-  ];
+    });
+  }
+  if (
+    customPlainText !== undefined &&
+    customPlainText.trim() !== "" &&
+    !unsubscribe.some((name) => mergeTagsIn([customPlainText]).has(name))
+  ) {
+    problems.push({
+      code: "no-unsubscribe-link",
+      field: "plainText",
+      message: `Custom plain text does not include the unsubscribe Merge Tag, {{${unsubscribe[0]}}}.`,
+    });
+  }
+  return problems;
+};
+
+/** Gmail drops all `<style>` blocks once combined `<style>` content exceeds 16,384 bytes. */
+const GMAIL_STYLE_MAX_BYTES = 16 * 1024;
+
+const checkStyleSizeProblem = (
+  renderedHtml: string,
+  checkBodyStyles = false
+): Problem[] => {
+  const cleaned = stripHtmlComments(renderedHtml);
+  const problems: Problem[] = [];
+  let totalStyleBytes = 0;
+  for (const match of cleaned.matchAll(
+    /<style\b[^>]*>(?<css>[\s\S]*?)<\/style>/giu
+  )) {
+    totalStyleBytes += utf8Bytes(match.groups?.css ?? "");
+  }
+  if (totalStyleBytes > GMAIL_STYLE_MAX_BYTES) {
+    const kb = Math.round((totalStyleBytes / 1024) * 10) / 10;
+    problems.push({
+      code: "style-too-large",
+      field: "html",
+      message: `Combined <style> blocks are ${kb} KB, exceeding Gmail's 16 KB limit so Gmail strips styles.`,
+    });
+  }
+  if (checkBodyStyles) {
+    const bodyMatch = /<body\b[^>]*>(?<body>[\s\S]*?)<\/body>/iu.exec(cleaned);
+    if (bodyMatch && /<style\b/iu.test(bodyMatch.groups?.body ?? "")) {
+      problems.push({
+        code: "style-too-large",
+        field: "html",
+        message:
+          "A <style> block appears inside <body>, where Gmail strips it; move styles into <head>.",
+      });
+    }
+  }
+  return problems;
+};
+
+const MAILCHIMP_CONDITION_OPS = new Set(["equals", "exists", "notExists"]);
+
+const collectUnsupportedDynamicSyntaxProblems = (
+  document: BlocksDocument,
+  effectiveSyntax: RenderEmailOptions["mergeTagSyntax"]
+): Problem[] => {
+  const isMailchimp = effectiveSyntax === "mailchimp";
+  const isCustom = typeof effectiveSyntax === "object";
+  if (!isMailchimp && !isCustom) {
+    return [];
+  }
+  const syntaxLabel = isMailchimp ? "Mailchimp" : "custom delimiter";
+  const problems: Problem[] = [];
+  for (const row of document.rows) {
+    if (row.props.loop) {
+      problems.push({
+        code: "unsupported-dynamic-syntax",
+        field: "loop",
+        message: `Repeating Row Loops aren't supported by ${syntaxLabel} syntax and will be omitted on export.`,
+        rowId: row.id,
+      });
+    }
+    if (
+      row.props.condition &&
+      (isCustom ||
+        row.props.condition.rules.length > 1 ||
+        row.props.condition.rules.some(
+          ({ operator }) => !MAILCHIMP_CONDITION_OPS.has(operator)
+        ))
+    ) {
+      problems.push({
+        code: "unsupported-dynamic-syntax",
+        field: "condition",
+        message: `This Display Condition uses rules or operators not supported by ${syntaxLabel} syntax.`,
+        rowId: row.id,
+      });
+    }
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (
+          block.props.condition &&
+          (isCustom ||
+            block.props.condition.rules.length > 1 ||
+            block.props.condition.rules.some(
+              ({ operator }) => !MAILCHIMP_CONDITION_OPS.has(operator)
+            ))
+        ) {
+          problems.push({
+            blockId: block.id,
+            code: "unsupported-dynamic-syntax",
+            columnId: column.id,
+            field: "condition",
+            message: `This Display Condition uses rules or operators not supported by ${syntaxLabel} syntax.`,
+            rowId: row.id,
+          });
+        }
+      }
+    }
+  }
+  return problems;
 };
 
 const collectRowProblems = (
@@ -1378,27 +1645,39 @@ const collectExtendedProblems = async (
     | "customBlocks"
     | "rules"
     | "signal"
+    | "subject"
   >
 ): Promise<Problem[]> => {
   const problems: Problem[] = [];
-  const { brand, checkLinks, compatibility, customBlocks, rules, signal } =
-    options;
+  const {
+    brand,
+    checkLinks,
+    compatibility,
+    customBlocks,
+    rules,
+    signal,
+    subject,
+  } = options;
   const needsLinks =
-    checkLinks !== undefined || Boolean(brand?.allowedLinkDomains?.length);
+    checkLinks !== undefined ||
+    Boolean(brand?.allowedLinkDomains?.length) ||
+    compatibility === true ||
+    typeof compatibility === "object";
   const checkableLinks = needsLinks
     ? collectCheckableLinks(document, writtenLinksIn, linksIn)
     : [];
 
   if (brand !== undefined) {
     problems.push(
-      ...collectBrandProblems(document, brand, checkableLinks, textsIn)
+      ...collectBrandProblems(document, brand, checkableLinks, textsIn, subject)
     );
   }
   if (compatibility === true || typeof compatibility === "object") {
     problems.push(
       ...collectCompatibilityProblems(
         document,
-        compatibility === true ? {} : compatibility
+        compatibility === true ? {} : compatibility,
+        { links: checkableLinks, renderedHtml }
       )
     );
   }
@@ -1654,6 +1933,7 @@ const collectHtmlAnchorInfo = (
   const links: string[] = [];
   const problems: Problem[] = [];
   let reportedVague = false;
+  let reportedPlaceholder = false;
 
   for (const match of cleaned.matchAll(HTML_ANCHOR_TAG)) {
     const attrs = match.groups?.attrs ?? "";
@@ -1663,6 +1943,14 @@ const collectHtmlAnchorInfo = (
       continue;
     }
     links.push(href);
+    if (!reportedPlaceholder && isPlaceholderUrl(href)) {
+      reportedPlaceholder = true;
+      problems.push({
+        code: "placeholder-link",
+        field: "html",
+        message: `Link “${href}” points to a local or placeholder destination that won't work for recipients.`,
+      });
+    }
     if (reportedVague) {
       continue;
     }
@@ -1687,7 +1975,8 @@ const collectHtmlAnchorInfo = (
 const collectHtmlSettingsProblems = (
   document: HtmlDocument,
   renderedHtml: string,
-  knownTags: ReadonlySet<string> | undefined
+  knownTags: ReadonlySet<string> | undefined,
+  subject?: string
 ): Problem[] => {
   const { settings } = document;
   const cleanedHtml = stripHtmlComments(renderedHtml);
@@ -1722,15 +2011,23 @@ const collectHtmlSettingsProblems = (
       message: `Language "${effectiveLang}" is written right-to-left, but email direction is not set to RTL.`,
     });
   }
+  if (settings.plainText !== undefined && settings.plainText.trim() === "") {
+    problems.push({
+      code: "empty-plain-text",
+      field: "plainText",
+      message:
+        "Custom plain text is empty, so text-only clients receive a blank message.",
+    });
+  }
+  const tagFields = {
+    language: settings.language,
+    plainText: settings.plainText,
+    preheader: settings.preheader,
+    subject,
+  };
   problems.push(
-    ...unknownMergeTags(
-      {
-        language: settings.language,
-        plainText: settings.plainText,
-        preheader: settings.preheader,
-      },
-      knownTags
-    )
+    ...unknownMergeTags(tagFields, knownTags),
+    ...malformedMergeTags(tagFields)
   );
   return problems;
 };
@@ -1746,6 +2043,7 @@ const checkHtmlDocument = async (
     renderOptions: RenderEmailOptions;
     rules?: readonly CheckRule[] | undefined;
     signal?: CheckAbortSignal | undefined;
+    subject?: string | undefined;
   }
 ): Promise<Problem[]> => {
   const {
@@ -1757,6 +2055,7 @@ const checkHtmlDocument = async (
     renderOptions,
     rules,
     signal,
+    subject,
   } = options;
   const renderedHtml =
     html ?? (await renderLoadedDocument(document, renderOptions));
@@ -1770,16 +2069,26 @@ const checkHtmlDocument = async (
     : undefined;
   const anchors = collectHtmlAnchorInfo(inspectionHtml);
   const problems: Problem[] = [
-    ...collectHtmlSettingsProblems(document, renderedHtml, knownTags),
+    ...collectHtmlSettingsProblems(document, renderedHtml, knownTags, subject),
     ...collectHtmlImageProblems(renderedHtml),
     ...anchors.problems,
     ...unknownMergeTags({ html: inspectionHtml }, knownTags),
+    ...malformedMergeTags({ html: inspectionHtml }, HTML_RAW_FIELDS),
     ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
-    ...missingUnsubscribeProblem(mergeTags, anchors.links, anchors.links),
+    ...checkStyleSizeProblem(renderedHtml, true),
+    ...missingUnsubscribeProblem(
+      mergeTags,
+      anchors.links,
+      anchors.links,
+      document.settings.plainText
+    ),
   ];
 
   const needsLinks =
-    checkLinks !== undefined || Boolean(brand?.allowedLinkDomains?.length);
+    checkLinks !== undefined ||
+    Boolean(brand?.allowedLinkDomains?.length) ||
+    compatibility === true ||
+    typeof compatibility === "object";
   const checkableLinks = needsLinks
     ? collectHtmlCheckableLinks(renderedHtml)
     : [];
@@ -1790,7 +2099,8 @@ const checkHtmlDocument = async (
         document.settings.preheader,
         renderText(document, renderOptions),
         brand,
-        checkableLinks
+        checkableLinks,
+        subject
       )
     );
   }
@@ -1798,7 +2108,8 @@ const checkHtmlDocument = async (
     problems.push(
       ...collectHtmlCompatibilityProblems(
         renderedHtml,
-        compatibility === true ? {} : compatibility
+        compatibility === true ? {} : compatibility,
+        checkableLinks
       )
     );
   }
@@ -1854,6 +2165,7 @@ export const checkEmail = async (
     requireMergeTagFallbacks,
     rules,
     signal,
+    subject,
     ...renderOptions
   } = options;
   const loaded = loadDocument(document);
@@ -1870,6 +2182,7 @@ export const checkEmail = async (
       renderOptions,
       rules,
       signal,
+      subject,
     });
   }
   const { document: localizedDocument } = prepareDynamicDocument(
@@ -1894,7 +2207,8 @@ export const checkEmail = async (
   );
   const problems = settingsProblems(
     persona ? localizedDocument.settings : settings,
-    knownTags
+    knownTags,
+    subject
   );
   const desktopLinks: string[] = [];
   const phoneLinks: string[] = [];
@@ -1919,12 +2233,20 @@ export const checkEmail = async (
   }
   const renderedHtml =
     html ?? (await renderLoadedDocument(targetDocument, renderOptions));
+  const effectiveSyntax =
+    renderOptions.mergeTagSyntax ?? localizedDocument.settings.mergeTagSyntax;
   problems.push(
+    ...collectUnsupportedDynamicSyntaxProblems(
+      localizedDocument,
+      effectiveSyntax
+    ),
     ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
+    ...checkStyleSizeProblem(renderedHtml),
     ...missingUnsubscribeProblem(
       mergeTags,
       personaTemplate ? personaTemplate.desktopLinks : desktopLinks,
-      personaTemplate ? personaTemplate.phoneLinks : phoneLinks
+      personaTemplate ? personaTemplate.phoneLinks : phoneLinks,
+      localizedDocument.settings.plainText
     ),
     ...collectV6GovernanceProblems(loaded.document, localizedDocument, {
       locale: renderOptions.locale,
@@ -1937,6 +2259,7 @@ export const checkEmail = async (
       customBlocks: renderOptions.customBlocks,
       rules,
       signal,
+      subject,
     }))
   );
   return problems;

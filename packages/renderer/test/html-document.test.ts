@@ -125,4 +125,42 @@ describe("HtmlDocument rendering & checking", () => {
     expect(codes).not.toContain("image-without-src");
     expect(codes).not.toContain("image-without-alt");
   });
+
+  it("flags oversized or body <style>, unsupported HTML tags, missing img width, layout tables without role, and skipped headings on HtmlDocument", async () => {
+    const bigCss = `.c { color: #111; }\n`.repeat(1000);
+    const doc = createHtmlEmail({
+      html: `<html lang="en">
+        <head><style>${bigCss}</style></head>
+        <body>
+          <style>.inline-body { color: red; }</style>
+          <h1>Welcome</h1>
+          <h3>Skipped level</h3>
+          <table><tr><td><img src="http://example.com/hero.webp" alt="Hero"><svg><circle r="5"/></svg></td></tr></table>
+          <form action="https://example.com"><button>Send</button></form>
+          <a href="http://127.0.0.1:8080/preview">Preview</a>
+        </body>
+      </html>`,
+      settings: { language: "en", preheader: "Welcome" },
+    });
+
+    const problems = await checkEmail(doc, { compatibility: true });
+    const codes = problems.map((p) => p.code);
+    expect(codes).toStrictEqual(
+      expect.arrayContaining(["style-too-large", "placeholder-link"])
+    );
+    expect(problems.filter((p) => p.code === "style-too-large")).toHaveLength(
+      2
+    );
+    const compatFeatures = problems
+      .filter((p) => p.code === "client-compatibility")
+      .map((p) => p.compatibility?.feature);
+    expect(compatFeatures).toStrictEqual(
+      expect.arrayContaining([
+        "image-format",
+        "insecure-image",
+        "html-tags",
+        "heading-hierarchy",
+      ])
+    );
+  });
 });

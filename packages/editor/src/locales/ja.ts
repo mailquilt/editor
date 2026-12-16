@@ -834,6 +834,7 @@ export const ja: MailquiltLocale = {
   "check.linksTryAgain": "再試行",
   "check.clientNotes": "メールクライアントの注意点",
   "check.whereDetail": "{where} · {detail}",
+  "check.subjectField": "件名",
   "check.showInEdit": "編集で表示",
   "check.undoFix": "元に戻す",
   "check.fixUseColor": "{color} を使用",
@@ -915,7 +916,25 @@ export const ja: MailquiltLocale = {
   "problem.unsubscribe": "配信停止リンクがありません",
   "problem.unsubscribeWhy":
     "配信サービスや読者の居住地域の法令により、設置が求められる場合があります。",
+  "problem.unsubscribePlainTextWhy":
+    "カスタムのプレーンテキストに配信停止用の差し込みタグが含まれていません。",
   "problem.unsubscribeFix": "リンクを追加",
+  "problem.emptyPlainText": "カスタムのプレーンテキストが空です",
+  "problem.emptyPlainTextWhy":
+    "テキスト専用クライアントに空のメッセージが届きます。本文を入力するか自動生成にリセットしてください。",
+  "problem.emptyPlainTextFix": "プレーンテキストを編集",
+  "problem.malformedMergeTag": "差し込みタグの書式エラー",
+  "problem.malformedMergeTagWhy":
+    "{tag} のように閉じられていない括弧や空のタグは配信サービスで置換されません。",
+  "problem.placeholderLink": "リンク先がプレースホルダーです",
+  "problem.placeholderLinkWhy":
+    "# や localhost へのリンクは受信者側で開けません。",
+  "problem.styleTooLarge": "Gmail で CSS スタイルが読み込まれません",
+  "problem.styleTooLargeWhy":
+    "Gmail は 16 KB を超える <style> や <body> 内の <style> を削除します。",
+  "problem.unsupportedDynamic": "選択中の構文では動的ロジックが非対応です",
+  "problem.unsupportedDynamicWhy":
+    "選択した差し込みタグ構文は、繰り返し行や複数ルールの表示条件に対応していません。",
   "problem.customBlock": "カスタムブロックに問題があります",
   "problem.customBlockWhy":
     "エクスポート前にこのブロックの設定を確認してください。",
@@ -942,7 +961,7 @@ export const ja: MailquiltLocale = {
     "Windows 版クラシック Outlook は半透明の RGBA 背景に対応しておらず、無視または平坦化される場合があります。",
   "problem.compatBgFallback": "背景画像にフォールバック色がありません",
   "problem.compatBgFallbackWhy":
-    "Windows 版クラシック Outlook は VML フォールバックのない CSS 背景画像を無視します。背面に単色の背景色を設定してください。",
+    "画像がブロックされた場合やダークモードでも文字が読めるよう、背景画像の背面に単色の背景色を設定してください。",
   "problem.compatBorderRadius": "角丸",
   "problem.compatBorderRadiusWhy":
     "Windows 版クラシック Outlook は border-radius に対応しておらず、角が直角で描画されます。",
@@ -955,6 +974,33 @@ export const ja: MailquiltLocale = {
   "problem.compatHtmlCss": "HTML ブロック内の限定的な CSS サポート",
   "problem.compatHtmlCssWhy":
     "HTML ブロック内の <style> ルールや複雑な CSS は、Gmail やクラシック Outlook で削除される場合があります。",
+  "problem.compatDarkContrast": "ダークモード時のボタンコントラスト",
+  "problem.compatDarkContrastWhy":
+    "ライトモードでは基準を満たしていますが、ダークモードの暗色化によりラベルが読みにくくなる場合があります。",
+  "problem.compatEmailWide": "メール幅が 680px を超えています",
+  "problem.compatEmailWideWhy":
+    "680px を超えるメールは、デスクトップの閲覧ペインで横スクロールが発生することがあります。",
+  "problem.compatGmailSize": "Gmail の 102 KB 省略上限に近づいています",
+  "problem.compatGmailSizeWhy":
+    "HTML が 85 KB を超えています。送信時のリンク計測や差し込み値により 102 KB を超える可能性があります。",
+  "problem.compatHeadingOrder": "見出しレベルが飛んでいます",
+  "problem.compatHeadingOrderWhy":
+    "H1 から H3 のように見出しレベルを飛ばすと、スクリーンリーダーでの構造把握が難しくなります。",
+  "problem.compatHtmlTags": "非対応または不完全な HTML マークアップ",
+  "problem.compatHtmlTagsWhy":
+    'メールクライアントは <form> や <script> を削除し、Outlook では <img> に width 属性、レイアウト用テーブルには role="presentation" が必要です。',
+  "problem.compatImageFormat": "非対応の画像形式",
+  "problem.compatImageFormatWhy":
+    "SVG・AVIF・WebP・data: URI 画像は Gmail や Outlook で表示されません。ホストされた PNG・JPEG・GIF を使用してください。",
+  "problem.compatInsecureImage": "安全でない http:// 画像 URL",
+  "problem.compatInsecureImageWhy":
+    "Web メールは http:// 画像を混在コンテンツとしてブロックする場合があります。https:// を使用してください。",
+  "problem.compatSmallFont": "文字サイズが小さすぎます（13px 未満）",
+  "problem.compatSmallFontWhy":
+    "13px 未満の文字はスマートフォンで読みにくく、iOS Mail の自動拡大を引き起こします。",
+  "problem.compatUrlShortener": "短縮 URL が使われています",
+  "problem.compatUrlShortenerWhy":
+    "bit.ly や tinyurl.com などの公開短縮 URL は迷惑メールフィルタに引っかかりやすくなります。",
   "problem.customRule": "カスタムルールの問題",
 
   // シェル
