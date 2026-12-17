@@ -13,6 +13,12 @@ on:
     # Full cross-browser matrix verification nightly (04:17 UTC).
     - cron: "17 4 * * *"
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish any unpublished workspace versions from main to npm
+        required: false
+        type: boolean
+        default: false
 
 # Read-only. The release job alone adds what it needs to publish.
 permissions:
@@ -515,8 +521,22 @@ jobs:
   # read-only permissions. Its tarballs are all the next job publishes.
   release-pack:
     name: Pack for npm
-    needs: [ci]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # Depend directly on every job that always runs on main (never `ci` or
+    # `browsers-pr-smoke`), because GitHub Actions skips downstream jobs when
+    # any transitive `needs` ancestor is skipped.
+    needs:
+      [
+        prepare,
+        check,
+        node-22,
+        docs,
+        install-checks,
+        browsers-chromium,
+        browsers-full,
+      ]
+    if: >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish == true))
+          && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -528,22 +548,35 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       # The version pull request is squash-merged, so its commit's parent is main
-      # as it was. Only a version rise in a non-private package releases, and a
-      # version commit that left unconsumed changesets behind fails instead of
-      # publishing out of sync with the changelogs.
+      # as it was. Only a version rise in a non-private package releases (or an
+      # explicit maintainer workflow_dispatch with publish=true on main), and a
+      # release with unconsumed changesets fails instead of publishing out of
+      # sync with the changelogs.
       - id: commit
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_PUBLISH: ${{ inputs.publish }}
         run: |
-          bumped=$(node .github/scripts/release-checks.mjs bumped HEAD^)
-          if [ -n "$bumped" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$DISPATCH_PUBLISH" = "true" ]; then
             left=$(node .github/scripts/release-checks.mjs leftover)
             if [ -n "$left" ]; then
-              echo "::error::Version commit left unconsumed changesets behind: $left"
+              echo "::error::Cannot publish while unconsumed changesets remain: $left"
               exit 1
             fi
             echo "release=true" >> "$GITHUB_OUTPUT"
           else
-            echo "No published package's version rose in this commit, so nothing is published."
-            echo "release=false" >> "$GITHUB_OUTPUT"
+            bumped=$(node .github/scripts/release-checks.mjs bumped HEAD^)
+            if [ -n "$bumped" ]; then
+              left=$(node .github/scripts/release-checks.mjs leftover)
+              if [ -n "$left" ]; then
+                echo "::error::Version commit left unconsumed changesets behind: $left"
+                exit 1
+              fi
+              echo "release=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "No published package's version rose in this commit, so nothing is published."
+              echo "release=false" >> "$GITHUB_OUTPUT"
+            fi
           fi
       - if: ${{ steps.commit.outputs.release == 'true' }}
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
