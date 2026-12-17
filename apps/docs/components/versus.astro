@@ -31,7 +31,8 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
   id="side-by-side"
   minWidth="40rem"
   sources={sources}
-  title="Side by side">
+  title="Side by side"
+>
   <table class="site-table">
     <thead>
       <tr>
@@ -41,15 +42,13 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
       </tr>
     </thead>
     <tbody>
-      {
-        rows.map((row) => (
-          <tr>
-            <th scope="row">{row.label}</th>
-            <td>{MAILQUILT[row.ours]}</td>
-            <td>{row.theirs}</td>
-          </tr>
-        ))
-      }
+      {rows.map((row) => (
+        <tr>
+          <th scope="row">{row.label}</th>
+          <td>{MAILQUILT[row.ours]}</td>
+          <td>{row.theirs}</td>
+        </tr>
+      ))}
     </tbody>
   </table>
 </CompareTable>
@@ -60,7 +59,9 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
       <h2 class="site-h2">Choose {them} when</h2>
     </div>
     <ul class="site-list">
-      {theirs.map((reason) => <li>{reason}</li>)}
+      {theirs.map((reason) => (
+        <li>{reason}</li>
+      ))}
     </ul>
   </div>
 </section>

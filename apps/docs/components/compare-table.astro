@@ -22,42 +22,41 @@ const { about, checked, id, minWidth, sources = [], title } = Astro.props;
 
 <section class="site-section">
   <div class="site-wrap">
-    <h2 class="site-h2" id={id}>{title}</h2>
+    <h2 class="site-h2" id={id}>
+      {title}
+    </h2>
     <!-- Focusable, so the keyboard can scroll it where it's too wide. -->
     <div
       aria-labelledby={id}
       class="site-scroll compare-table"
       role="region"
       style={`--table-min-width: ${minWidth}`}
-      tabindex="0">
+      tabindex="0"
+    >
       <slot />
     </div>
     <p class="site-small site-muted site-measure checked">
       Each line about {about} was read from its own site, docs or code on{" "}
-      {checked}{
-        sources.length > 0 ? (
-          <>
-            {": "}
-            {sources.map((source, index) => (
-              <>
-                <a
-                  class="site-link"
-                  href={source.href}
-                  rel="noopener noreferrer"
-                >
-                  {source.label}
-                </a>
-                {index < sources.length - 1 ? ", " : ""}
-              </>
-            ))}
-          </>
-        ) : null
-      }. Prices and features change, so check theirs before you decide. If a
-      line here is wrong,{" "}
-      <a class="site-link" href={ISSUES} rel="noopener noreferrer"
-        >open an issue</a
-      > and
-      it will be fixed.
+      {checked}
+      {sources.length > 0 ? (
+        <>
+          {": "}
+          {sources.map((source, index) => (
+            <>
+              <a class="site-link" href={source.href} rel="noopener noreferrer">
+                {source.label}
+              </a>
+              {index < sources.length - 1 ? ", " : ""}
+            </>
+          ))}
+        </>
+      ) : null}
+      . Prices and features change, so check theirs before you decide. If a line
+      here is wrong,{" "}
+      <a class="site-link" href={ISSUES} rel="noopener noreferrer">
+        open an issue
+      </a>{" "}
+      and it will be fixed.
     </p>
     <slot name="after" />
   </div>

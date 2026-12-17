@@ -11,7 +11,10 @@ const facts = [
     name: "Packages",
     value: "8 packages (3 core, 5 optional)",
   },
-  { name: "Works with", value: "Any framework (React, Vue, Angular, Svelte) or CDN" },
+  {
+    name: "Works with",
+    value: "Any framework (React, Vue, Angular, Svelte) or CDN",
+  },
   { name: "You keep", value: "Format v7 JSON (Blocks or HTML)" },
   { name: "You send", value: "Email-client HTML (zero-dependency renderer)" },
   { name: "Status", value: "0.x, so the API can still change" },
@@ -37,51 +40,53 @@ const themes = [
 <section class="site-section home-hero">
   <div class="site-wrap">
     <h1 class="site-h1">
-      Build an email editor into your app<span
-        aria-hidden="true"
-        class="site-period"></span>
+      Build an email editor into your app
+      <span aria-hidden="true" class="site-period"></span>
     </h1>
 
     <div class="home-hero-row">
       <div>
         <p class="site-lead">
-          Mailquilt is a set of free, open-source packages. Drop in a
-          ready-made editor page, build your own page around the drag-and-drop
-          editor, or build on the document model underneath.
+          Mailquilt is a set of free, open-source packages. Drop in a ready-made
+          editor page, build your own page around the drag-and-drop editor, or
+          build on the document model underneath.
         </p>
         <div class="site-actions">
           <a
             class="site-button"
             data-tone="accent"
-            href={withBase("/playground")}>Try the Playground</a
+            href={withBase("/playground")}
           >
+            Try the Playground
+          </a>
           <a
             class="site-button"
             data-tone="quiet"
-            href={withBase("/docs/quick-start")}>Read the quick start</a
+            href={withBase("/docs/quick-start")}
           >
+            Read the quick start
+          </a>
         </div>
       </div>
       <dl class="site-facts home-facts">
-        {
-          facts.map(({ name, value }) => (
-            <div>
-              <dt>{name}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))
-        }
+        {facts.map(({ name, value }) => (
+          <div>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
       </dl>
     </div>
 
     <!-- The editor sits lifted out of a dashed slot, as the envelope does in the logo. -->
     <div
       class="home-slot"
-      style={`--home-editor-min-height:${EDITOR_MIN_HEIGHT}px`}>
+      style={`--home-editor-min-height:${EDITOR_MIN_HEIGHT}px`}
+    >
       <!-- Once the editor is live, its Blocks and panels are a long way to Tab through. -->
-      <a class="home-skip site-button" data-tone="quiet" href="#editor-themes"
-        >Skip past the editor</a
-      >
+      <a class="home-skip site-button" data-tone="quiet" href="#editor-themes">
+        Skip past the editor
+      </a>
       <div class="home-editor" data-home-editor>
         <img
           alt="The Mailquilt editor. An email sits on the canvas, with the top bar, the floating left rail beside it, and the Right Inspector next to it."
@@ -93,46 +98,57 @@ const themes = [
         />
       </div>
     </div>
-    <p class="home-phone-note site-small site-muted" data-testid="home-phone-note">
+    <p
+      class="home-phone-note site-small site-muted"
+      data-testid="home-phone-note"
+    >
       This is a picture of the editor. Try it on your phone in the{" "}
-      <a class="site-link" href={withBase("/playground")}>Playground</a>, or
-      open this page in a wider window.
+      <a class="site-link" href={withBase("/playground")}>
+        Playground
+      </a>
+      , or open this page in a wider window.
     </p>
     <p class="home-start-note site-small site-muted">
       This is a picture of the editor, which starts here once the page has
       loaded. If it doesn't, try it in the{" "}
-      <a class="site-link" href={withBase("/playground")}>Playground</a>.
+      <a class="site-link" href={withBase("/playground")}>
+        Playground
+      </a>
+      .
     </p>
     <p class="home-noscript-note site-small site-muted">
       This is a picture of the editor. Turn on JavaScript to try it here or in
-      the <a class="site-link" href={withBase("/playground")}>Playground</a>.
+      the{" "}
+      <a class="site-link" href={withBase("/playground")}>
+        Playground
+      </a>
+      .
     </p>
     <div
       class="home-themes site-small"
       data-home-themes
       id="editor-themes"
-      tabindex="-1">
-      <span id="themes-label"
-        >This is the editor, recolored with theme tokens. Try another:</span
-      >
+      tabindex="-1"
+    >
+      <span id="themes-label">
+        This is the editor, recolored with theme tokens. Try another:
+      </span>
       <div aria-labelledby="themes-label" class="home-swatches" role="group">
-        {
-          themes.map(({ accent, name, strong }, index) => (
-            <button
-              aria-label={name}
-              aria-pressed={index === 0 ? "true" : "false"}
-              data-accent={accent}
-              data-strong={strong}
-              style={`--swatch:${accent}`}
-              title={name}
-              type="button"
-            />
-          ))
-        }
+        {themes.map(({ accent, name, strong }, index) => (
+          <button
+            aria-label={name}
+            aria-pressed={index === 0 ? "true" : "false"}
+            data-accent={accent}
+            data-strong={strong}
+            style={`--swatch:${accent}`}
+            title={name}
+            type="button"
+          />
+        ))}
       </div>
-      <code data-home-token
-        >--mq-accent: {sitePalette.light["--site-accent"]}</code
-      >
+      <code data-home-token>
+        --mq-accent: {sitePalette.light["--site-accent"]}
+      </code>
     </div>
   </div>
 </section>

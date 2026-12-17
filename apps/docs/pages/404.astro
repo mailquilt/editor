@@ -15,13 +15,15 @@ import SitePage from "../components/site-page.astro";
     <h1 class="site-h1">Nothing has been dropped here.</h1>
     <p class="site-lead">There's no page at this address.</p>
     <div class="site-actions">
-      <a class="site-button" href={withBase("/docs")}>Read the docs</a>
-      <a class="site-button" data-tone="quiet" href={withBase("/playground")}
-        >Try the Playground</a
-      >
-      <a class="site-button" data-tone="quiet" href={withBase("/")}
-        >Go to the home page</a
-      >
+      <a class="site-button" href={withBase("/docs")}>
+        Read the docs
+      </a>
+      <a class="site-button" data-tone="quiet" href={withBase("/playground")}>
+        Try the Playground
+      </a>
+      <a class="site-button" data-tone="quiet" href={withBase("/")}>
+        Go to the home page
+      </a>
     </div>
   </Finale>
 </SitePage>

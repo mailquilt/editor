@@ -13,7 +13,7 @@
     "@mailquilt/core": "workspace:*",
     "@mailquilt/editor": "workspace:*",
     "@mailquilt/renderer": "workspace:*",
-    "@playwright/test": "^1.65.0",
+    "@playwright/test": "^1.66.0",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "^24.19.2",
     "ajv": "^8.20.0",

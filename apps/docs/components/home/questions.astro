@@ -36,13 +36,19 @@ const questions: {
   {
     answer:
       "Yes. The export was checked in classic Outlook for Windows, from 2016 to Microsoft 365, and in new Outlook, Outlook.com, and Outlook for Mac and iOS. Classic Outlook shows emoji in black and white, draws rounded corners square, and inverts colors in dark mode.",
-    more: { href: "/docs/email-clients", text: "Read about the tested email clients" },
+    more: {
+      href: "/docs/email-clients",
+      text: "Read about the tested email clients",
+    },
     question: "Do the emails work in Outlook?",
   },
   {
     answer:
       "Yes, in two ways. You can embed <mailquilt-editor> inside a page you lay out yourself, customize it with presets, chrome, slots, Custom Blocks and programmatic Commands, or build directly on @mailquilt/core and @mailquilt/renderer without loading the editor at all.",
-    more: { href: "/docs/change-emails-in-code", text: "Read how to change emails in code" },
+    more: {
+      href: "/docs/change-emails-in-code",
+      text: "Read how to change emails in code",
+    },
     question: "Can I build my own editor with it?",
   },
   {
@@ -75,32 +81,31 @@ const questions: {
       <h2 class="site-h2">Questions people ask first</h2>
       <p>
         If yours isn't here,{" "}
-        <a class="site-link" href={ISSUES} rel="noopener noreferrer"
-          >ask it on GitHub</a
-        >.
+        <a class="site-link" href={ISSUES} rel="noopener noreferrer">
+          ask it on GitHub
+        </a>
+        .
       </p>
     </div>
     <div class="home-faq">
-      {
-        questions.map(({ answer, more, question }) => (
-          <details>
-            <summary>
-              <span>{question}</span>
-            </summary>
-            <p class="site-measure">
-              {answer}
-              {more && (
-                <>
-                  {" "}
-                  <a class="site-link" href={withBase(more.href)}>
-                    {more.text}
-                  </a>
-                </>
-              )}
-            </p>
-          </details>
-        ))
-      }
+      {questions.map(({ answer, more, question }) => (
+        <details>
+          <summary>
+            <span>{question}</span>
+          </summary>
+          <p class="site-measure">
+            {answer}
+            {more && (
+              <>
+                {" "}
+                <a class="site-link" href={withBase(more.href)}>
+                  {more.text}
+                </a>
+              </>
+            )}
+          </p>
+        </details>
+      ))}
     </div>
   </div>
 </section>
