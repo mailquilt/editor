@@ -1,8 +1,6 @@
-import type { BlockProps } from "@mailquilt/core";
+import type { SocialIconStyle, SocialNetwork } from "@mailquilt/core";
 
 import packageJson from "../package.json" with { type: "json" };
-
-type SocialProps = BlockProps["social"];
 
 /**
  * Where an email loads the Social Block's icons from, unless the Host app gives
@@ -16,8 +14,8 @@ const PUBLISHED_ICONS = `https://cdn.jsdelivr.net/npm/${packageJson.name}@${pack
  * trailing slash), defaulting to Mailquilt's version-pinned CDN folder.
  */
 export const socialIconUrl = (
-  network: SocialProps["links"][number]["network"],
-  style: NonNullable<SocialProps["iconStyle"]>,
+  network: SocialNetwork,
+  style: SocialIconStyle,
   base?: string
 ) => {
   const folder = base || PUBLISHED_ICONS;

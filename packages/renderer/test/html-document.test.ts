@@ -317,4 +317,126 @@ describe("HtmlDocument rendering & checking", () => {
     expect(urls).toStrictEqual(["https://allowed.example/ok"]);
     expect(problems.some((p) => p.code === "brand-link-domain")).toBe(false);
   });
+
+  it("blocks XSS inside MSO revealed comments, after apostrophes, and handles self-closing/spaced unquoted attrs in substituteHtmlTemplate", async () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<html lang="en"><body>',
+        '<!--[if !mso]><!--><a href="{{mso_bad}}">MSO</a><!--<![endif]-->',
+        "<!-- {{comment_tag}} -->",
+        '<p title=don\'t>Hi</p><a href="{{after_apos}}">Apos</a>',
+        '<p>Check <B\'s list</p><a href="{{after_text_apos}}">TextApos</a>',
+        "<img src={{pic}}/>",
+        "<a href={{ spaced_cta }}>Spaced</a>",
+        "</body></html>",
+      ].join(""),
+      settings: { language: "en", preheader: "Test" },
+    });
+
+    const html = await renderEmail(doc, {
+      persona: {
+        id: "sec",
+        name: "Sec",
+        values: {
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          after_apos: "javascript:alert(2)",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          after_text_apos: "javascript:alert(3)",
+          comment_tag: "SHOULD_STAY_COMMENT",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          mso_bad: "javascript:alert(1)",
+          pic: "https://cdn.example/a.png",
+          spaced_cta: "https://example.com/go",
+        },
+      },
+    });
+
+    expect({
+      commentUntouched: html.includes("<!-- {{comment_tag}} -->"),
+      // oxlint-disable-next-line no-script-url -- Adversarial XSS assertion.
+      noJsUri: !html.includes("javascript:"),
+      selfClosingImg: html.includes('<img src="https://cdn.example/a.png"/>'),
+      spacedCta: html.includes('<a href="https://example.com/go">'),
+    }).toStrictEqual({
+      commentUntouched: true,
+      noJsUri: true,
+      selfClosingImg: true,
+      spacedCta: true,
+    });
+  });
+
+  it("blocks HTML5 parser-differential XSS bypasses in substituteHtmlTemplate (unquoted quotes, leading =, --!>, NBSP, rawtext, hidden MSO)", async () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<html lang="en"><head>',
+        "<style>/* <a title=' */</style>",
+        "<title>Sale <a title=' {{title_tag}}</title>",
+        "</head><body>",
+        '<p title=prefix"{{attr_inject}}>Hi</p>',
+        "<a =' href=\"{{eq_bad}}\">It's</a>",
+        '<!-- c --!><a title="-->" href="{{bang_bad}}">Bang</a>',
+        "<a title=\u00A0' href=\"{{nbsp_bad}}\">It's</a>",
+        "<!--[if mso]><a title='<![endif]--><a href=\"{{mso_hidden_bad}}\">It's</a>",
+        "</body></html>",
+      ].join(""),
+      settings: { language: "en", preheader: "Test" },
+    });
+
+    const html = await renderEmail(doc, {
+      persona: {
+        id: "sec2",
+        name: "Sec2",
+        values: {
+          attr_inject: " onmouseover=alert(1) x=",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          bang_bad: "javascript:alert(2)",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          eq_bad: "javascript:alert(1)",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          mso_hidden_bad: "javascript:alert(4)",
+          // oxlint-disable-next-line no-script-url -- Adversarial XSS test case.
+          nbsp_bad: "javascript:alert(3)",
+          title_tag: "Now",
+        },
+      },
+    });
+
+    expect({
+      escapedUnquotedQuote: html.includes(
+        'title="prefix&quot; onmouseover=alert(1) x="'
+      ),
+      // oxlint-disable-next-line no-script-url -- Adversarial XSS assertion.
+      noJsUri: !html.includes("javascript:"),
+      substitutedTitle: html.includes("<title>Sale <a title=' Now</title>"),
+    }).toStrictEqual({
+      escapedUnquotedQuote: true,
+      noJsUri: true,
+      substitutedTitle: true,
+    });
+  });
+
+  it("does not flag Handlebars control tags or Liquid/Jinja filters as unknown-merge-tag on HtmlDocument", async () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<html lang="en"><body>',
+        "<p>Hi {{#if first_name}}{{first_name}}{{else}}there{{/if}}</p>",
+        '<p>{{ first_name | default: "there" }} and {{ typo_tag | default: "x" }}</p>',
+        "{{#each items as |item|}}<p>{{item.name}}</p>{{/each}}",
+        '<a href="{{unsubscribe_url}}">Unsubscribe</a>',
+        "</body></html>",
+      ].join(""),
+      settings: { language: "en", preheader: "Welcome" },
+    });
+
+    const problems = await checkEmail(doc, {
+      mergeTags: [
+        { name: "first_name" },
+        { name: "unsubscribe_url", unsubscribe: true },
+      ],
+    });
+    const unknownTags = problems
+      .filter((p) => p.code === "unknown-merge-tag")
+      .map((p) => p.mergeTag);
+    expect(unknownTags).toStrictEqual(["typo_tag"]);
+  });
 });

@@ -1,5 +1,6 @@
 import { formatMergeTag } from "@mailquilt/core";
 import type {
+  BlockProps,
   MergeTagSyntax,
   RichTextDocument,
   RichTextHeadingDocument,
@@ -8,7 +9,6 @@ import type {
   TextDirection,
 } from "@mailquilt/core";
 import { MERGE_TAG } from "@mailquilt/core/internal";
-import type { BlockProps } from "@mailquilt/core/internal";
 
 import { rewriteMergeTagsInString } from "./dynamic-render.js";
 import { escapeAttribute, escapeText } from "./escape.js";
@@ -177,7 +177,10 @@ type Inline = NonNullable<RichTextParagraph["content"]>[number];
 
 /** Text and line breaks, as the passes below read them. */
 type InlinePiece =
-  | (Extract<Inline, { type: "text" }> & { mergeTag?: true })
+  | (Extract<Inline, { type: "text" }> & {
+      hasFallback?: true;
+      mergeTag?: true;
+    })
   | Extract<Inline, { type: "hardBreak" }>;
 
 /**
@@ -192,12 +195,15 @@ const tagsAsText = (
 ): InlinePiece[] =>
   inline.flatMap((node): InlinePiece[] => {
     if (node.type === "mergeTag") {
+      const hasFallback =
+        node.attrs.fallback !== undefined && node.attrs.fallback.length > 0;
       return [
         {
           ...(node.marks ? { marks: node.marks } : {}),
+          ...(hasFallback ? { hasFallback: true as const } : {}),
           mergeTag: true as const,
           text:
-            (syntax && syntax !== "handlebars") || node.attrs.fallback
+            (syntax && syntax !== "handlebars") || hasFallback
               ? formatMergeTag(node.attrs.name, {
                   fallback: node.attrs.fallback,
                   syntax,
@@ -282,7 +288,11 @@ const linkWrittenAddresses = (inline: InlinePiece[]) => {
         mergeTagSpans.some(
           (tag) =>
             (tag.start <= start && start < tag.end) ||
-            (tag.start < end && end < tag.end)
+            (tag.start < end && end < tag.end) ||
+            (tag.node.type === "text" &&
+              tag.node.hasFallback &&
+              tag.start < end &&
+              start < tag.end)
         )
       ) {
         continue;

@@ -448,7 +448,7 @@ const visibleBlockTexts = (
       ];
     }
     case "html": {
-      const text = htmlToPlainText(block.props.html);
+      const text = htmlToPlainText(block.props.html, { includeLinks: false });
       return text === "" ? [] : [{ field: "html", texts: [text] }];
     }
     case "custom": {
@@ -459,7 +459,8 @@ const visibleBlockTexts = (
       const text = definition.renderText
         ? definition.renderText(block.props.data, renderContext)
         : htmlToPlainText(
-            definition.renderHtml(block.props.data, renderContext)
+            definition.renderHtml(block.props.data, renderContext),
+            { includeLinks: false }
           );
       return text.trim() === "" ? [] : [{ field: "data", texts: [text] }];
     }

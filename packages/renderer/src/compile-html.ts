@@ -1511,7 +1511,7 @@ const renderRowColumns = (
   }
 
   let msoCellDir: string | undefined;
-  if (rtlSection) {
+  if (rtlSection || context.isRtl) {
     msoCellDir = context.isRtl ? "rtl" : "ltr";
   }
   const renderedCols = orderedColumns.map((column) =>
@@ -1528,7 +1528,12 @@ const renderRowColumns = (
   if (!inOutlook) {
     return renderedCols.map((col) => col.html).join("");
   }
-  const tableDir = rtlSection ? 'dir="rtl" ' : "";
+  let tableDir = "";
+  if (rtlSection) {
+    tableDir = 'dir="rtl" ';
+  } else if (context.isRtl) {
+    tableDir = 'dir="ltr" ';
+  }
   if (renderedCols.length === 0) {
     return `<!--[if mso | IE]><table ${tableAlign}${tableDir}role="presentation" border="0" cellpadding="0" cellspacing="0"><tr></tr></table><![endif]-->`;
   }
