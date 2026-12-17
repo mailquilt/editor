@@ -675,5 +675,5 @@ class PastedHtmlParser extends DOMParser {
 }
 
 /** For ProseMirror's `clipboardParser`, with `withoutStyles`. */
-export const pastedHtmlParser = (schema: Schema) =>
+export const pastedHtmlParser = (schema: Schema): DOMParser =>
   new PastedHtmlParser(schema, DOMParser.fromSchema(schema).rules);

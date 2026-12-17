@@ -388,7 +388,9 @@ test(
                 blocks: [
                   {
                     id: "html-csp",
-                    props: { html: "<p>Isolated CSP preview</p>" },
+                    props: {
+                      html: '<p id="styled-csp" style="color:#0f766e;font-weight:700">Isolated CSP preview</p>',
+                    },
                     type: "html",
                   },
                   {
@@ -424,6 +426,9 @@ test(
       await editor.updateComplete;
     });
     await expect(canvas(page).getByTestId("html-block")).toBeVisible();
+    await expect(
+      canvas(page).getByTestId("html-block").locator("#styled-csp")
+    ).toHaveCSS("color", "rgb(15, 118, 110)");
     const styleModeBtn = canvas(page).getByTestId("ai-mode-style");
     await expect(styleModeBtn).toBeVisible();
     await styleModeBtn.click();

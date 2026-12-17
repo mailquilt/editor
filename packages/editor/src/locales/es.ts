@@ -86,7 +86,6 @@ export const es: MailquiltLocale = {
     "Presiona {editText} para editar el texto y {backToBlock} para volver. Dentro del texto, presiona {formatBar} para acceder al formato. Presiona {selectBlock} para seleccionar otro bloque y {moveBlock} para mover este.",
   "canvas.blockKeysNoText":
     "Presiona {selectBlock} para seleccionar otro bloque y {moveBlock} para mover este.",
-  "canvas.tapBlock": "Toca un bloque para editarlo",
 
   // What Blocks show on the Canvas before they have content.
   "image.uploading": "Subiendo…",
@@ -164,12 +163,10 @@ export const es: MailquiltLocale = {
   "table.cellActions": "Filas y columnas de la tabla",
   "table.rowAddedOne": "Fila agregada, 1 fila.",
   "table.rowAdded": "Fila agregada, {count} filas.",
-  "table.rowRemoved": "Fila eliminada, quedan {count} filas.",
   "table.rowRemovedAtOne": "Fila {row} eliminada, queda 1 fila.",
   "table.rowRemovedAtMany": "Fila {row} eliminada, quedan {count} filas.",
   "table.columnAddedOne": "Columna agregada, 1 columna.",
   "table.columnAdded": "Columna agregada, {count} columnas.",
-  "table.columnRemoved": "Columna eliminada, quedan {count} columnas.",
   "table.columnRemovedAtOne": "Columna {column} eliminada, queda 1 columna.",
   "table.columnRemovedAtMany":
     "Columna {column} eliminada, quedan {count} columnas.",
@@ -514,7 +511,7 @@ export const es: MailquiltLocale = {
   "field.menuLinks": "Enlaces",
   "field.menuLinks.add": "Agregar enlace",
   "field.menuLinks.description":
-    "En el orden en que se muestran. Cada uno puede ser una etiqueta de combinación, como {{shop_url}}. Un enlace sin etiqueta o sin URL se ve atenuado y no se envía.",
+    "Los enlaces vacíos permanecen ocultos y no se envían.",
   "field.menuLinks.item": "Enlace {position}",
   "field.paddingBottom": "Relleno inferior",
   "field.paddingLeft": "Relleno izquierdo",
@@ -527,7 +524,7 @@ export const es: MailquiltLocale = {
   "field.socialLinks.allAdded": "Ya se agregaron todas las redes.",
   "field.socialLinks.choose": "Elige una red",
   "field.socialLinks.description":
-    "Cada URL puede ser una etiqueta de combinación, como {{facebook_url}}. Un enlace sin URL se ve atenuado y no se envía.",
+    "Los enlaces vacíos permanecen ocultos y no se envían.",
   "field.socialUrl": "URL",
   "field.stackOnPhone": "Apilar columnas en teléfonos",
   "field.stackOnPhone.description":

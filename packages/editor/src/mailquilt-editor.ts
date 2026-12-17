@@ -1134,6 +1134,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     editingText: () => this.#selection.editingText,
     focusField: () => this.#focus.focusWhenRendered({ on: "linkField" }),
     focusText: () => this.#focus.focus({ on: "text" }),
+    isReadOnly: () => Boolean(this.readOnly),
     requestUpdate: () => this.requestUpdate(),
     view: () => this.#selection.selectedText,
   });
@@ -1822,7 +1823,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   #slashPlaceholder(): SlashPlaceholder | undefined {
-    if (!this.#simple || this.#mode !== "edit") {
+    if (!this.#simple || this.#mode !== "edit" || this.readOnly) {
       return undefined;
     }
     const email = this.#rendered;
@@ -2319,7 +2320,13 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       }
       this.#dismissRefusal(true);
     },
-    drafts: this.#drafts,
+    drafts: {
+      discard: (event) => {
+        if (!this.#customBlock.discardDraft(event)) {
+          this.#drafts.discard(event);
+        }
+      },
+    },
     editSelectedBlock: () => {
       if (this.readOnly) {
         return false;
@@ -2370,6 +2377,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         ? this.#check?.copyFailed !== undefined
         : this.#mode === "edit" && this.#refusal !== undefined),
     isDragging: () => this.#dragging?.isDragging() ?? false,
+    isReadOnly: () => Boolean(this.readOnly),
     linkForm: this.#linkForm,
     checking: () => this.#mode === "check",
     ownerDocument: () => this.ownerDocument,
@@ -3071,16 +3079,24 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   ): ApplyRemoteResult {
     const htmlEditor = this.#htmlEditor;
     if (htmlEditor) {
-      const result = htmlEditor.applyRemote(
-        operations as readonly HtmlOperation[]
-      );
-      if (result.ok && result.appliedCount > 0) {
+      let result: ApplyRemoteResult | undefined;
+      let listenerError: { error: unknown } | undefined;
+      try {
+        result = htmlEditor.applyRemote(operations as readonly HtmlOperation[]);
+      } catch (error) {
+        // Core notifies listeners only after applying >= 1 operation.
+        listenerError = { error };
+      }
+      if (listenerError || (result?.ok && result.appliedCount > 0)) {
         const doc = htmlEditor.getDocument();
         this.#htmlMode?.onDocumentChanged(doc, true);
         this.requestUpdate();
         this.#emitChange(doc);
       }
-      return result;
+      if (listenerError) {
+        throw listenerError.error;
+      }
+      return result as ApplyRemoteResult;
     }
     const editor = this.#editor;
     if (!editor) {
@@ -3090,12 +3106,22 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         reason: "<mailquilt-editor> has no document",
       };
     }
-    const result = editor.applyRemote(operations as readonly Operation[]);
-    if (result.ok && result.appliedCount > 0) {
+    let result: ApplyRemoteResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = editor.applyRemote(operations as readonly Operation[]);
+    } catch (error) {
+      // Core notifies listeners only after applying >= 1 operation.
+      listenerError = { error };
+    }
+    if (listenerError || (result?.ok && result.appliedCount > 0)) {
       this.requestUpdate();
       this.#emitChange(editor.getDocument());
     }
-    return result;
+    if (listenerError) {
+      throw listenerError.error;
+    }
+    return result as ApplyRemoteResult;
   }
 
   /**
@@ -3234,6 +3260,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#dragging = createDragging({
       acceptsFiles: () =>
         !this.readOnly && this.#mode === "edit" && Boolean(this.uploadImage),
+      isReadOnly: () => Boolean(this.readOnly),
       itemIds: (columnId) => {
         const email = this.#rendered;
         if (!email) {
@@ -3344,6 +3371,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#tooltips?.tooltips.destroy();
     this.#tooltips = undefined;
     this.#documentGeneration += 1;
+    this.#composerSubmitting = false;
+    this.#replySubmittingThreadId = undefined;
     this.#abortAssetUploads();
     this.#uploads.clear();
     this.#mediaLibrary?.clear();
@@ -3461,6 +3490,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#uploads.clear();
     this.#videos.clear();
     this.#drafts.clear();
+    this.#check?.setAppliedFix(undefined);
+    this.#selection.exitTextEditing();
     this.#barPanels.closePopover(false);
     this.#stylePanel.forget();
     this.#colorPicker.close(false);
@@ -3699,7 +3730,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
               // As on the Block: focus back in the text closes the link field.
               this.#linkForm.close();
               this.#ai?.closeRewrite(false);
-              this.#selection.onTextFocus(block.id);
+              if (this.readOnly) {
+                this.#selection.onBlockFocus(block.id);
+              } else {
+                this.#selection.onTextFocus(block.id);
+              }
             },
             onKeyAnswered: (event) => this.#keys.onTextKeyAnswered(event),
             onPickerKey: (event) => this.#keys.onPickerKey(event),
@@ -3710,7 +3745,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
                   slashMenu: {
                     allowedBlocks: () => this.#allowedBlocks,
                     customBlocks: () => this.#slashCustomBlocks(),
-                    enabled: () => this.#simple,
+                    enabled: () => this.#simple && !this.readOnly,
                     placeholder: () => this.#slashPlaceholder(),
                     text: this.#text,
                   },
@@ -3821,14 +3856,21 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   #emitLocalPresenceIfChanged() {
-    if (!(this.#editor || this.#htmlEditor)) {
+    const hasDocument = Boolean(this.#editor || this.#htmlEditor);
+    if (!hasDocument && this.#lastLocalPresence === undefined) {
       return;
     }
-    const next: LocalPresenceState = {
-      editing: this.#mode === "edit" && this.#selection.editingText,
-      mode: this.#mode,
-      target: this.#localPresenceTarget(),
-    };
+    const next: LocalPresenceState = hasDocument
+      ? {
+          editing: this.#mode === "edit" && this.#selection.editingText,
+          mode: this.#mode,
+          target: this.#localPresenceTarget(),
+        }
+      : {
+          editing: false,
+          mode: this.#mode,
+          target: { type: "email" },
+        };
     if (isSameLocalPresence(this.#lastLocalPresence, next)) {
       return;
     }
@@ -3843,10 +3885,15 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   #emitViewAndSelectionIfChanged() {
-    if (!(this.#editor || this.#htmlEditor)) {
+    const hasDocument = Boolean(this.#editor || this.#htmlEditor);
+    if (
+      !hasDocument &&
+      this.#lastSelectionKey === undefined &&
+      this.#lastViewState === undefined
+    ) {
       return;
     }
-    const selection = this.getSelection();
+    const selection = hasDocument ? this.getSelection() : null;
     const selKey = MailquiltEditor.#selectionKeyOf(selection);
     if (
       this.#lastSelectionKey !== undefined &&
@@ -3860,7 +3907,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           detail: { selection },
         })
       );
-    } else if (this.#lastSelectionKey === undefined) {
+    } else if (this.#lastSelectionKey === undefined && hasDocument) {
       this.#lastSelectionKey = selKey;
     }
 
@@ -3890,7 +3937,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           detail: nextView,
         })
       );
-    } else if (prev === undefined) {
+    } else if (prev === undefined && hasDocument) {
       this.#lastViewState = nextView;
     }
   }
@@ -3965,9 +4012,13 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   async #runThreadAction(threadId: string, action: () => Promise<void> | void) {
+    const generation = this.#documentGeneration;
     try {
       await action();
     } catch (error) {
+      if (generation !== this.#documentGeneration || !this.isConnected) {
+        return;
+      }
       this.#replyErrors.set(
         threadId,
         error instanceof Error && error.message
@@ -4120,21 +4171,30 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!handler || body.length === 0 || this.#composerSubmitting) {
       return;
     }
+    const generation = this.#documentGeneration;
     this.#composerSubmitting = true;
     this.#composerError = undefined;
     this.requestUpdate();
     try {
       await handler({ body, target: this.#currentComposerTarget() });
+      if (generation !== this.#documentGeneration || !this.isConnected) {
+        return;
+      }
       this.#composerText = "";
       this.#composerError = undefined;
     } catch (error) {
+      if (generation !== this.#documentGeneration || !this.isConnected) {
+        return;
+      }
       this.#composerError =
         error instanceof Error && error.message
           ? error.message
           : this.#text("collab.postFailed");
     } finally {
-      this.#composerSubmitting = false;
-      this.requestUpdate();
+      if (generation === this.#documentGeneration && this.isConnected) {
+        this.#composerSubmitting = false;
+        this.requestUpdate();
+      }
     }
   }
 
@@ -4144,14 +4204,21 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!handler || body.length === 0 || this.#replySubmittingThreadId) {
       return;
     }
+    const generation = this.#documentGeneration;
     this.#replySubmittingThreadId = threadId;
     this.#replyErrors.delete(threadId);
     this.requestUpdate();
     try {
       await handler({ body, threadId });
+      if (generation !== this.#documentGeneration || !this.isConnected) {
+        return;
+      }
       this.#replyDrafts.delete(threadId);
       this.#replyErrors.delete(threadId);
     } catch (error) {
+      if (generation !== this.#documentGeneration || !this.isConnected) {
+        return;
+      }
       this.#replyErrors.set(
         threadId,
         error instanceof Error && error.message
@@ -4159,8 +4226,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
           : this.#text("collab.postFailed")
       );
     } finally {
-      this.#replySubmittingThreadId = undefined;
-      this.requestUpdate();
+      if (generation === this.#documentGeneration && this.isConnected) {
+        this.#replySubmittingThreadId = undefined;
+        this.requestUpdate();
+      }
     }
   }
 
@@ -4476,7 +4545,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       phone: phone
         ? {
             menuOpen: this.#phoneSheet.open !== undefined,
-            typing: mode === "edit" && this.#selection.editingText,
+            typing:
+              !this.readOnly && mode === "edit" && this.#selection.editingText,
           }
         : undefined,
       phoneLocaleSection: phone
@@ -5158,7 +5228,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#checkFix?.fix(...args);
     },
     onUndoFix: () => {
-      if (!this.#check?.lastAppliedFix) {
+      if (this.readOnly || !this.#check?.lastAppliedFix) {
         return;
       }
       this.#check.setAppliedFix(undefined);
@@ -5188,11 +5258,18 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         if (next === null) {
           this.#plainTextSession += 1;
         }
-        const result = htmlEditor.apply(
-          { settings: { plainText: next }, type: "updateHtmlSettings" },
-          mergeOptions
-        );
-        if (!result.ok) {
+        let result: ApplyResult | undefined;
+        let listenerError: { error: unknown } | undefined;
+        try {
+          result = htmlEditor.apply(
+            { settings: { plainText: next }, type: "updateHtmlSettings" },
+            mergeOptions
+          );
+        } catch (error) {
+          // Core notifies listeners only after mutating the document.
+          listenerError = { error };
+        }
+        if (!listenerError && result && !result.ok) {
           return;
         }
         const doc = htmlEditor.getDocument();
@@ -5202,6 +5279,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.#emitChange(doc);
         if (next === null) {
           this.#announcements.say(this.#text("check.plainTextResetSaid"));
+        }
+        if (listenerError) {
+          throw listenerError.error;
         }
         return;
       }
@@ -5968,6 +6048,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   /** Executes a slash command item from Simple mode's inline `/` menu. */
   #executeSlashItem(index?: number): boolean {
+    if (this.readOnly) {
+      return false;
+    }
     const editor = this.#editor;
     const email = editor?.getDocument();
     const view = this.#selection.selectedText;
@@ -5975,6 +6058,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     const position = email && this.#editing.selectedBlock(email);
     if (!(
       editor &&
+      email &&
       view &&
       menu &&
       position &&
@@ -5997,17 +6081,52 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       );
       return true;
     }
+    return this.#applySlashBlockInsert({
+      block: position.block,
+      columnId: position.column.id,
+      editor,
+      email,
+      index: position.index,
+      item,
+      menu,
+      view,
+    });
+  }
+
+  #applySlashBlockInsert({
+    block,
+    columnId,
+    editor,
+    email,
+    index,
+    item,
+    menu,
+    view,
+  }: {
+    block: Extract<Block, { type: "text" }>;
+    columnId: string;
+    editor: InternalEditor;
+    email: BlocksDocument;
+    index: number;
+    item: Exclude<
+      NonNullable<ReturnType<TextBlockView["slashMenu"]>>["options"][number],
+      { kind: "list" }
+    >;
+    menu: NonNullable<ReturnType<TextBlockView["slashMenu"]>>;
+    view: TextBlockView;
+  }): boolean {
     const isCustom = item.kind === "custom";
     const customDef = isCustom
       ? this.#customBlockMap.get(item.customType)
       : undefined;
     const plan = planSlashBlockInsert({
-      block: position.block,
+      block,
       blockType: isCustom ? "custom" : item.id,
-      columnId: position.column.id,
+      columnId,
       doc: view.doc(),
       from: menu.from,
-      index: position.index,
+      index,
+      preserveExistingBlock: Boolean(this.#activeLocale),
       props: isCustom
         ? {
             customType: item.customType,
@@ -6016,8 +6135,17 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         : undefined,
       to: menu.to,
     });
-    const result = editor.applyAll(plan.commands);
-    if (!result.ok) {
+    const effectiveCommands = rewriteCommandsForLocale(
+      email,
+      this.#activeLocale,
+      plan.commands
+    );
+    const { listenerError, result } = this.#executeCommands(
+      editor,
+      effectiveCommands,
+      { bypassLocks: Boolean(this.canUnlock) }
+    );
+    if (!listenerError && result && !result.ok) {
       console.error(
         `<mailquilt-editor> rejected slash insert: ${result.reason}`
       );
@@ -6033,12 +6161,15 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#emitChange(nextEmail);
     this.#finishSlashBlockInsert(
       nextEmail,
-      position.column.id,
-      position.block.id,
+      columnId,
+      block.id,
       plan.insertedIndex,
       isCustom ? item.label : blockTypeName(item.id, this.#text)
     );
     this.requestUpdate();
+    if (listenerError) {
+      throw listenerError.error;
+    }
     return true;
   }
 
@@ -6406,6 +6537,36 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
   }
 
+  #reconcileRichTextBlockUpdate(
+    blockId: string,
+    content: RichTextDocument,
+    doc: BlocksDocument | undefined,
+    resolved: BlocksDocument | undefined,
+    isRemote: boolean
+  ) {
+    const view = this.#views.get(blockId);
+    if (isRemote && view?.managesRemoteSync) {
+      return;
+    }
+    const resolvedBlock = resolved
+      ? locate(resolved, blockId)?.block
+      : undefined;
+    const effectiveContent =
+      resolvedBlock && hasRichText(resolvedBlock)
+        ? resolvedBlock.props.content
+        : content;
+    const activeLocale = this.#activeLocale;
+    const overriddenByActiveLocale = Boolean(
+      activeLocale &&
+      doc?.translations?.[activeLocale]?.blocks?.[blockId]?.content !==
+        undefined
+    );
+    if (blockId === this.#selection.blockId && !overriddenByActiveLocale) {
+      this.#linkForm.close();
+    }
+    view?.setContent(effectiveContent);
+  }
+
   #reconcileTextViewsFromOperations(
     operations: Operation[],
     localBlockId: string | undefined,
@@ -6419,15 +6580,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       if (!isRemote) {
         this.#typingSession += 1;
       }
+      const doc = this.#activeLocale ? this.#editor?.getDocument() : undefined;
+      const resolved =
+        doc && this.#activeLocale
+          ? resolveDocumentLocale(doc, this.#activeLocale)
+          : undefined;
       for (const [blockId, content] of updates) {
-        const view = this.#views.get(blockId);
-        if (isRemote && view?.managesRemoteSync) {
-          continue;
-        }
-        if (blockId === this.#selection.blockId) {
-          this.#linkForm.close();
-        }
-        view?.setContent(content);
+        this.#reconcileRichTextBlockUpdate(
+          blockId,
+          content,
+          doc,
+          resolved,
+          isRemote
+        );
       }
     }
     if (operations.some((op) => op.type === "setTranslations")) {
@@ -6528,17 +6693,27 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#htmlEditSession += 1;
     }
     this.#lastTypedAt = now;
-    const result = htmlEditor.apply(
-      { html: nextHtml, type: "setHtml" },
-      { mergeKey: `html-doc:${this.#htmlEditSession}` }
-    );
-    if (!result.ok) {
+    let result: ApplyResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = htmlEditor.apply(
+        { html: nextHtml, type: "setHtml" },
+        { mergeKey: `html-doc:${this.#htmlEditSession}` }
+      );
+    } catch (error) {
+      // Core notifies listeners only after mutating the document.
+      listenerError = { error };
+    }
+    if (!listenerError && result && !result.ok) {
       return;
     }
     const doc = htmlEditor.getDocument();
     this.#htmlMode?.onDocumentChanged(doc);
     this.requestUpdate();
     this.#emitChange(doc);
+    if (listenerError) {
+      throw listenerError.error;
+    }
   }
 
   #applyHtmlSettings(settings: Partial<HtmlEmailSettings>) {
@@ -6547,23 +6722,42 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       return;
     }
     this.#htmlEditSession += 1;
-    const result = htmlEditor.apply({
-      settings,
-      type: "updateHtmlSettings",
-    });
-    if (!result.ok) {
+    let result: ApplyResult | undefined;
+    let listenerError: { error: unknown } | undefined;
+    try {
+      result = htmlEditor.apply({
+        settings,
+        type: "updateHtmlSettings",
+      });
+    } catch (error) {
+      // Core notifies listeners only after mutating the document.
+      listenerError = { error };
+    }
+    if (!listenerError && result && !result.ok) {
       return;
     }
     const doc = htmlEditor.getDocument();
     this.#htmlMode?.onDocumentChanged(doc, true);
     this.requestUpdate();
     this.#emitChange(doc);
+    if (listenerError) {
+      throw listenerError.error;
+    }
   }
 
   #stepHistory(step: "redo" | "undo"): boolean {
     const htmlEditor = this.#htmlEditor;
     if (htmlEditor) {
-      if (!htmlEditor[step]()) {
+      let stepped = false;
+      let listenerError: { error: unknown } | undefined;
+      try {
+        stepped = htmlEditor[step]();
+      } catch (error) {
+        // Core notifies listeners only after popping and applying a step.
+        stepped = true;
+        listenerError = { error };
+      }
+      if (!stepped) {
         return false;
       }
       this.#htmlEditSession += 1;
@@ -6571,6 +6765,9 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       this.#htmlMode?.onDocumentChanged(doc, true);
       this.requestUpdate();
       this.#emitChange(doc);
+      if (listenerError) {
+        throw listenerError.error;
+      }
       return true;
     }
     const editor = this.#editor;
@@ -6630,6 +6827,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#customBlock.clear();
     this.#backgroundImage.clear();
     this.#closeOverlays("reset");
+    this.#activeThreadId = undefined;
+    this.#composerText = "";
+    this.#composerWholeEmail = false;
+    this.#composerSubmitting = false;
+    this.#composerError = undefined;
+    this.#replyDrafts.clear();
+    this.#replyErrors.clear();
+    this.#replySubmittingThreadId = undefined;
     this.#activeLocale = undefined;
     this.#localeMenuOpen = false;
     this.#mergeTagFallback = "";

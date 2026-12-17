@@ -1303,21 +1303,25 @@ export const renderRowsSheet = (
                             `
                           : nothing
                       }
-                      ${move("up")} ${move("down")}
+                      ${api.readOnly ? nothing : html`${move("up")} ${move("down")}`}
                     </li>
                   `;
                 }
               )}
             </ol>`
       }
-      <button
-        class="text-button rows-sheet-add"
-        data-action="add-row"
-        type="button"
-        @click=${({ detail }: MouseEvent) => events.addRow(detail === 0)}
-      >
-        ${ICONS.plus}${text("rows.add")}
-      </button>
+      ${
+        api.readOnly
+          ? nothing
+          : html`<button
+              class="text-button rows-sheet-add"
+              data-action="add-row"
+              type="button"
+              @click=${({ detail }: MouseEvent) => events.addRow(detail === 0)}
+            >
+              ${ICONS.plus}${text("rows.add")}
+            </button>`
+      }
     `,
     className: "rows-sheet",
     head: renderSheetHead(

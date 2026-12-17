@@ -86,7 +86,6 @@ export const ar: MailquiltLocale = {
     "اضغط {editText} لتعديل النص، و{backToBlock} للعودة. داخل النص، اضغط {formatBar} للوصول إلى التنسيق. اضغط {selectBlock} لتحديد مكوّن آخر، و{moveBlock} لنقل هذا المكوّن.",
   "canvas.blockKeysNoText":
     "اضغط {selectBlock} لتحديد مكوّن آخر، و{moveBlock} لنقل هذا المكوّن.",
-  "canvas.tapBlock": "اضغط على مكوّن لتعديله",
 
   // What Blocks show on the Canvas before they have content.
   "image.uploading": "جارٍ الرفع…",
@@ -163,12 +162,10 @@ export const ar: MailquiltLocale = {
   "table.cellActions": "صفوف وأعمدة الجدول",
   "table.rowAddedOne": "تمت إضافة صف، صف واحد.",
   "table.rowAdded": "تمت إضافة صف، {count} صفوف.",
-  "table.rowRemoved": "تم حذف الصف، تبقّى {count} صفوف.",
   "table.rowRemovedAtOne": "تم حذف الصف {row}، تبقّى صف واحد.",
   "table.rowRemovedAtMany": "تم حذف الصف {row}، تبقّى {count} صفوف.",
   "table.columnAddedOne": "تمت إضافة عمود، عمود واحد.",
   "table.columnAdded": "تمت إضافة عمود، {count} أعمدة.",
-  "table.columnRemoved": "تم حذف العمود، تبقّى {count} أعمدة.",
   "table.columnRemovedAtOne": "تم حذف العمود {column}، تبقّى عمود واحد.",
   "table.columnRemovedAtMany": "تم حذف العمود {column}، تبقّى {count} أعمدة.",
   "bgImage.label": "صورة الخلفية",
@@ -505,8 +502,7 @@ export const ar: MailquiltLocale = {
   "field.menuLabel": "التسمية",
   "field.menuLinks": "الروابط",
   "field.menuLinks.add": "إضافة رابط",
-  "field.menuLinks.description":
-    "بالترتيب الذي تظهر به. يمكن أن يكون كل رابط وسم دمج مثل {{shop_url}}. الرابط بدون تسمية أو عنوان URL يظهر باهتًا ولا يُرسل.",
+  "field.menuLinks.description": "الروابط الفارغة تبقى مخفية ولا تُرسل.",
   "field.menuLinks.item": "الرابط {position}",
   "field.paddingBottom": "الحشوة السفلية",
   "field.paddingLeft": "الحشوة اليسرى",
@@ -518,8 +514,7 @@ export const ar: MailquiltLocale = {
   "field.socialLinks": "الروابط",
   "field.socialLinks.allAdded": "تمت إضافة جميع الشبكات.",
   "field.socialLinks.choose": "اختر شبكة",
-  "field.socialLinks.description":
-    "يمكن أن يكون كل عنوان URL وسم دمج مثل {{facebook_url}}. الرابط بدون عنوان URL يظهر باهتًا ولا يُرسل.",
+  "field.socialLinks.description": "الروابط الفارغة تبقى مخفية ولا تُرسل.",
   "field.socialUrl": "عنوان URL",
   "field.stackOnPhone": "تكديس الأعمدة على الهواتف",
   "field.stackOnPhone.description":

@@ -86,7 +86,6 @@ export const he: MailquiltLocale = {
     "לחצו על {editText} לעריכת הטקסט, ועל {backToBlock} לחזרה. בתוך הטקסט, לחצו על {formatBar} לסרגל העיצוב. לחצו על {selectBlock} לבחירת בלוק אחר, ועל {moveBlock} להזזת בלוק זה.",
   "canvas.blockKeysNoText":
     "לחצו על {selectBlock} לבחירת בלוק אחר, ועל {moveBlock} להזזת בלוק זה.",
-  "canvas.tapBlock": "הקישו על בלוק כדי לערוך אותו",
 
   // What Blocks show on the Canvas before they have content.
   "image.uploading": "מעלה…",
@@ -160,12 +159,10 @@ export const he: MailquiltLocale = {
   "table.cellActions": "שורות ועמודות בטבלה",
   "table.rowAddedOne": "נוספה שורה, שורה אחת.",
   "table.rowAdded": "נוספה שורה, {count} שורות.",
-  "table.rowRemoved": "שורה נמחקה, נותרו {count} שורות.",
   "table.rowRemovedAtOne": "שורה {row} נמחקה, נותרה שורה אחת.",
   "table.rowRemovedAtMany": "שורה {row} נמחקה, נותרו {count} שורות.",
   "table.columnAddedOne": "נוספה עמודה, עמודה אחת.",
   "table.columnAdded": "נוספה עמודה, {count} עמודות.",
-  "table.columnRemoved": "עמודה נמחקה, נותרו {count} עמודות.",
   "table.columnRemovedAtOne": "עמודה {column} נמחקה, נותרה עמודה אחת.",
   "table.columnRemovedAtMany": "עמודה {column} נמחקה, נותרו {count} עמודות.",
   "bgImage.label": "תמונת רקע",
@@ -297,6 +294,7 @@ export const he: MailquiltLocale = {
   "more.blockPlace": "שורה {row}, עמודה {column}",
   "more.columns": "{count} עמודות",
   "more.columns.one": "עמודה {count}",
+  "more.columns.two": "שתי עמודות ({count})",
   "more.columnOf": "בשורה {row}",
   "more.box": "תיבה",
   "more.showOn": "הצגה ב-",
@@ -497,8 +495,7 @@ export const he: MailquiltLocale = {
   "field.menuLabel": "תווית",
   "field.menuLinks": "קישורים",
   "field.menuLinks.add": "הוספת קישור",
-  "field.menuLinks.description":
-    "בסדר שבו הם מוצגים. כל קישור יכול להיות תג מיזוג כגון {{shop_url}}. קישור ללא תווית או כתובת URL מוצג עמום ולא נשלח.",
+  "field.menuLinks.description": "קישורים ריקים נשארים מוסתרים ולא נשלחים.",
   "field.menuLinks.item": "קישור {position}",
   "field.paddingBottom": "ריווח פנימי תחתון",
   "field.paddingLeft": "ריווח פנימי שמאלי",
@@ -510,8 +507,7 @@ export const he: MailquiltLocale = {
   "field.socialLinks": "קישורים",
   "field.socialLinks.allAdded": "כל הרשתות נוספו.",
   "field.socialLinks.choose": "בחירת רשת",
-  "field.socialLinks.description":
-    "כל כתובת URL יכולה להיות תג מיזוג כגון {{facebook_url}}. קישור ללא כתובת URL מוצג עמום ולא נשלח.",
+  "field.socialLinks.description": "קישורים ריקים נשארים מוסתרים ולא נשלחים.",
   "field.socialUrl": "כתובת URL",
   "field.stackOnPhone": "ערימת עמודות בניידים",
   "field.stackOnPhone.description":
@@ -727,8 +723,10 @@ export const he: MailquiltLocale = {
   "check.toFixOne": "בעיה 1 לתיקון.",
   "check.toFixMany": "{count} בעיות לתיקון.",
   "check.toFixMany.one": "בעיה {count} לתיקון.",
+  "check.toFixMany.two": "שתי בעיות ({count}) לתיקון.",
   "check.allPassed": "{count} בדיקות עברו.",
   "check.allPassed.one": "בדיקה {count} עברה.",
+  "check.allPassed.two": "שתי בדיקות ({count}) עברו.",
   "check.cantCheck": "לא ניתן לבדוק את האימייל.",
   "check.ready": "מוכן לייצוא",
   "check.readyText":
@@ -741,6 +739,7 @@ export const he: MailquiltLocale = {
   "check.fixSaid": "{title}. {why}",
   "check.tabCount": "{count} לתיקון",
   "check.tabCount.one": "{count} לתיקון",
+  "check.tabCount.two": "{count} לתיקון",
   "check.sendTest": "שליחת בדיקה",
   "check.sendingTest": "שולח…",
   "check.testWaits": "המתינו לסיום הבדיקה",

@@ -1423,7 +1423,9 @@ const renderBlockOverlays = (
   }
   return html`
     ${
-      rich && api.editingText && !api.slashMenu ? renderFormatBar(api) : nothing
+      !api.readOnly && rich && api.editingText && !api.slashMenu
+        ? renderFormatBar(api)
+        : nothing
     }
     ${rich ? renderMergeTagPicker(api) : nothing}
     ${rich && api.simple ? renderSlashMenu(api) : nothing}

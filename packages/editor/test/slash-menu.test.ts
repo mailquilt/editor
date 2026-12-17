@@ -404,4 +404,66 @@ describe(planSlashBlockInsert, () => {
       types: ["text"],
     });
   });
+
+  it("preserves the existing Text Block without deleting or splitting translated copy when preserveExistingBlock is true", () => {
+    // 1. Empty translated view does not emit removeBlock (which would delete primary-locale text).
+    const emptyDoc = docWith(paragraph("/button"));
+    const emptyEditor = emailWithTextBlock(emptyDoc);
+    const emptyBlock = emptyEditor.getDocument().rows[0]?.columns[0]?.blocks[0];
+    if (emptyBlock?.type !== "text") {
+      throw new Error("Expected text block");
+    }
+    const emptyPlan = planSlashBlockInsert({
+      block: emptyBlock,
+      blockType: "button",
+      columnId: "col-1",
+      doc: emptyDoc,
+      from: 1,
+      index: 0,
+      preserveExistingBlock: true,
+      to: 8,
+    });
+
+    // 2. Multi-paragraph translated split keeps both paragraphs on the existing block instead of inserting a trailing primary Text Block.
+    const splitDoc = docWith(
+      paragraph("Bonjour"),
+      paragraph("/button"),
+      paragraph("Au revoir")
+    );
+    const splitEditor = emailWithTextBlock(splitDoc);
+    const splitBlock = splitEditor.getDocument().rows[0]?.columns[0]?.blocks[0];
+    if (splitBlock?.type !== "text") {
+      throw new Error("Expected text block");
+    }
+    const splitFrom = splitDoc.child(0).nodeSize + 1;
+    const splitPlan = planSlashBlockInsert({
+      block: splitBlock,
+      blockType: "button",
+      columnId: "col-1",
+      doc: splitDoc,
+      from: splitFrom,
+      index: 0,
+      preserveExistingBlock: true,
+      to: splitFrom + 7,
+    });
+
+    expect(splitEditor.applyAll(splitPlan.commands).ok).toBe(true);
+    const splitBlocks =
+      splitEditor.getDocument().rows[0]?.columns[0]?.blocks ?? [];
+    expect({
+      emptyCommandTypes: emptyPlan.commands.map((cmd) => cmd.type),
+      emptyInsertedIndex: emptyPlan.insertedIndex,
+      splitCommandTypes: splitPlan.commands.map((cmd) => cmd.type),
+      splitInsertedIndex: splitPlan.insertedIndex,
+      splitParagraphs: plainParagraphsOf(splitBlocks[0]),
+      splitTypes: splitBlocks.map((entry) => entry.type),
+    }).toStrictEqual({
+      emptyCommandTypes: ["updateBlockProps", "insertBlock"],
+      emptyInsertedIndex: 1,
+      splitCommandTypes: ["updateBlockProps", "insertBlock"],
+      splitInsertedIndex: 1,
+      splitParagraphs: ["Bonjour", "Au revoir"],
+      splitTypes: ["text", "button"],
+    });
+  });
 });

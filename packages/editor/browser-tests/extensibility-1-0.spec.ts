@@ -653,4 +653,383 @@ test.describe("1.0.0 extensibility, imperative controls, readOnly, hideTopBar, s
       panel.locator('[data-problem-code="brand-color"] button')
     ).toHaveCount(0);
   });
+
+  test("preserves translations on slash insert and remote primary edits, keeps Check preview links in-frame, scopes Custom Block draft Escape, keeps UI synced on subscriber error, clears events on value=null, and keeps phone readOnly dock tabbable", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+
+    // 1. Remote primary edit while viewing a translation keeps the translated TextBlockView intact,
+    // and Simple-mode `/` slash insert updates only the active translation.
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.availableLocales = [
+        { code: "en", label: "English" },
+        { code: "fr", label: "Français" },
+      ];
+      editor.preset = "simple";
+      editor.value = {
+        kind: "blocks",
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "t1",
+                    props: {
+                      content: {
+                        content: [
+                          {
+                            content: [{ text: "Hello English", type: "text" }],
+                            type: "paragraph",
+                          },
+                        ],
+                        type: "doc",
+                      },
+                    },
+                    type: "text",
+                  },
+                ],
+                id: "c1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "r1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          language: "en",
+          width: 600,
+        },
+        translations: {
+          fr: {
+            blocks: {
+              t1: {
+                content: {
+                  content: [
+                    {
+                      content: [{ text: "Bonjour", type: "text" }],
+                      type: "paragraph",
+                    },
+                  ],
+                  type: "doc",
+                },
+              },
+            },
+          },
+        },
+        version: 7,
+      };
+      await editor.updateComplete;
+      editor.setLocale("fr");
+      await editor.updateComplete;
+      const remoteResult = editor.applyRemote([
+        {
+          blockId: "t1",
+          previousProps: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Hello English", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          props: {
+            content: {
+              content: [
+                {
+                  content: [{ text: "Updated English", type: "text" }],
+                  type: "paragraph",
+                },
+              ],
+              type: "doc",
+            },
+          },
+          type: "setProps",
+        },
+      ]);
+      if (!remoteResult.ok) {
+        throw new Error(remoteResult.reason);
+      }
+      await editor.updateComplete;
+    });
+    await expect(textBlock(page).first()).toHaveText("Bonjour");
+
+    // Type `/button` + Enter inside the French view -> primary English stays "Updated English"
+    await textBlock(page).first().click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" /button");
+    await expect(canvas(page).getByTestId("slash-menu")).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("latest-document")).toContainText('"button"');
+    const afterSlash = await canvas(page).evaluate((el) => {
+      const val = (el as MailquiltEditor).value as {
+        rows: {
+          columns: {
+            blocks: {
+              props: {
+                content?: { content: { content?: { text?: string }[] }[] };
+              };
+              type: string;
+            }[];
+          }[];
+        }[];
+        translations?: {
+          fr?: {
+            blocks?: Record<
+              string,
+              { content?: { content: { content?: { text?: string }[] }[] } }
+            >;
+          };
+        };
+      };
+      return {
+        blockTypes: val.rows[0]?.columns[0]?.blocks.map((b) => b.type),
+        enText:
+          val.rows[0]?.columns[0]?.blocks[0]?.props.content?.content[0]
+            ?.content?.[0]?.text,
+        frText:
+          val.translations?.fr?.blocks?.t1?.content?.content[0]?.content?.[0]
+            ?.text,
+      };
+    });
+    expect(afterSlash).toStrictEqual({
+      blockTypes: ["text", "button"],
+      enText: "Updated English",
+      frText: "Bonjour",
+    });
+
+    // 2. Check Mode inbox preview iframe keeps href intact and prevents in-frame navigation on click.
+    await setValue(page, {
+      kind: "blocks",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "h1",
+                  props: {
+                    html: '<p><a href="https://example.com/check-link">Check Link</a></p>',
+                  },
+                  type: "html",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+      settings: {
+        backgroundColor: "#ffffff",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        language: "en",
+        preheader: "Preview",
+        width: 600,
+      },
+      version: 7,
+    });
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.preset = "studio";
+      editor.setLocale(undefined);
+      editor.allowHtmlBlock = true;
+      editor.setMode("check");
+      await editor.updateComplete;
+    });
+    const inboxLink = canvas(page)
+      .locator("iframe.inbox-email")
+      .first()
+      .contentFrame()
+      .getByRole("link", { name: "Check Link" });
+    await expect(inboxLink).toHaveAttribute(
+      "href",
+      "https://example.com/check-link"
+    );
+    await inboxLink.click();
+    await expect(inboxLink).toBeVisible();
+
+    // 3. Subscriber exception in applyRemote() still emits mq-change, and value = null emits cleared events.
+    const eventCheck = await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.setMode("edit");
+      await editor.updateComplete;
+      editor.select({ blockId: "h1" });
+      await editor.updateComplete;
+
+      let changeCount = 0;
+      let clearedSelection: unknown = "unset";
+      let clearedPresence: unknown = "unset";
+      editor.addEventListener("mq-change", () => {
+        changeCount += 1;
+      });
+      editor.addEventListener("mq-selection-change", (event) => {
+        clearedSelection = (event as CustomEvent).detail.selection;
+      });
+      editor.addEventListener("mq-presence", (event) => {
+        clearedPresence = (event as CustomEvent).detail.target;
+      });
+      const unsub = editor.subscribeOperations(() => {
+        throw new Error("subscriber boom");
+      });
+      let threw = false;
+      try {
+        editor.applyRemote([
+          {
+            blockId: "h1",
+            previousProps: {
+              html: '<p><a href="https://example.com/check-link">Check Link</a></p>',
+            },
+            props: { html: "<p>Remote updated</p>" },
+            type: "setProps",
+          },
+        ]);
+      } catch {
+        threw = true;
+      }
+      unsub();
+      editor.value = null;
+      await editor.updateComplete;
+      return { changeCount, clearedPresence, clearedSelection, threw };
+    });
+    expect(eventCheck).toStrictEqual({
+      changeCount: 1,
+      clearedPresence: { type: "email" },
+      clearedSelection: null,
+      threw: true,
+    });
+
+    // 4. Phone readOnly Selection Dock keeps the pill keyboard-tabbable.
+    await page.setViewportSize({ height: 800, width: 390 });
+    await setValue(page, {
+      kind: "blocks",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "ro-t1",
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [{ text: "Read only", type: "text" }],
+                          type: "paragraph",
+                        },
+                      ],
+                      type: "doc",
+                    },
+                  },
+                  type: "text",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+      settings: {
+        backgroundColor: "#ffffff",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        width: 600,
+      },
+      version: 7,
+    });
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.readOnly = true;
+      await editor.updateComplete;
+    });
+    await expect(canvas(page).locator(".phone-dock-add")).toHaveCount(0);
+    await expect(canvas(page).locator(".phone-dock-pill")).toHaveAttribute(
+      "tabindex",
+      "0"
+    );
+
+    // 5. Custom Block Inspector input omits data-place="settingsDraft" while clean, sets it on draft, and reverts on Escape.
+    await page.setViewportSize({ height: 800, width: 1280 });
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.readOnly = false;
+      editor.customBlocks = [
+        {
+          defaults: { heading: "Initial title" },
+          fields: [{ key: "heading", label: "Card heading", type: "text" }],
+          label: "Promo Card",
+          renderHtml: (data: Record<string, unknown>) =>
+            `<p>${String(data.heading ?? "")}</p>`,
+          type: "promo-card",
+        },
+      ];
+      await editor.updateComplete;
+    });
+    await setValue(page, {
+      kind: "blocks",
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "cb-1",
+                  props: {
+                    customType: "promo-card",
+                    data: { heading: "Initial title" },
+                  },
+                  type: "custom",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ],
+      settings: {
+        backgroundColor: "#ffffff",
+        fontFamily: "Arial, Helvetica, sans-serif",
+        width: 600,
+      },
+      version: 7,
+    });
+    await canvas(page).evaluate(async (el) => {
+      const editor = el as MailquiltEditor;
+      editor.select({ blockId: "cb-1" });
+      await editor.updateComplete;
+    });
+    const customInput = canvas(page).getByLabel("Card heading");
+    await expect(customInput).not.toHaveAttribute(
+      "data-place",
+      "settingsDraft"
+    );
+    await customInput.focus();
+    await page.keyboard.type(" draft");
+    await expect(customInput).toHaveAttribute("data-place", "settingsDraft");
+    await page.keyboard.press("Escape");
+    await expect(customInput).toHaveValue("Initial title");
+    await expect(customInput).not.toHaveAttribute(
+      "data-place",
+      "settingsDraft"
+    );
+  });
 });

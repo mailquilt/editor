@@ -88,7 +88,6 @@ export const ptBR: MailquiltLocale = {
     "Pressione {editText} para editar o texto e {backToBlock} para voltar. No texto, pressione {formatBar} para acessar a formatação. Pressione {selectBlock} para selecionar outro bloco e {moveBlock} para mover este.",
   "canvas.blockKeysNoText":
     "Pressione {selectBlock} para selecionar outro bloco e {moveBlock} para mover este.",
-  "canvas.tapBlock": "Toque em um bloco para editar",
 
   // Estados vazios e controles internos dos blocos.
   "image.uploading": "Enviando…",
@@ -166,12 +165,10 @@ export const ptBR: MailquiltLocale = {
   "table.cellActions": "Linhas e colunas da tabela",
   "table.rowAddedOne": "Linha adicionada, 1 linha.",
   "table.rowAdded": "Linha adicionada, {count} linhas.",
-  "table.rowRemoved": "Linha excluída, restam {count} linhas.",
   "table.rowRemovedAtOne": "Linha {row} excluída, resta 1 linha.",
   "table.rowRemovedAtMany": "Linha {row} excluída, restam {count} linhas.",
   "table.columnAddedOne": "Coluna adicionada, 1 coluna.",
   "table.columnAdded": "Coluna adicionada, {count} colunas.",
-  "table.columnRemoved": "Coluna excluída, restam {count} colunas.",
   "table.columnRemovedAtOne": "Coluna {column} excluída, resta 1 coluna.",
   "table.columnRemovedAtMany":
     "Coluna {column} excluída, restam {count} colunas.",
@@ -513,7 +510,7 @@ export const ptBR: MailquiltLocale = {
   "field.menuLinks": "Links",
   "field.menuLinks.add": "Adicionar link",
   "field.menuLinks.description":
-    "Na ordem em que aparecem. Cada um pode ser uma tag de mesclagem, como {{shop_url}}. Links sem rótulo ou URL aparecem esmaecidos e não são enviados.",
+    "Links vazios permanecem ocultos e não são enviados.",
   "field.menuLinks.item": "Link {position}",
   "field.paddingBottom": "Espaçamento inferior",
   "field.paddingLeft": "Espaçamento esquerdo",
@@ -526,7 +523,7 @@ export const ptBR: MailquiltLocale = {
   "field.socialLinks.allAdded": "Todas as redes foram adicionadas.",
   "field.socialLinks.choose": "Escolha uma rede",
   "field.socialLinks.description":
-    "Cada URL pode ser uma tag de mesclagem, como {{facebook_url}}. Links sem URL aparecem esmaecidos e não são enviados.",
+    "Links vazios permanecem ocultos e não são enviados.",
   "field.socialUrl": "URL",
   "field.stackOnPhone": "Empilhar colunas no celular",
   "field.stackOnPhone.description":

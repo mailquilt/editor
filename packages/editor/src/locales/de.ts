@@ -87,7 +87,6 @@ export const de: MailquiltLocale = {
     "Drücken Sie {editText}, um den Text zu bearbeiten, und {backToBlock}, um zurückzukehren. Drücken Sie im Text {formatBar} für die Formatierung. Drücken Sie {selectBlock}, um einen anderen Block auszuwählen, und {moveBlock}, um diesen zu verschieben.",
   "canvas.blockKeysNoText":
     "Drücken Sie {selectBlock}, um einen anderen Block auszuwählen, und {moveBlock}, um diesen zu verschieben.",
-  "canvas.tapBlock": "Tippen Sie auf einen Block, um ihn zu bearbeiten",
 
   // What Blocks show on the Canvas before they have content.
   "image.uploading": "Wird hochgeladen…",
@@ -165,12 +164,10 @@ export const de: MailquiltLocale = {
   "table.cellActions": "Tabellenzeilen und -spalten",
   "table.rowAddedOne": "Zeile hinzugefügt, 1 Zeile.",
   "table.rowAdded": "Zeile hinzugefügt, {count} Zeilen.",
-  "table.rowRemoved": "Zeile gelöscht, {count} Zeilen übrig.",
   "table.rowRemovedAtOne": "Zeile {row} gelöscht, 1 Zeile übrig.",
   "table.rowRemovedAtMany": "Zeile {row} gelöscht, {count} Zeilen übrig.",
   "table.columnAddedOne": "Spalte hinzugefügt, 1 Spalte.",
   "table.columnAdded": "Spalte hinzugefügt, {count} Spalten.",
-  "table.columnRemoved": "Spalte gelöscht, {count} Spalten übrig.",
   "table.columnRemovedAtOne": "Spalte {column} gelöscht, 1 Spalte übrig.",
   "table.columnRemovedAtMany":
     "Spalte {column} gelöscht, {count} Spalten übrig.",
@@ -516,7 +513,7 @@ export const de: MailquiltLocale = {
   "field.menuLinks": "Links",
   "field.menuLinks.add": "Link hinzufügen",
   "field.menuLinks.description":
-    "In der angezeigten Reihenfolge. Jeder Link kann ein Merge-Tag wie {{shop_url}} sein. Ein Link ohne Beschriftung oder URL wird ausgegraut angezeigt und nicht mitgesendet.",
+    "Leere Links bleiben ausgeblendet und werden nicht mitgesendet.",
   "field.menuLinks.item": "Link {position}",
   "field.paddingBottom": "Innenabstand unten",
   "field.paddingLeft": "Innenabstand links",
@@ -529,7 +526,7 @@ export const de: MailquiltLocale = {
   "field.socialLinks.allAdded": "Alle Netzwerke wurden hinzugefügt.",
   "field.socialLinks.choose": "Netzwerk auswählen",
   "field.socialLinks.description":
-    "Jede URL kann ein Merge-Tag wie {{facebook_url}} sein. Ein Link ohne URL wird ausgegraut angezeigt und nicht mitgesendet.",
+    "Leere Links bleiben ausgeblendet und werden nicht mitgesendet.",
   "field.socialUrl": "URL",
   "field.stackOnPhone": "Spalten auf Mobilgeräten stapeln",
   "field.stackOnPhone.description":

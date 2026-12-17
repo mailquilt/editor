@@ -49,24 +49,67 @@ const CSS_NUMBER_OR_COLOR_RE =
 const EDITOR_CSS = `.mq-ce{background:var(--_mq-cm-bg);color:var(--mq-color-text);direction:ltr;display:flex;font-family:var(--_mq-font-family-code);font-size:var(--_mq-cm-font-size,12.5px);height:100%;line-height:1.7;overflow:hidden;position:relative;width:100%}.mq-ce-gutter{background:var(--_mq-cm-gutter);border-inline-end:1px solid var(--mq-color-border);box-sizing:border-box;color:var(--_mq-cm-gutter-text);flex:none;font-variant-numeric:tabular-nums;min-width:40px;overflow:hidden;padding:12px 10px 12px 8px;text-align:end;user-select:none}.mq-ce-ln{box-sizing:border-box;line-height:1.7;margin:0 -10px 0 -8px;min-height:1.7em;padding:0 10px 0 8px}.mq-ce-ln[data-active]{background:var(--_mq-cm-active-line);color:var(--mq-color-text-muted)}.mq-ce-pane{flex:1 1 auto;height:100%;min-width:0;overflow:hidden;position:relative}.mq-ce-pre,.mq-ce-input{border:0;box-sizing:border-box;font:inherit;letter-spacing:normal;line-height:1.7;margin:0;padding:12px 14px;tab-size:2;word-spacing:normal}.mq-ce[data-wrap="true"] .mq-ce-pre,.mq-ce[data-wrap="true"] .mq-ce-input{overflow-wrap:anywhere;white-space:pre-wrap;word-break:normal}.mq-ce[data-wrap="false"] .mq-ce-pre,.mq-ce[data-wrap="false"] .mq-ce-input{overflow-wrap:normal;white-space:pre}.mq-ce-pre{height:100%;inset:0;overflow:hidden;pointer-events:none;position:absolute;width:100%}.mq-ce-line{margin:0 -14px;min-height:1.7em;padding:0 14px}.mq-ce-line[data-active]{background:var(--_mq-cm-active-line)}.mq-ce-input{background:transparent;caret-color:var(--mq-color-text);color:var(--mq-color-text);display:block;height:100%;outline:none;overflow:auto;position:relative;resize:none;-webkit-text-fill-color:transparent;width:100%}.mq-ce-input::selection{background:color-mix(in srgb,var(--mq-color-accent) 26%,transparent);-webkit-text-fill-color:transparent}.mq-ce-input::placeholder{color:var(--mq-color-text-muted);opacity:1;-webkit-text-fill-color:var(--mq-color-text-muted)}.mq-hl-t{color:var(--_mq-cm-tag)}.mq-hl-a{color:var(--_mq-cm-attr)}.mq-hl-s{color:var(--_mq-cm-str)}.mq-hl-c{color:var(--_mq-cm-cmt);font-style:italic}.mq-hl-p{color:var(--_mq-cm-punct)}.mq-hl-m{background:var(--_mq-cm-merge-bg);border-radius:3px;color:var(--_mq-cm-merge-fg)}`;
 
 const adoptedRoots = new WeakSet<Document | ShadowRoot>();
-let sharedSheet: CSSStyleSheet | undefined;
+const sharedSheets = new WeakMap<Document, CSSStyleSheet>();
+
+const getSharedSheet = (doc: Document): CSSStyleSheet | undefined => {
+  const cached = sharedSheets.get(doc);
+  if (cached) {
+    return cached;
+  }
+  const SheetCtor =
+    doc.defaultView?.CSSStyleSheet ??
+    (typeof CSSStyleSheet === "undefined" ? undefined : CSSStyleSheet);
+  if (
+    typeof SheetCtor !== "function" ||
+    typeof SheetCtor.prototype.replaceSync !== "function"
+  ) {
+    return undefined;
+  }
+  try {
+    const sheet = new SheetCtor();
+    sheet.replaceSync(EDITOR_CSS);
+    sharedSheets.set(doc, sheet);
+    return sheet;
+  } catch {
+    return undefined;
+  }
+};
 
 const ensureStylesheet = (parent: HTMLElement) => {
   const root = parent.getRootNode();
-  if (
-    !(root instanceof ShadowRoot || root instanceof Document) ||
-    adoptedRoots.has(root)
-  ) {
+  const doc = parent.ownerDocument;
+  // Match structurally so ShadowRoots and Documents inside same-origin iframes work.
+  const isDocOrShadow =
+    root === doc ||
+    (typeof root === "object" &&
+      root !== null &&
+      "host" in root &&
+      (root as Node).nodeType === 11);
+  if (!isDocOrShadow || adoptedRoots.has(root as Document | ShadowRoot)) {
     return;
   }
-  if (!sharedSheet && typeof CSSStyleSheet !== "undefined") {
-    sharedSheet = new CSSStyleSheet();
-    sharedSheet.replaceSync(EDITOR_CSS);
+  const targetRoot = root as Document | ShadowRoot;
+  const sheet = getSharedSheet(doc);
+  if (sheet && "adoptedStyleSheets" in targetRoot) {
+    try {
+      targetRoot.adoptedStyleSheets = [...targetRoot.adoptedStyleSheets, sheet];
+      adoptedRoots.add(targetRoot);
+      return;
+    } catch {
+      // Fall back to an inline <style> element if adoption is rejected.
+    }
   }
-  if (sharedSheet && "adoptedStyleSheets" in root) {
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, sharedSheet];
-    adoptedRoots.add(root);
+  const style = doc.createElement("style");
+  style.textContent = EDITOR_CSS;
+  if (targetRoot === doc) {
+    doc.head?.append(style);
+  } else if (
+    "append" in targetRoot &&
+    typeof targetRoot.append === "function"
+  ) {
+    targetRoot.append(style);
   }
+  adoptedRoots.add(targetRoot);
 };
 
 const escapeHtml = (text: string): string =>

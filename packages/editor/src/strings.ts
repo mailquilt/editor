@@ -105,8 +105,6 @@ export const STRINGS = {
     "Press {editText} to edit the text, and {backToBlock} to come back. In the text, press {formatBar} to reach its formatting. Press {selectBlock} to select another Block, and {moveBlock} to move this one.",
   "canvas.blockKeysNoText":
     "Press {selectBlock} to select another Block, and {moveBlock} to move this one.",
-  /** On a phone, in the Selection bar with nothing selected. */
-  "canvas.tapBlock": "Tap a Block to change it",
 
   // What Blocks show on the Canvas before they have content.
   "image.uploading": "Uploading…",
@@ -180,12 +178,10 @@ export const STRINGS = {
   "table.cellActions": "Table rows and columns",
   "table.rowAddedOne": "Row added, 1 row.",
   "table.rowAdded": "Row added, {count} rows.",
-  "table.rowRemoved": "Row deleted, {count} rows left.",
   "table.rowRemovedAtOne": "Row {row} deleted, 1 row left.",
   "table.rowRemovedAtMany": "Row {row} deleted, {count} rows left.",
   "table.columnAddedOne": "Column added, 1 column.",
   "table.columnAdded": "Column added, {count} columns.",
-  "table.columnRemoved": "Column deleted, {count} columns left.",
   "table.columnRemovedAtOne": "Column {column} deleted, 1 column left.",
   "table.columnRemovedAtMany": "Column {column} deleted, {count} columns left.",
   "bgImage.label": "Background image",

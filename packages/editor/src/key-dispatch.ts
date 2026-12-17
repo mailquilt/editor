@@ -91,6 +91,7 @@ interface KeyDispatchHost {
   hasMoreRefusal: () => boolean;
   hasRefusal: () => boolean;
   isDragging: () => boolean;
+  isReadOnly?: () => boolean;
   linkForm: { cancel: () => void; open: () => void };
   /** Whether Check is shown, with the Canvas hidden behind it. */
   checking: () => boolean;
@@ -170,6 +171,41 @@ const fieldStep = (step: ToolbarStep) => (event: KeyboardEvent) => {
  */
 let pendingClipboardOwner: symbol | undefined;
 
+/** Actions that mutate document state or open editing controls, blocked in `readOnly` mode. */
+const READ_ONLY_BLOCKED_ACTIONS = new Set<Action>([
+  "addFirstMatch",
+  "backToText",
+  "cancelLink",
+  "cutBlock",
+  "cutRow",
+  "deleteBlock",
+  "deleteRow",
+  "duplicateBlock",
+  "duplicateRow",
+  "editText",
+  "focusFormatBar",
+  "moveBlock",
+  "moveRow",
+  "nextFont",
+  "nextMergeTag",
+  "nextSlashItem",
+  "nudgeColor",
+  "openAddPanel",
+  "openLinkField",
+  "paste",
+  "pasteAfterRow",
+  "pickFont",
+  "pickMergeTag",
+  "pickSlashItem",
+  "previousFont",
+  "previousMergeTag",
+  "previousSlashItem",
+  "redo",
+  "toAddResults",
+  "toggleAi",
+  "undo",
+]);
+
 /** For a key whose action is done on the clipboard event it fires. */
 const onClipboardEvent = doNothing;
 
@@ -190,6 +226,7 @@ export const createKeyDispatch = ({
   hasMoreRefusal,
   hasRefusal,
   isDragging,
+  isReadOnly,
   linkForm,
   checking,
   ownerDocument = () => document,
@@ -391,22 +428,28 @@ export const createKeyDispatch = ({
   };
 
   /** What a key depends on besides where it was pressed. */
-  const context = () => ({
-    canRedo: canStep("redo"),
-    canUndo: canStep("undo"),
-    dragging: isDragging(),
-    hasAi: ai?.hasAi() ?? false,
-    hasAiDiff: ai?.hasDiff() ?? false,
-    hasClosableMore: hasClosableMore(),
-    hasMoreRefusal: hasMoreRefusal(),
-    hasOpenAiDrawer: ai?.hasOpenDrawer() ?? false,
-    hasRefusal: hasRefusal(),
-    selectedText: selection.selectedText !== undefined,
-  });
+  const context = () => {
+    const readOnly = Boolean(isReadOnly?.());
+    return {
+      canRedo: !readOnly && canStep("redo"),
+      canUndo: !readOnly && canStep("undo"),
+      dragging: isDragging(),
+      hasAi: !readOnly && (ai?.hasAi() ?? false),
+      hasAiDiff: ai?.hasDiff() ?? false,
+      hasClosableMore: hasClosableMore(),
+      hasMoreRefusal: hasMoreRefusal(),
+      hasOpenAiDrawer: ai?.hasOpenDrawer() ?? false,
+      hasRefusal: hasRefusal(),
+      selectedText: !readOnly && selection.selectedText !== undefined,
+    };
+  };
 
   /** Does what the key map says a press does. */
   const act = (event: KeyboardEvent, binding: Binding) => {
     claim(event, binding);
+    if (isReadOnly?.() && READ_ONLY_BLOCKED_ACTIONS.has(binding.action)) {
+      return;
+    }
     if (binding.direction === undefined) {
       actions[binding.action](event);
     } else {
@@ -422,7 +465,7 @@ export const createKeyDispatch = ({
       }
       // WebKit types into a Block's selection, and undoes there too, even with
       // focus in Check, a control, the link field or the Block itself.
-      if (checking() || focus.focusIsOutsideText) {
+      if (isReadOnly?.() || checking() || focus.focusIsOutsideText) {
         event.preventDefault();
         return;
       }
@@ -461,6 +504,11 @@ export const createKeyDispatch = ({
             dragging: isDragging(),
           }));
       if (!(action && data)) {
+        return;
+      }
+      if (isReadOnly?.() && action !== "copyBlock" && action !== "copyRow") {
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
       // What a copy or cut sets reaches the clipboard only once the browser's

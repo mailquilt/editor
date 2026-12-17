@@ -569,7 +569,7 @@ test.describe("on a phone", () => {
     await page.locator("mailquilt-shell").evaluate((element) => {
       const shell = element as MailquiltShell;
       shell.strings = {
-        "canvas.tapBlock": "Tap a Block in the email to change what it holds",
+        "bar.email": "Tap a Block in the email to change what it holds",
       };
       shell.uploadImage = (file: File) =>
         Promise.resolve({ url: `https://example.com/${file.name}` });
