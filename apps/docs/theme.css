@@ -29,6 +29,13 @@
   --site-frame: 78rem;
   --site-rail-border: 0px;
 
+  /* Semantic status tokens (WCAG AA >= 4.5:1 text on quiet surfaces). */
+  --site-ok: #15803d;
+  --site-warn: #92400e;
+  --site-warn-surface: #fdfbf7;
+  --site-err: #b91c1c;
+  --site-err-surface: #fdf8f8;
+
   --blume-background: #ffffff;
   --blume-foreground: #111113;
   --blume-muted: #f4f4f5;
@@ -56,6 +63,11 @@
   --site-body: #c4c4cc;
   --site-surface: #131316;
   --site-dash: #5c5c66;
+  --site-ok: #4ade80;
+  --site-warn: #fbbf24;
+  --site-warn-surface: #181510;
+  --site-err: #ff7a6e;
+  --site-err-surface: #1b1213;
 
   --blume-background: #0c0c0e;
   --blume-foreground: #f4f4f5;

@@ -78,8 +78,12 @@ const others = ALL_COMPARISONS.filter((entry) => entry.slug !== slug);
     {migrationNote && (
       <p>
         {migrationNote}{" "}
+        <a class="site-link" href={withBase("/convert")}>
+          Try the browser converter
+        </a>{" "}
+        or{" "}
         <a class="site-link" href={withBase("/docs/importers")}>
-          Read the import guide
+          read the import guide
         </a>
         .
       </p>

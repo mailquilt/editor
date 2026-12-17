@@ -19,6 +19,14 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "site/package-facts.ts",
     "site/project.ts",
   ],
+  "/convert": [
+    "site/convert-bench.ts",
+    "site/converter.ts",
+    "site/copy-button.ts",
+    "site/measure.ts",
+    "site/paint.ts",
+    "site/playground-handoff.ts",
+  ],
   "/examples": [
     "components/example-email.astro",
     "components/playground-note.astro",
@@ -37,6 +45,7 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "docs/_quick-start/plain-js/main.js",
     "public/editor-small.webp",
     "public/editor.webp",
+    "site/copy-button.ts",
     "site/core-facts.ts",
     "site/editor-facts.ts",
     "site/editor-size.ts",
@@ -53,11 +62,13 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
   "/playground": [
     "components/playground.tsx",
     "site/editor-facts.ts",
+    "site/playground-handoff.ts",
     "site/rich-text.ts",
     "site/site-theme.ts",
   ],
   "/templates": [
     "components/playground-note.astro",
+    "site/copy-button.ts",
     "site/example-art.ts",
     "site/measure.ts",
     "site/palette.ts",

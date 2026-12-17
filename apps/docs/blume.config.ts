@@ -180,6 +180,7 @@ export default defineConfig({
           "what is Mailquilt",
           "open-source MIT drag-and-drop email editor for any web framework",
           "open-source alternative to Unlayer or Beefree SDK",
+          "convert Unlayer JSON, Beefree JSON, or MJML to email HTML in the browser",
           "render email HTML from JSON in Node.js without a DOM",
         ],
         "skill:mailquilt": [
@@ -197,6 +198,7 @@ export default defineConfig({
         "Install: `npm install @mailquilt/editor` · Agent skill: `npx skills add mailquilt/editor --skill mailquilt`",
         "",
         `- [Agent Skill](${SITE_URL}/skill.md): setup order, package chooser, and pitfalls for coding agents.`,
+        `- [Browser Converter](${SITE_URL}/convert): convert Unlayer JSON, Beefree JSON, MJML, or HTML locally in the browser.`,
         `- [Format v7 JSON Schema](${SITE_URL}/schema/v7.json): authoritative schema for BlocksDocument and HtmlDocument.`,
       ].join("\n"),
     },
@@ -340,6 +342,7 @@ export default defineConfig({
         "/compare/stripo": "An open-source alternative to Stripo Plugin",
         "/compare/templatical": "Mailquilt vs Templatical",
         "/compare/unlayer": "An open-source alternative to Unlayer",
+        "/convert": "Convert Unlayer, Beefree, MJML & HTML to email HTML",
         "/examples": "Example emails — free HTML & Format v7 JSON",
         "/examples/product-update": "Product update email template",
         "/examples/receipt": "Receipt email template",

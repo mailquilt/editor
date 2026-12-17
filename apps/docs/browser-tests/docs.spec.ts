@@ -650,6 +650,7 @@ test("every page's links and assets resolve", async ({
       "/examples/receipt",
       "/compare",
       "/compare/unlayer",
+      "/convert",
       "/why",
     ])
   );

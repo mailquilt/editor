@@ -3,6 +3,8 @@
 // instant keyboard Up/Down proofing, Desktop/Phone width toggling, auto-fit
 // same-origin iframe proofing, URL hash deep-linking, and copy buttons.
 
+import { wireCopyButton } from "./copy-button";
+
 export interface BenchItemData {
   readonly category: string;
   readonly categoryLabel: string;
@@ -61,53 +63,6 @@ interface BenchDom {
   readonly statusEl: HTMLElement;
   readonly widthBtns: readonly HTMLButtonElement[];
 }
-
-const wireCopyButton = (
-  button: HTMLButtonElement,
-  getText: () => string,
-  signal: AbortSignal
-) => {
-  const status = button.nextElementSibling;
-  const defaultLabel = button.textContent?.trim() || "Copy";
-  const say = (words: string) => {
-    button.textContent = words;
-    if (status) {
-      status.textContent = words;
-    }
-  };
-  let timer: number | undefined;
-  let press = 0;
-  button.addEventListener(
-    "click",
-    async () => {
-      press += 1;
-      const current = press;
-      clearTimeout(timer);
-      try {
-        await navigator.clipboard.writeText(getText());
-        if (current !== press) {
-          return;
-        }
-        say("Copied");
-      } catch {
-        if (current !== press) {
-          return;
-        }
-        say("Couldn't copy");
-      }
-      timer = window.setTimeout(() => {
-        if (current !== press) {
-          return;
-        }
-        button.textContent = defaultLabel;
-        if (status) {
-          status.textContent = "";
-        }
-      }, 2000);
-    },
-    { signal }
-  );
-};
 
 const fitProofFrame = (frame: HTMLIFrameElement, kind: string) => {
   const doc = frame.contentDocument;

@@ -8,8 +8,24 @@ import { describe, it } from "node:test";
 
 import { starterEmail as fromJavaScript } from "../docs/_quick-start/starter-email.js";
 import { starterEmail as fromTypeScript } from "../docs/_quick-start/starter-email.ts";
+import {
+  CONVERTER_SAMPLES,
+  convertEmailInput,
+  MAX_IMPORT_BYTES,
+} from "../site/converter.ts";
 import { pageLastModified, pagePublished } from "../site/last-modified.ts";
-import { paintHtml, paintJson } from "../site/paint.ts";
+import {
+  formatDisplayHtml,
+  paintHtml,
+  paintJson,
+  paintPrettyHtml,
+} from "../site/paint.ts";
+import {
+  clearPlaygroundDocument,
+  peekPlaygroundDocument,
+  PLAYGROUND_HANDOFF_KEY,
+  stagePlaygroundDocument,
+} from "../site/playground-handoff.ts";
 import { syncStarterEmails } from "../site/starter-emails.ts";
 
 const repoRoot = path.join(import.meta.dirname, "../../..");
@@ -150,5 +166,180 @@ describe("docs site Node checks", () => {
       .filter((line) => /^\|\s*`HostFont`\s*\|/u.test(line));
     assert.equal(hostFontRows.length, 1);
     assert.ok(hostFontRows[0]?.includes("@mailquilt/editor"));
+  });
+
+  it("convertEmailInput converts every built-in sample cleanly and reports errors and warnings", async () => {
+    const formats = ["unlayer", "beefree", "mjml", "html"] as const;
+    const outcomes = await Promise.all(
+      formats.map(async (format) => ({
+        format,
+        outcome: await convertEmailInput(CONVERTER_SAMPLES[format].source),
+      }))
+    );
+    for (const { format, outcome } of outcomes) {
+      assert.equal(outcome.ok, true, `${format} sample should convert`);
+      if (outcome.ok) {
+        assert.equal(outcome.format, format);
+        assert.equal(outcome.blockingProblems.length, 0);
+        assert.match(outcome.html, /^<!doctype html>/iu);
+      }
+    }
+
+    const empty = await convertEmailInput("   ");
+    assert.equal(empty.ok, false);
+    if (!empty.ok) {
+      assert.equal(empty.code, "empty");
+    }
+
+    const tooLarge = await convertEmailInput("a".repeat(MAX_IMPORT_BYTES + 1));
+    assert.equal(tooLarge.ok, false);
+    if (!tooLarge.ok) {
+      assert.equal(tooLarge.code, "too-large");
+      assert.equal(tooLarge.detail.includes("`"), false);
+    }
+
+    const tooLargeWhitespace = await convertEmailInput(
+      " ".repeat(MAX_IMPORT_BYTES + 1)
+    );
+    assert.equal(tooLargeWhitespace.ok, false);
+    if (!tooLargeWhitespace.ok) {
+      assert.equal(tooLargeWhitespace.code, "too-large");
+    }
+
+    const handlebarsAuto = await convertEmailInput(
+      "{{#if show}}<table><tr><td>Hi {{first_name}}</td></tr></table>{{/if}}"
+    );
+    assert.equal(handlebarsAuto.ok, false);
+    if (!handlebarsAuto.ok) {
+      assert.equal(handlebarsAuto.code, "unknown-format");
+    }
+
+    const handlebarsHtml = await convertEmailInput(
+      "{{#if show}}<table><tr><td>Hi {{first_name}}</td></tr></table>{{/if}}",
+      "html"
+    );
+    assert.equal(handlebarsHtml.ok, true);
+    if (handlebarsHtml.ok) {
+      assert.equal(handlebarsHtml.format, "html");
+    }
+
+    const badJson = await convertEmailInput('{"body": {"rows": [,]}}');
+    assert.equal(badJson.ok, false);
+    if (!badJson.ok) {
+      assert.equal(badJson.code, "invalid-json");
+      assert.match(badJson.detail, /\. Fix the JSON syntax error/u);
+    }
+
+    const unknown = await convertEmailInput("plain text without markup");
+    assert.equal(unknown.ok, false);
+    if (!unknown.ok) {
+      assert.equal(unknown.code, "unknown-format");
+    }
+
+    const withUnsupported = await convertEmailInput(
+      JSON.stringify({
+        body: {
+          rows: [
+            {
+              cells: [1],
+              columns: [
+                {
+                  contents: [
+                    { type: "text", values: { text: "<p>Hello</p>" } },
+                    { type: "timer", values: {} },
+                  ],
+                },
+              ],
+            },
+          ],
+          values: {},
+        },
+      })
+    );
+    assert.equal(withUnsupported.ok, true);
+    if (withUnsupported.ok) {
+      assert.ok(withUnsupported.warnings.length > 0);
+    }
+  });
+
+  it("playground handoff stages, validates, and consumes a BlocksDocument once", async () => {
+    const store = new Map<string, string>();
+    const memoryStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+
+    const sample = await convertEmailInput(CONVERTER_SAMPLES.unlayer.source);
+    assert.equal(sample.ok, true);
+    if (!sample.ok) {
+      return;
+    }
+
+    assert.equal(stagePlaygroundDocument(sample.document, memoryStorage), true);
+    // Peek is idempotent (React StrictMode safe) until clearPlaygroundDocument runs.
+    assert.deepEqual(peekPlaygroundDocument(memoryStorage), sample.document);
+    assert.deepEqual(peekPlaygroundDocument(memoryStorage), sample.document);
+    clearPlaygroundDocument(memoryStorage);
+    assert.equal(peekPlaygroundDocument(memoryStorage), undefined);
+
+    // Corrupt JSON and schema-invalid payloads are cleared automatically by peek.
+    memoryStorage.setItem(PLAYGROUND_HANDOFF_KEY, "{not-valid-json");
+    assert.equal(peekPlaygroundDocument(memoryStorage), undefined);
+    assert.equal(store.has(PLAYGROUND_HANDOFF_KEY), false);
+
+    memoryStorage.setItem(
+      PLAYGROUND_HANDOFF_KEY,
+      JSON.stringify({ kind: "blocks", version: 999 })
+    );
+    assert.equal(peekPlaygroundDocument(memoryStorage), undefined);
+    assert.equal(store.has(PLAYGROUND_HANDOFF_KEY), false);
+
+    // Throwing storage is handled safely without crashing.
+    const throwingStorage = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      removeItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("SecurityError");
+      },
+    };
+    assert.equal(
+      stagePlaygroundDocument(sample.document, throwingStorage),
+      false
+    );
+    assert.equal(peekPlaygroundDocument(throwingStorage), undefined);
+    clearPlaygroundDocument(throwingStorage);
+  });
+
+  it("formatDisplayHtml indents email HTML safely, preserves inline spaces and bare <, and caps nesting depth", () => {
+    const formatted = formatDisplayHtml(
+      "<!doctype html><html><body><table><tr><td>Hi <strong>{{first_name}}</strong> 2 < 3</td></tr></table></body></html>"
+    );
+    const lines = formatted.split("\n");
+    assert.ok(lines.length >= 6);
+    assert.ok(formatted.includes("Hi "));
+    assert.ok(formatted.includes("2 < 3"));
+
+    // Pathological unclosed tags cannot allocate unbounded indentation.
+    const deeplyNested = formatDisplayHtml("<div>".repeat(2000));
+    const maxLeadingSpaces = Math.max(
+      ...deeplyNested
+        .split("\n")
+        .map((line) => line.length - line.trimStart().length)
+    );
+    assert.equal(maxLeadingSpaces, 64);
+
+    const painted = paintPrettyHtml(
+      "<table><tr><td>{{order_id}}</td></tr></table>"
+    );
+    assert.ok(painted.includes('<span class="t">{{order_id}}</span>'));
   });
 });

@@ -1,0 +1,1223 @@
+---
+// Browser-local Email Converter (/convert).
+// Sibling to /templates' Specimen Bench: drawn directly on Mailquilt's site
+// grid with hairline rails, a live source editor ready on first paint, a dashed
+// --site-slot email bed that lifts into a real rendered proof on conversion,
+// and a single orange accent CTA ("Edit in Playground").
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import SitePage from "../components/site-page.astro";
+
+const sampleList = [
+  { key: "unlayer", label: "Unlayer" },
+  { key: "beefree", label: "Beefree" },
+  { key: "mjml", label: "MJML" },
+  { key: "html", label: "HTML" },
+] as const;
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/convert", label: "Convert" },
+  ]}
+  description="Convert Unlayer JSON, Beefree JSON, MJML or HTML into email HTML and Mailquilt JSON in your browser. Nothing is uploaded."
+  structuredDataType="WebApplication"
+  title="Convert Unlayer, Beefree & MJML to HTML - Mailquilt"
+>
+  <header class="site-intro convert-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Convert an email</h1>
+      <p class="site-lead">
+        Paste or drop Unlayer JSON, Beefree JSON, MJML or HTML. Everything runs
+        in this browser; nothing is uploaded.
+      </p>
+    </div>
+  </header>
+
+  <section class="site-section convert-section" data-convert-root>
+    <span class="site-visually-hidden" data-convert-live role="status"></span>
+
+    <input
+      accept=".json,.mjml,.html,.htm,application/json,text/html,text/plain"
+      aria-label="Upload email file"
+      class="site-visually-hidden"
+      data-convert-file
+      hidden
+      tabindex="-1"
+      type="file"
+    />
+
+    <div class="convert-split" data-convert-split>
+      <!-- Left Pane: Live Source Editor -->
+      <div class="convert-input-pane" data-convert-input-pane>
+        <div class="convert-pane-head">
+          <label class="convert-select-wrap">
+            <span class="site-visually-hidden">Source format</span>
+            <select class="convert-select" data-convert-format>
+              <option value="auto">Auto</option>
+              <option value="unlayer">Unlayer</option>
+              <option value="beefree">Beefree</option>
+              <option value="mjml">MJML</option>
+              <option value="html">HTML</option>
+            </select>
+          </label>
+          <div class="convert-head-group">
+            <button
+              class="convert-ctrl-btn is-ghost"
+              data-convert-clear
+              hidden
+              type="button"
+            >
+              Clear
+            </button>
+            <button class="convert-ctrl-btn" data-convert-upload type="button">
+              Upload file
+            </button>
+          </div>
+        </div>
+
+        <div
+          aria-label="Load an example email"
+          class="convert-samples"
+          role="group"
+        >
+          <span class="convert-samples-label">Examples</span>
+          <div class="convert-samples-list">
+            {sampleList.map(({ key, label }) => (
+              <button
+                class="convert-sample-btn"
+                data-convert-sample={key}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label class="convert-textarea-wrap">
+          <span class="site-visually-hidden">Source email markup or JSON</span>
+          <textarea
+            autocapitalize="off"
+            autocomplete="off"
+            class="convert-textarea"
+            data-convert-input
+            placeholder="Paste Unlayer JSON, Beefree JSON, MJML or HTML, or drop a file anywhere here."
+            spellcheck="false"
+          ></textarea>
+        </label>
+
+        <div
+          class="convert-error"
+          data-convert-error
+          hidden
+          id="convert-error"
+          role="alert"
+        >
+          <strong data-convert-error-title></strong>
+          <p data-convert-error-detail></p>
+        </div>
+
+        <div class="convert-input-foot">
+          <span data-convert-input-meta>0 bytes</span>
+        </div>
+      </div>
+
+      <!-- Right Pane: Proofing Desk -->
+      <div class="convert-output-pane" data-convert-output-pane>
+        <div class="convert-pane-head is-output">
+          <div aria-label="Output view" class="convert-tabs" role="tablist">
+            <button
+              aria-controls="convert-panel-preview"
+              aria-selected="true"
+              class="convert-tab"
+              data-convert-tab="preview"
+              disabled
+              id="convert-tab-preview"
+              role="tab"
+              tabindex="0"
+              type="button"
+            >
+              Preview
+            </button>
+            <button
+              aria-controls="convert-panel-code"
+              aria-selected="false"
+              class="convert-tab"
+              data-convert-tab="html"
+              disabled
+              id="convert-tab-html"
+              role="tab"
+              tabindex="-1"
+              type="button"
+            >
+              HTML
+            </button>
+            <button
+              aria-controls="convert-panel-code"
+              aria-selected="false"
+              class="convert-tab"
+              data-convert-tab="json"
+              disabled
+              id="convert-tab-json"
+              role="tab"
+              tabindex="-1"
+              type="button"
+            >
+              JSON
+            </button>
+          </div>
+
+          <div class="convert-rail-actions">
+            <div
+              aria-label="Preview width"
+              class="convert-width-group"
+              data-convert-width-group
+              hidden
+              role="group"
+            >
+              <button
+                aria-pressed="true"
+                class="convert-width-btn"
+                data-convert-width="desktop"
+                type="button"
+              >
+                600px
+              </button>
+              <button
+                aria-pressed="false"
+                class="convert-width-btn"
+                data-convert-width="phone"
+                type="button"
+              >
+                375px
+              </button>
+            </div>
+            <button
+              class="site-button convert-playground-btn"
+              data-convert-playground
+              data-playground-href={withBase("/playground")}
+              data-tone="accent"
+              disabled
+              type="button"
+            >
+              Edit in Playground
+            </button>
+          </div>
+        </div>
+
+        <div class="convert-warn-strip" data-convert-warnings hidden>
+          <p class="convert-warn-head" data-convert-warn-head></p>
+          <ul class="convert-warn-list" data-convert-warn-list></ul>
+        </div>
+
+        <div class="convert-output-empty" data-convert-output-empty>
+          <div class="convert-empty-slot">
+            <p class="convert-empty-title" data-convert-output-empty-title>
+              The rendered email appears here.
+            </p>
+            <p class="site-small site-muted" data-convert-output-empty-body>
+              Paste or drop a file, or load an example, to inspect the preview,
+              HTML and JSON.
+            </p>
+          </div>
+        </div>
+
+        <div
+          aria-labelledby="convert-tab-preview"
+          class="convert-preview-panel"
+          data-convert-panel-preview
+          hidden
+          id="convert-panel-preview"
+          role="tabpanel"
+        >
+          <div
+            class="convert-proof-slot"
+            data-convert-slot
+            data-width="desktop"
+          >
+            <div class="convert-proof-sheet">
+              <iframe
+                data-convert-frame
+                referrerpolicy="no-referrer"
+                sandbox="allow-same-origin"
+                title="Converted email preview"
+              ></iframe>
+            </div>
+          </div>
+        </div>
+
+        <div
+          aria-labelledby="convert-tab-html"
+          class="convert-code-panel"
+          data-convert-panel-code
+          hidden
+          id="convert-panel-code"
+          role="tabpanel"
+        >
+          <div class="convert-code-bar">
+            <span data-convert-code-meta></span>
+            <div class="convert-head-group">
+              <button
+                class="convert-ctrl-btn"
+                data-convert-code-copy
+                data-copy-label="Copy HTML"
+                type="button"
+              >
+                Copy HTML
+              </button>
+              <span class="site-visually-hidden" role="status"></span>
+            </div>
+          </div>
+          <pre
+            aria-label="Converted source code"
+            class="site-code convert-code-pre"
+            data-convert-code-pre
+            tabindex="0"
+          ></pre>
+        </div>
+
+        <div class="convert-verify-bar" data-convert-verify hidden>
+          <div class="convert-verify-facts">
+            <strong data-convert-verify-shape></strong>
+            <span data-convert-verify-size></span>
+            <span
+              class="convert-verify-check"
+              data-convert-verify-check
+              data-tone="ok"
+            ></span>
+            <span
+              class="convert-verify-warn"
+              data-convert-verify-warn
+              hidden
+            ></span>
+          </div>
+          <div class="convert-verify-links">
+            <button
+              class="site-link convert-dl-link"
+              data-convert-dl-json
+              type="button"
+            >
+              Download JSON
+            </button>
+            <button
+              class="site-link convert-dl-link"
+              data-convert-dl-html
+              type="button"
+            >
+              Download HTML
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <noscript>
+      <style is:inline>
+        section[data-convert-root] [data-convert-split],
+        .site-command button {
+          display: none !important;
+        }
+        section[data-convert-root] [data-convert-noscript] {
+          display: block !important;
+        }
+      </style>
+    </noscript>
+
+    <div class="site-wrap convert-noscript" data-convert-noscript>
+      <div class="convert-noscript-slot">
+        <h2 class="site-h3">Turn on JavaScript to convert in your browser</h2>
+        <p class="site-small site-muted">
+          Without JavaScript, run{" "}
+          <code>npx @mailquilt/cli import email.json</code> locally or read the{" "}
+          <a class="site-link" href={withBase("/docs/importers")}>
+            import guide
+          </a>
+          .
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <h2 class="site-h2">Run it in your own code</h2>
+      <div class="site-measure">
+        <p>
+          This page calls <code>@mailquilt/importers</code> and{" "}
+          <code>@mailquilt/renderer</code> directly. Install them in Node 22+ or
+          the browser, or script <code>npx @mailquilt/cli import</code> and{" "}
+          <code>check</code> in CI.
+        </p>
+        <div class="site-command convert-install-cmd">
+          <code>npm install @mailquilt/importers</code>
+          <button
+            data-copy="npm install @mailquilt/importers"
+            data-copy-label="Copy"
+            type="button"
+          >
+            Copy
+          </button>
+          <span class="site-visually-hidden" role="status"></span>
+        </div>
+        <p class="site-small convert-ref-links">
+          <a class="site-link" href={withBase("/docs/importers")}>
+            Import guide and supported Blocks
+          </a>
+          <a class="site-link" href={withBase("/docs/cli-and-mcp")}>
+            CLI and MCP
+          </a>
+          <a class="site-link" href={withBase("/compare/unlayer")}>
+            Compare with Unlayer
+          </a>
+          <a class="site-link" href={withBase("/compare/beefree")}>
+            Compare with Beefree
+          </a>
+        </p>
+      </div>
+    </div>
+  </section>
+</SitePage>
+
+<script>
+  import "../site/convert-bench.ts";
+</script>
+
+<style>
+  .site-section.convert-section {
+    padding: 0;
+  }
+
+  /* ---------- Compact intro so the workbench sits high above the fold ---------- */
+  .site-intro.convert-intro {
+    padding-block: 2.5rem 2rem;
+  }
+
+  @media (min-width: 60rem) {
+    .site-intro.convert-intro {
+      padding-block: 3.25rem 2.25rem;
+    }
+  }
+
+  /* ---------- Split Workbench (44% / 56% from 75rem / 1200px, stacked below) ---------- */
+  .convert-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .convert-split[data-dragging="true"] {
+    outline: 2px dashed var(--site-accent);
+    outline-offset: -4px;
+  }
+
+  /* Keep dragged files from dropping into the sandboxed iframe instead of the bench. */
+  .convert-split[data-dragging="true"] .convert-proof-sheet iframe {
+    pointer-events: none;
+  }
+
+  @media (min-width: 75rem) {
+    .convert-split {
+      grid-template-columns: minmax(0, 44%) minmax(0, 56%);
+      min-height: 37rem;
+    }
+  }
+
+  .convert-input-pane,
+  .convert-output-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .convert-input-pane {
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 75rem) {
+    .convert-input-pane {
+      border-inline-end: 1px solid var(--blume-border);
+      border-bottom: 0;
+    }
+  }
+
+  .convert-output-pane {
+    background: var(--site-surface);
+  }
+
+  .convert-output-pane[data-busy="true"] .convert-proof-sheet,
+  .convert-output-pane[data-busy="true"] .convert-code-pre,
+  .convert-output-pane[data-busy="true"] .convert-empty-slot {
+    opacity: 0.6;
+  }
+
+  /* ---------- Per-pane aligned header rails ---------- */
+  .convert-pane-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  .convert-pane-head.is-output {
+    flex-wrap: wrap;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  @media (min-width: 48rem) {
+    .convert-pane-head {
+      padding: 0 1rem;
+    }
+  }
+
+  @media (min-width: 75rem) {
+    .convert-pane-head.is-output {
+      flex-wrap: nowrap;
+      gap: 0.75rem;
+      min-height: 3.25rem;
+      padding: 0 1rem 0 0;
+    }
+  }
+
+  .convert-head-group {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+
+  /* ---------- Controls ---------- */
+  .convert-select-wrap {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+  }
+
+  .convert-select-wrap::after {
+    content: "";
+    position: absolute;
+    inset-inline-end: 0.625rem;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-inline-end: 1.5px solid var(--blume-muted-foreground);
+    border-bottom: 1.5px solid var(--blume-muted-foreground);
+    transform: translateY(-25%) rotate(45deg);
+    pointer-events: none;
+  }
+
+  .convert-select {
+    appearance: none;
+    min-height: 2.125rem;
+    padding: 0 1.75rem 0 0.6875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.4375rem;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    /* 16px on phones prevents iOS Safari from zooming on focus. */
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 120ms ease;
+  }
+
+  @media (min-width: 75rem) {
+    .convert-select {
+      min-height: 2rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .convert-select:hover {
+      border-color: var(--blume-foreground);
+    }
+  }
+
+  .convert-ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.125rem;
+    padding: 0 0.6875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.4375rem;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  @media (min-width: 75rem) {
+    .convert-ctrl-btn {
+      min-height: 2rem;
+    }
+  }
+
+  .convert-ctrl-btn:active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .convert-ctrl-btn:hover {
+      border-color: var(--blume-foreground);
+    }
+  }
+
+  .convert-ctrl-btn.is-ghost {
+    padding: 0 0.5rem;
+    border-color: transparent;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .convert-ctrl-btn.is-ghost:hover {
+      border-color: transparent;
+      color: var(--blume-foreground);
+    }
+  }
+
+  /* ---------- Quiet example strip ---------- */
+  .convert-samples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.375rem 1rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--site-surface);
+  }
+
+  .convert-samples-label {
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+  }
+
+  .convert-samples-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem 0.5rem;
+  }
+
+  .convert-sample-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: var(--site-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .convert-sample-btn:active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .convert-sample-btn:hover {
+      color: var(--blume-foreground);
+      text-decoration: underline 1.5px var(--blume-border);
+      text-underline-offset: 0.25em;
+    }
+  }
+
+  .convert-sample-btn[data-active="true"] {
+    color: var(--blume-foreground);
+    font-weight: 600;
+    text-decoration: underline 1.5px var(--blume-foreground);
+    text-underline-offset: 0.25em;
+  }
+
+  /* ---------- Live Source Textarea & Inline Error ---------- */
+  .convert-textarea-wrap {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .convert-textarea {
+    width: 100%;
+    min-height: 11.5rem;
+    padding: 1rem 1.125rem;
+    border: 0;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-mono);
+    /* 16px on phones prevents iOS Safari zoom; tighter mono on desktop. */
+    font-size: 1rem;
+    line-height: 1.65;
+    resize: vertical;
+  }
+
+  .convert-textarea::placeholder {
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-body);
+    font-size: 0.9375rem;
+  }
+
+  @media (min-width: 75rem) {
+    .convert-textarea {
+      min-height: 18rem;
+      font-size: 0.8125rem;
+      resize: none;
+    }
+  }
+
+  .convert-textarea:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: -2px;
+  }
+
+  .convert-error {
+    padding: 0.75rem 1.125rem;
+    border-top: 1px solid var(--blume-border);
+    border-inline-start: 3px solid var(--site-err);
+    background: var(--site-err-surface);
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .convert-error strong {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--site-err);
+    font-weight: 600;
+  }
+
+  .convert-error p {
+    margin: 0;
+    color: var(--site-body);
+  }
+
+  .convert-input-foot {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--blume-border);
+    background: var(--site-surface);
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+  }
+
+  /* ---------- Output Tabs & Actions (flush hairline tabs at every width) ---------- */
+  .convert-tabs {
+    display: flex;
+    width: 100%;
+    border-bottom: 1px solid var(--blume-border);
+  }
+
+  .convert-tab {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-inline-end: 1px solid var(--blume-border);
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+
+  @media (max-width: 30rem) {
+    .convert-tab {
+      padding: 0 0.5rem;
+      font-size: 0.78125rem;
+    }
+  }
+
+  .convert-tab:last-child {
+    border-inline-end: 0;
+  }
+
+  .convert-tab:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .convert-tab:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .convert-tab[aria-selected="true"] {
+    background: var(--site-surface);
+    color: var(--blume-foreground);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--blume-foreground);
+  }
+
+  .convert-tab:disabled[aria-selected="true"] {
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    font-weight: 500;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .convert-tab:not(:disabled):hover {
+      background: var(--site-surface);
+      color: var(--blume-foreground);
+    }
+  }
+
+  @media (min-width: 75rem) {
+    .convert-tabs {
+      width: auto;
+      align-self: stretch;
+      border-bottom: 0;
+    }
+
+    .convert-tab {
+      flex: none;
+      min-height: 3.25rem;
+      padding: 0 1rem;
+      font-size: 0.875rem;
+    }
+
+    .convert-tab:last-child {
+      border-inline-end: 1px solid var(--blume-border);
+    }
+  }
+
+  .convert-rail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 1rem;
+  }
+
+  @media (min-width: 75rem) {
+    .convert-rail-actions {
+      width: auto;
+      justify-content: flex-end;
+      padding: 0;
+    }
+  }
+
+  /* Only shown where the viewport can genuinely render a 600px vs 375px difference. */
+  .convert-width-group {
+    display: none;
+    padding: 0.1875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.5rem;
+    background: var(--site-surface);
+  }
+
+  @media (min-width: 48rem) {
+    .convert-width-group {
+      display: inline-flex;
+    }
+  }
+
+  .convert-width-group[hidden] {
+    display: none;
+  }
+
+  .convert-width-btn {
+    min-height: 1.75rem;
+    padding: 0.1875rem 0.625rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    font-size: 0.78125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .convert-width-btn[aria-pressed="false"]:hover {
+      color: var(--blume-foreground);
+    }
+  }
+
+  .convert-width-btn:active {
+    scale: 0.97;
+  }
+
+  .convert-width-btn[aria-pressed="true"] {
+    background: var(--blume-foreground);
+    color: var(--blume-background);
+  }
+
+  .site-button.convert-playground-btn {
+    margin-inline-start: auto;
+    min-height: 2.125rem;
+    padding: 0.375rem 0.875rem;
+    border-radius: 0.5625rem;
+    font-size: 0.84375rem;
+    transition:
+      scale 120ms var(--site-ease),
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
+  }
+
+  .site-button.convert-playground-btn:disabled {
+    border-color: var(--blume-border);
+    background: var(--blume-background);
+    color: var(--blume-muted-foreground);
+    opacity: 0.72;
+    cursor: not-allowed;
+  }
+
+  .site-button.convert-playground-btn:disabled:active {
+    scale: 1;
+  }
+
+  /* ---------- Import Notes Strip ---------- */
+  .convert-warn-strip {
+    padding: 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--blume-border);
+    border-inline-start: 3px solid var(--site-warn);
+    background: var(--site-warn-surface);
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+  }
+
+  .convert-warn-head {
+    margin: 0 0 0.375rem;
+    color: var(--site-warn);
+    font-weight: 600;
+  }
+
+  .convert-warn-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .convert-warn-list > :global(li) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.125rem 0.625rem;
+    color: var(--site-body);
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 30rem) {
+    .convert-warn-list > :global(li) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  :global(.convert-warn-code) {
+    flex: none;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  /* ---------- Empty Proof Slot (exact 600px slot from the logo's language) ---------- */
+  .convert-output-empty {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.25rem;
+  }
+
+  .convert-output-empty[hidden] {
+    display: none;
+  }
+
+  .convert-empty-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 600px;
+    min-height: 22rem;
+    padding: 2.5rem 1.75rem;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+    text-align: center;
+    transition: opacity 140ms ease;
+  }
+
+  .convert-empty-title {
+    margin: 0;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .convert-empty-slot .site-small {
+    max-width: 24rem;
+    margin: 0;
+  }
+
+  /* ---------- Lifted Proof Sheet (matches /templates .proof-sheet verbatim) ---------- */
+  .convert-preview-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.25rem;
+    min-width: 0;
+  }
+
+  .convert-preview-panel[hidden] {
+    display: none;
+  }
+
+  .convert-proof-slot {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    min-width: 0;
+  }
+
+  @media (min-width: 48rem) {
+    .convert-proof-slot[data-width="phone"] {
+      max-width: 375px;
+    }
+  }
+
+  .convert-proof-slot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+  }
+
+  .convert-proof-sheet {
+    position: relative;
+    top: -0.4375rem;
+    left: 0.4375rem;
+    overflow: hidden;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.625rem;
+    background: #ffffff;
+    transition: opacity 140ms ease;
+  }
+
+  /* Keep narrow phone screens visually centered without right-offset skew. */
+  @media (max-width: 40rem) {
+    .convert-proof-slot {
+      margin-inline-end: 0.375rem;
+    }
+
+    .convert-proof-sheet {
+      top: -0.3125rem;
+      left: 0.3125rem;
+    }
+  }
+
+  .convert-proof-sheet iframe {
+    display: block;
+    width: 100%;
+    min-height: 360px;
+    border: 0;
+    background: #ffffff;
+  }
+
+  /* ---------- Code Panel ---------- */
+  .convert-code-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .convert-code-panel[hidden] {
+    display: none;
+  }
+
+  .convert-code-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+  }
+
+  .convert-code-bar > [data-convert-code-meta] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .convert-code-pre {
+    flex: 1;
+    max-height: 32rem;
+    margin: 0;
+    padding: 1rem 1.25rem;
+    overflow: auto;
+    transition: opacity 140ms ease;
+  }
+
+  .convert-code-pre:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* ---------- Bottom Output Strip ---------- */
+  .convert-verify-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    min-height: 2.75rem;
+    padding: 0.375rem 1.125rem;
+    border-top: 1px solid var(--blume-border);
+    background: var(--blume-background);
+    font-size: 0.8125rem;
+  }
+
+  .convert-verify-bar[hidden] {
+    display: none;
+  }
+
+  .convert-verify-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--blume-muted-foreground);
+  }
+
+  .convert-verify-facts strong {
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  .convert-verify-facts [data-over="true"] {
+    color: var(--site-warn);
+    font-weight: 500;
+  }
+
+  .convert-verify-check {
+    font-weight: 500;
+  }
+
+  .convert-verify-check[data-tone="ok"] {
+    color: var(--site-ok);
+  }
+
+  .convert-verify-check[data-tone="warn"],
+  .convert-verify-warn {
+    color: var(--site-warn);
+    font-weight: 500;
+  }
+
+  .convert-verify-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.875rem;
+  }
+
+  .convert-dl-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0 0.125rem;
+    border: 0;
+    background: transparent;
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .convert-dl-link:active {
+    scale: 0.97;
+  }
+
+  /* ---------- Below-the-fold code section ---------- */
+  .convert-install-cmd {
+    margin-top: 1.25rem;
+  }
+
+  .convert-ref-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  /* ---------- No-JS Fallback ---------- */
+  .convert-noscript {
+    display: none;
+    padding-block: 2.5rem;
+  }
+
+  .convert-noscript-slot {
+    max-width: 38rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+    text-align: center;
+  }
+
+  @media (scripting: none) {
+    .convert-split,
+    .site-command button {
+      display: none;
+    }
+
+    .convert-noscript {
+      display: block;
+    }
+  }
+</style>
