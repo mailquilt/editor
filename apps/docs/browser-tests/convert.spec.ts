@@ -83,9 +83,7 @@ test("opens directly to a live editor, converts an example, neutralizes preview 
   await expect(playgroundBtn).toBeDisabled();
   await expect(page.getByRole("tab", { name: "Preview" })).toBeDisabled();
   await expect(page.getByRole("tab", { name: "HTML" })).toBeDisabled();
-  await expect(
-    page.getByRole("tab", { name: "Format v7 JSON" })
-  ).toBeDisabled();
+  await expect(page.getByRole("tab", { name: "JSON" })).toBeDisabled();
 
   // Trigger an example from the keyboard — button stays visible and keeps focus.
   const sampleBtn = page.getByRole("button", { name: "Unlayer" });
@@ -148,7 +146,7 @@ test("opens directly to a live editor, converts an example, neutralizes preview 
   expect(htmlCode).toContain("<!doctype html>");
   expect((htmlCode ?? "").split("\n").length).toBeGreaterThan(5);
 
-  // Copy HTML copies raw exported HTML (not display-indented HTML) and Copy JSON copies valid v7 JSON.
+  // Copy HTML copies raw exported HTML (not display-indented HTML) and Copy JSON copies valid Mailquilt JSON.
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -173,9 +171,10 @@ test("opens directly to a live editor, converts an example, neutralizes preview 
 
   await page.getByRole("tab", { name: "HTML" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(
-    page.getByRole("tab", { name: "Format v7 JSON" })
-  ).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "JSON" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
   await expect(page.locator("[data-convert-code-pre]")).toContainText(
     '"version": 7'
   );

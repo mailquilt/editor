@@ -1,7 +1,7 @@
 // Interactive Conversion Bench controller for /convert.
 // Parses Unlayer JSON, Beefree JSON, MJML and raw HTML locally in the browser
 // via @mailquilt/importers + @mailquilt/renderer, previews 600px / 375px
-// renders in a sandboxed iframe, exposes pretty HTML and Format v7 JSON
+// renders in a sandboxed iframe, exposes pretty HTML and Mailquilt JSON
 // copy/download actions, and hands off to /playground via sessionStorage.
 import type { ImportFormat } from "@mailquilt/importers";
 
@@ -303,7 +303,7 @@ const initConvertBench = () => {
       isJson ? "convert-tab-json" : "convert-tab-html"
     );
     dom.codeMeta.textContent = isJson
-      ? `${currentFileStem}.json, Format v7`
+      ? `${currentFileStem}.json, Mailquilt JSON`
       : `${currentFileStem}.html, ${lastSuccess.size}`;
     dom.codeCopyBtn.dataset.copyLabel = isJson ? "Copy JSON" : "Copy HTML";
     dom.codeCopyBtn.textContent = dom.codeCopyBtn.dataset.copyLabel;
@@ -403,7 +403,7 @@ const initConvertBench = () => {
     scrubOutputDom();
     dom.outputEmptyTitle.textContent = "The rendered email appears here.";
     dom.outputEmptyBody.textContent =
-      "Paste or drop a file, or load an example, to inspect the preview, HTML and Format v7 JSON.";
+      "Paste or drop a file, or load an example, to inspect the preview, HTML and JSON.";
     syncInputChrome();
     syncOutputPanels();
   };
@@ -666,7 +666,7 @@ const initConvertBench = () => {
       if (!staged) {
         showErrorBanner(
           "Browser storage is blocked",
-          "Download the Format v7 JSON instead and import it from the Playground's ⋯ menu."
+          "Download the JSON instead and import it from the Playground's ⋯ menu."
         );
         dom.errorAlert.scrollIntoView({ block: "nearest" });
         return;
