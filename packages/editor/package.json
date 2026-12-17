@@ -1,6 +1,6 @@
 {
   "name": "@mailquilt/editor",
-  "version": "0.11.0",
+  "version": "1.0.0",
   "description": "Drag-and-drop email editor as Web Components: <mailquilt-editor> for your own page, and the <mailquilt-shell> editor page. Works in any framework.",
   "keywords": [
     "accessibility",

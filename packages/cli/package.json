@@ -1,6 +1,6 @@
 {
   "name": "@mailquilt/cli",
-  "version": "0.11.0",
+  "version": "1.0.0",
   "description": "Command-line interface for Mailquilt: import templates, render HTML and plain text, check emails in CI, launch MCP, and run a local live editor.",
   "keywords": [
     "ci",

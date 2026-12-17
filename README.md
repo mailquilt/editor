@@ -1,10 +1,10 @@
-# Mailquilt
+# Mailquilt Editor
 
 Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to any web app: `<mailquilt-editor>` and `<mailquilt-shell>` Web Components (with typed React, Vue, and Svelte bindings), a Format `v7` JSON document model and direct email HTML renderer, multi-format importers, starter templates, BYO AI, MCP, and a CLI.
 
 [Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Templates](https://editor.mailquilt.com/templates) · [Examples](https://editor.mailquilt.com/examples) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
 
-[![Using the Mailquilt editor in the Playground: opening the Add panel and editing Email style in the Email Inspector in Edit mode, checking Desktop and Phone inbox previews and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
+[![Using the Mailquilt 1.0 editor: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
 - **Any framework, or none.** `<mailquilt-editor>` and `<mailquilt-shell>` are Web Components (with typed React, Vue, and Svelte bindings) plus a pinned CDN build.
 - **HTML that holds up in email clients.** Checked in Gmail, Apple Mail, Yahoo Mail, and Outlook (classic Outlook for Windows included), in light and dark mode. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
@@ -46,7 +46,7 @@ See [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) and [CLI & M
 
 ## Packages
 
-All 8 published packages share one lockstep version (`0.x` while the API settles):
+All 8 published packages share one lockstep version (`1.0.0`, following semantic versioning):
 
 | Package | What it gives you | README |
 | --- | --- | --- |
@@ -76,14 +76,14 @@ pnpm lint         # pnpm fix formats and fixes what it can
 Run one package's task with a filter, such as `pnpm --filter @mailquilt/core test`. Browser tests need Playwright's browsers: `pnpm --filter @mailquilt/editor exec playwright install`.
 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to contribute, open pull requests, and report bugs.
-- [`PROJECT.md`](PROJECT.md) explains what Mailquilt is for and how it's designed.
+- [`PROJECT.md`](PROJECT.md) explains what Mailquilt Editor is for and how it's designed.
 - [`GLOSSARY.md`](GLOSSARY.md) defines the canonical terms the code and docs use.
 - [`docs/adr/`](docs/adr) records the main architectural decisions.
 - [`docs/agents/testing.md`](docs/agents/testing.md) explains how tests are written here.
 
 Questions and bug reports live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
-Mailquilt is built by [Vishal Lohar](https://x.com/yourcodebuddy).
+Mailquilt Editor is built by [Vishal Lohar](https://x.com/yourcodebuddy) and powers the [Mailquilt](https://github.com/mailquilt/mailquilt) newsletter app.
 
 ## License
 

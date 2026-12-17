@@ -361,7 +361,7 @@ const runCli = (args) => {
     const offending = findMajorChangesets();
     for (const file of offending) {
       console.error(
-        `::error::${file}: major changesets are not allowed while packages are on 0.x (use minor for breaking changes; see PROJECT.md §14)`
+        `::error::${file}: major changesets are not allowed while packages are on 0.x (use minor for breaking changes; see PROJECT.md §13)`
       );
     }
     if (offending.length > 0) {

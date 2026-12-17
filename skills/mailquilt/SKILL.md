@@ -5,7 +5,7 @@ description: "Add Mailquilt's MIT drag-and-drop email editor (<mailquilt-editor>
 
 # Mailquilt
 
-Mailquilt is a suite of 8 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory (`0.x` APIs can still change). This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
+Mailquilt is a suite of 8 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory. This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
 
 ## Pick the package
 

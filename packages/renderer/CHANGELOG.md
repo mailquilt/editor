@@ -1,5 +1,97 @@
 # @mailquilt/renderer
 
+## 1.0.0
+
+### Major Changes
+
+- b0ad522: Final pre-1.0 API cleanup and polish across all 8 packages:
+  
+  - `@mailquilt/core`: **Breaking (types/schema):** remove unused `BlockTranslationOverride.title` from TypeScript types, Format `v7` Valibot schema, and `@mailquilt/core/schema.json` (while `fromVersion6` strips valid `v6` `title` strings on load so Format `v6` documents still migrate losslessly); update `countdownBlock` default `targetDate` to `2030-12-31T23:59:59Z`; validate BCP 47 locale keys in `createEditorController()` and `controller.setLocale()`; expose `align` on Image blocks in `getBlockFieldSpecs()` and `direction`/`mergeTagSyntax`/`plainText` in `getEmailFieldSpecs()`.
+  - `@mailquilt/renderer`: **Breaking (types):** remove orphan `PersonaEvaluationSummary` export from the main entrypoint (still available on `@mailquilt/renderer/internal`); tighten `renderText()` TSDoc and remove stale MJML comments and keyword.
+  - `@mailquilt/editor`: **Breaking (types):** remove orphan `PersonaEvaluationSummary` re-export; delete dead Style Mode helpers (`reachOf`, `ownValuesOf`, `sameValue`) and stale comments; validate typed color syntax on Custom Block color fields; apply dark simulation on Full HTML Mode `renderEmail` error fallback; update class JSDoc method lists; and harden CSS selector parsing edge cases in `pasted-html.ts`.
+  - `@mailquilt/importers`: preserve inline styles on unwrapped anchors and parent alignment on unwrapped single-child images/buttons in `importHtml()`, and emit `stripped-script` warnings consistently for `<script>` elements inside rich text.
+  - `@mailquilt/templates`: add missing `phone.fontSize` to `TemplateVideoBlockProps` and avoid double-cloning rows in `applyBrandToDocument()`.
+  - `@mailquilt/ai`: enforce per-block Merge Tag preservation in `translateEmail()` and include `translations` in email-level `computeDiffPlan()` `before`/`after` snapshots.
+  - `@mailquilt/cli`: trim object-form `--merge-tags` names in `mailquilt check`, avoid premature socket resets on HTTP 413 in `mailquilt dev`, and return `404` on `ENOENT` in `handleCdnAsset`.
+  - `@mailquilt/mcp`: support `subject` and `compatibility.features` in `check_email` and trim `mergeTags` names consistently.
+
+### Minor Changes
+
+- 54cd765: Strengthen Check Mode and `checkEmail()` pre-flight email QA across accessibility, dynamic content, dark mode, deliverability, and editor wiring:
+  
+  - `@mailquilt/core`: fix Countdown Block contrast validation for `"pill"` (`4.5:1`), `"minimal"` digits, and `labelColor` (`4.5:1`).
+  - `@mailquilt/renderer`: fix loop `itemAlias` scoping, persona pre-substitution tag/unsubscribe checks, localized `rtl-direction-mismatch`/`missing-translation` targeting, HTML Block accessibility & pre-sanitization CSS checks, `HtmlDocument` comment/unquoted-attribute/template inspection, `checkableLinkUrls(doc, { locale, persona })`, and digit-containing brand word boundaries; add `malformed-merge-tag`, `empty-plain-text`, custom plain-text unsubscribe check, `placeholder-link`, `style-too-large` (Gmail 16 KB & body `<style>`), `unsupported-dynamic-syntax`, multilingual `vague-link-text` across all 8 locales, `subject` validation, and new offline `compatibility` advisories (`image-format`, `insecure-image`, `gmail-size-warning`, `small-font-size`, `email-too-wide`, `url-shortener`, `html-tags`, `dark-mode-contrast`, `heading-hierarchy`).
+  - `@mailquilt/editor`: fix Custom Plain Text persona data leak and enable Custom Plain Text editing on `HtmlDocument`, wire `requireMergeTagFallbacks` and `subject` into Check Mode, forward `locale`/`persona` into `runCheckLinks()` and abort stale link checks on persona/syntax switch, fix loop row ID resolution, HTML Block/Row/Column fix focus, Email Inspector `showSetting("direction")`, dark-mode simulator `url(...#hex)` preservation, and add translations for all new Check findings across all 8 locales.
+- a7e9325: Breaking: pre-1.0.0 developer-experience overhaul across all 8 packages.
+  
+  - **`@mailquilt/editor` (Breaking):** rename the 6 `on*` host callback properties (`onSaveRow` → `saveRow`, `onSyncedRowChange` → `updateSyncedRow`, `onCreateComment` → `createComment`, `onDeleteComment` → `deleteComment`, `onReplyComment` → `replyToComment`, `onResolveComment` → `resolveComment`) so React 19, Vue 3, and Svelte 5 bind every callback directly in JSX/templates without `useRef`; add SSR guards and lazy `#editor` initialization on `MailquiltShell`; forward `customBlocks` on `<mailquilt-shell>`; align Svelte/Vue `HTMLAttributes` types; ship Custom Elements Manifest (`custom-elements.json`) and VS Code `html-custom-data.json` / `css-custom-data.json`.
+  - **`@mailquilt/core` (Breaking):** narrow `Command`, `NewBlock`, `NewColumn`, and `HtmlCommand` into discriminated unions and replace Valibot inference in `.d.ts` with explicit Block prop interfaces (`BlockProps`, `BlockOf<T>`, `DOCUMENT_VERSION`); add `MailquiltError` and `LoadErrorCode` on `loadDocument()`/`loadBlocksDocument()`/`loadHtmlDocument()` failures and `createEditor()`/`createHtmlEditor()`/`toHtmlDocument()` throws; expose `applyAll()` on public `Editor`; add `createEmail({ empty, settings })`, `richText()`, and `headingText()`.
+  - **`@mailquilt/renderer`:** add HTML-escaped, URL-validated `sampleValues` to `renderEmail()`, throw/re-export `MailquiltError` and `LoadErrorCode`, fix `AbortError` naming in `checkEmail()`, and export `CheckMergeTag`, `GMAIL_CLIP_BYTES`, and `gmailKilobytes`.
+  - **`@mailquilt/templates` (Breaking):** rebuild the catalog natively in Format `v7` with 24 Starter emails across 6 categories (`wireframes`, `auth`, `billing`, `lifecycle`, `editorial`, `campaigns`) and 20 composable Saved Rows across 6 categories (`headers`, `heroes`, `content`, `data`, `conversion`, `footers`), replacing the previous `0.5.0`–`0.11.0` exports and category unions; add pure brand hydration (`applyBrand`, `applyBrandToDocument`, `applyBrandToRow`, `contrastTextColor`), stream-aware Merge Tag catalogs (`TRANSACTIONAL_MERGE_TAGS`, `SUBSCRIPTION_MERGE_TAGS`, `mergeTagsForStream`), lightweight metadata catalog/filtering (`STARTER_EMAIL_CATALOG`, `SAVED_ROW_CATALOG`, `filterStarters`, `filterSavedRows`), and subpath exports (`./starters`, `./rows`, `./merge-tags`, `./brand`, `./catalog`).
+  - **`@mailquilt/importers`:** add typed `ImportError`, non-throwing `safeImportEmail()`, `stripped-script` fallback warnings, expanded HTML/MJML format detection, and subpath exports (`./html`, `./mjml`, `./unlayer`, `./beefree`).
+  - **`@mailquilt/ai`:** add `AiAdapterError` (HTTP `status` + smart `retryable` retries), `timeoutMs` with Chrome 110+/Firefox 115+/Safari 16+ `AbortController` fallback, streaming `onDelta` across all client methods, `model`/`usage` telemetry, Merge Tag preservation in `translateEmail()`, and `normalizeProblemCode()`.
+  - **`@mailquilt/mcp`:** bump default MCP protocol to `2025-11-25`, add MCP tool `annotations`, wire `customBlocks` into `getToolDefinitions()` and `list_block_types` filtering, add string/plain-object shorthands for `mergeTags` and `persona`, add `WorkspacePathError("already_exists")`, and deduplicate `dist/bin.js`.
+  - **`@mailquilt/cli`:** add `help [command]`, `version`, typo suggestions, stdin (`-`), `-o` on `render`, `--social-icons-url` on `check`, JSON error envelopes, lazy subcommand loading, `HtmlDocument` support in `mailquilt dev`, and move `@mailquilt/editor` to `optionalDependencies`.
+- fad32cd: Add 1.0.0 editor extensibility, Custom Blocks v2, and headless custom-editor primitives across `@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/importers`, `@mailquilt/editor`, and `@mailquilt/mcp`.
+  
+  - **`@mailquilt/core`:** add `@mailquilt/core/controller` (`createEditorController()` — zero-DOM, `useSyncExternalStore`-compatible controller managing `BlocksDocument`/`HtmlDocument`, selection reconciliation, high-level actions, Phone-override routing across Blocks/Columns/Rows/`"email"`/`"emailStyle"`, and settings drafts); promote document traversal, layout, device, clipboard (`serializeClipboard`/`parseClipboard`), `getBlockDefaults()`, `richTextToPlainText()`, color, and validator helpers; add `group`, conditional `when`, and block-level async `actions` to `defineCustomBlock()`.
+  - **`@mailquilt/renderer`:** add synchronous `createRenderer()` and `renderPreview()` (with `data-mq-*` anchors, clickable empty placeholders, and Custom Block `renderCanvas()` output without altering `renderEmail()` export HTML); export `richTextToHtml()`, `headingToHtml()`, and `socialIconUrl()`.
+  - **`@mailquilt/importers`:** export zero-DOM `htmlToRichText()` and `htmlToHeadingText()` helpers.
+  - **`@mailquilt/editor`:** add `hideTopBar` (`hide-top-bar`), `presets`, `readOnly` (`read-only`), `"custom:<type>"` Left Rail promotion in `blocks`, imperative methods (`applyAll`, `applyHtml`, `canUndo`, `canRedo`, `undo`, `redo`, `getMode`/`setMode`, `getDevice`/`setDevice`, `getLocale`/`setLocale`, `getPreset`/`setPreset`, `openRows`, `closeRows`, `openInspector`, `exitTextEditing`, `subscribeHtmlOperations`), `mq-selection-change` & `mq-view-change` events, 4 new slots (`inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`), 13 CSS `::part(...)` targets (forwarded via `<mailquilt-shell>` `exportparts`), Custom Blocks v2 Inspector support, SSR-safe early property capture on `<mailquilt-shell>`, core helper re-exports (`createEmail`, `richText`, `headingText`, `loadDocument`), and the `@mailquilt/editor/prosemirror` subpath export.
+  - **`@mailquilt/mcp`:** strip non-serializable `when` predicates when serializing Custom Block field catalogs.
+- ef9f71f: Add public Inspector field specs, cascading style resolvers, controller locale/custom-data helpers, and fragment/empty-canvas preview support:
+  
+  - `@mailquilt/core`: export `getBlockFieldSpecs()`, `getRowFieldSpecs()`, `getColumnFieldSpecs()`, `getEmailFieldSpecs()`, `getEmailStyleFieldSpecs()`, `resolveBlockStyle()`, `resolveRowStyle()`, `resolveColumnStyle()`, and `rewriteCommandsForLocale()`.
+  - `@mailquilt/core/controller`: add `locale` state (`getLocale()`, `setLocale()`, `getResolvedDocument()` with automatic translation command routing) and Custom Block data helpers (`getCustomFieldValue()`, `setCustomFieldValue()`, `updateCustomData()`).
+  - `@mailquilt/renderer`: add empty-canvas placeholder (`data-mq-empty-canvas="true"`) and `fragment: true` mode on `renderPreview()` for direct Shadow DOM mounting.
+- c19945d: Breaking: reduce published package sizes by 6.5× unpacked (5.4× tarball) across all 8 `@mailquilt/*` packages, replace `mjml-browser`, `cheerio`, `postcss-selector-parser`, and CodeMirror 6 with zero-dependency implementations, and remove the multi-format Shell import dialog.
+  
+  - **`@mailquilt/editor` (Breaking):** remove the multi-format Shell import dialog (`importEmail` property on `<mailquilt-shell>` and `ImportEmailFormat` / `ImportEmailHandler` / `ImportEmailResult` types — import with `@mailquilt/importers` and pass the resulting document as `value`, while keeping `Import JSON…` and Full HTML mode's `importHtml`); replace CodeMirror 6 with a zero-dependency CSP-safe HTML code editor (`html-code-editor.ts`, 4.06 KB gz); replace `postcss-selector-parser` with a zero-dependency CSS Selectors L4 parser; lazy-load optional Check, Full HTML mode, Media Library, AI, and collaboration UI subsystems (with `getUpdateComplete()` waiting for newly triggered lazy chunks); deduplicate `dist/index.js` and `dist/cdn/index.js` via a shared `__boot(deps)` runtime; compact Lit CSS/HTML templates, locale tables, manifests, and third-party license notices.
+  - **`@mailquilt/renderer`:** replace `mjml-browser` and `cheerio` with a zero-dependency direct email HTML compiler (`compile-html.ts`, 8.93 KB gz), lazy-load `checkEmail()`, and re-encode the 20 Social PNG icons to 8-bit indexed palettes.
+  - **`@mailquilt/core`:** deduplicate repeated sub-schemas in `@mailquilt/core/schema.json` using JSON Schema `$defs` (591.5 KB → 23.8 KB).
+  - **`@mailquilt/mcp`:** resolve `#/$defs/*` references in `buildBlockCatalog()` so `list_block_types` returns self-contained schemas with zero dangling `$ref` pointers.
+  - **`@mailquilt/cli`:** minify the embedded `mailquilt dev` HTML/CSS/JS shell at build time.
+  - **`@mailquilt/templates`:** compact starter and saved-row padding definitions via `pad()` / `padX()`.
+  - **All 8 packages:** enable JS minification and omit raw `src/` and `.map` sourcemaps from npm tarballs while keeping full JSDoc in `.d.ts`.
+
+### Patch Changes
+
+- 258b974: Refresh package READMEs, package descriptions, and public TSDoc comments across all packages.
+- a98bbae: Add npm discovery keywords, author, funding, and package-specific documentation homepage links across all published packages.
+- b3fd28e: Breaking: unify branding to single-word **Mailquilt** across all packages, Web Components, TypeScript APIs, schemas, UI strings/locales, CLI, MCP, and agent skill.
+  
+  - **`@mailquilt/editor` (Breaking):** rename custom elements `<mail-quilt>` → `<mailquilt-editor>` and `<mail-quilt-shell>` → `<mailquilt-shell>`, rename shipped classes and types (`MailQuilt` → `MailquiltEditor`, `MailQuiltShell` → `MailquiltShell`, `MailQuiltChangeEvent` → `MailquiltChangeEvent`, `MailQuiltErrorEvent` → `MailquiltErrorEvent`, `MailQuiltPresenceEvent` → `MailquiltPresenceEvent`, `MailQuiltStrings` → `MailquiltStrings`, `MailQuiltLocale` → `MailquiltLocale`, `MailQuiltTheme` → `MailquiltTheme`, `MailQuiltChrome` → `MailquiltChrome`, `MailQuiltPreset` → `MailquiltPreset`), update clipboard attribute `data-mail-quilt` → `data-mailquilt` and storage key `mail-quilt:not-on-device` → `mailquilt:not-on-device`, and update `"shell.exportJsonHelp"` across all 8 UI locales.
+  - **`@mailquilt/ai` (Breaking):** rename `MailQuiltAiClient` → `MailquiltAiClient`, update structured-output `schemaName` values (`MailQuilt*` → `Mailquilt*`), and update system prompts.
+  - **`@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/cli`, `@mailquilt/mcp`, `@mailquilt/importers`, `@mailquilt/templates`:** update Format `v7` JSON Schema metadata, CLI help and dev shell (`<mailquilt-shell>`), MCP server/tool descriptions, importer messages, package descriptions, and READMEs to `Mailquilt`.
+- c5c07e6: Harden HTML template substitution, Liquid compound conditions, plain-text link preservation, Outlook RTL column order, HTML Merge Tag checking, and public `.d.ts` exports:
+  
+  - Replace regex tag scanning in `substituteHtmlTemplate()` with a linear HTML5-aware scanner that consumes MSO revealed comments (`<!--[if ...]><!-->`) and abrupt comments cleanly, leaves HTML comments untouched, treats quotes only after `=`, excludes self-closing `/` from unquoted values, and preserves spaced `{{ tag }}` tokens in unquoted attributes.
+  - Skip auto-linking URLs that include fallback Merge Tags so Liquid/Jinja `href` attributes never contain `&quot;`.
+  - Preserve `<a href>` link URLs in `renderText()` for `HtmlDocument`s and HTML Blocks (matching `runToText()` formatting), while keeping Brand Check `disallowedWords` scoped to visible copy.
+  - Emit valid standard Liquid (`{% unless %}` nesting for `match: "all"`, `{% assign %}` guard for compound `match: "any"`) when a `DisplayCondition` includes `notContains`.
+  - Emit `dir="ltr"` on the Outlook MSO table and `dir="rtl"` on MSO cells for RTL rows with `reverseOnPhone: true`.
+  - Ignore Handlebars control tags (`#if`, `#unless`, `#each`, `else`, `/if`, comments) and loop aliases, and strip Liquid/Jinja filter pipes (`| ...`) when checking `unknown-merge-tag` in raw HTML.
+  - Remove the leaked `@mailquilt/core/internal` import from `dist/index.d.ts`, type `socialIconUrl()` with `SocialNetwork`/`SocialIconStyle`, add full `checkEmail()` JSDoc on the root entry, and export `./icons/*` in `package.json`.
+- b91e0d7: Harden `@mailquilt/renderer` HTML/text compilation, dynamic rendering, and pre-flight checks:
+  
+  - Escape and sanitize Display Condition operands across Liquid, Jinja, Handlebars, and Mailchimp syntaxes to prevent ESP delimiter or HTML breakout.
+  - HTML-escape and URL-validate persona and `sampleValues` substitutions inside `HtmlDocument` and HTML Blocks via a single-pass HTML template substituter, and consistently rewrite unresolved Merge Tags for non-Handlebars syntaxes across all block types, rich-text links, background images, custom block data, `settings.language`, and `renderText()`.
+  - Honor `includeOutlookVml: false` on phone-only rows, fix RTL phone left alignment and button/social default alignment, emit `dir="rtl"` on Outlook `stackOnPhone: false` inner tables, and render text color/size in public `richTextToHtml()`.
+  - Eliminate false positives and gaps in `checkEmail()` and `checkableLinkUrls()`: decode HTML entities in extracted links, ignore `data-href`/`data-src` and `<script>`/`<template>`/`<noscript>` elements, check only visible copy (including HTML and Custom Blocks) for Brand Check, remove false `rgba-background` advisories on composited backgrounds, forward `persona` in `checkableLinkUrls()`, handle 0-item and multi-item persona loops without `Duplicate ID` crashes, and remap/deduplicate expanded loop `rowId`s.
+- Updated dependencies [54cd765]
+- Updated dependencies [311dccf]
+- Updated dependencies [e4432d5]
+- Updated dependencies [258b974]
+- Updated dependencies [a7e9325]
+- Updated dependencies [fad32cd]
+- Updated dependencies [ef9f71f]
+- Updated dependencies [b0ad522]
+- Updated dependencies [a98bbae]
+- Updated dependencies [b3fd28e]
+- Updated dependencies [c19945d]
+- Updated dependencies [8d4686c]
+  - @mailquilt/core@1.0.0
+
 ## 0.11.0
 
 ### Patch Changes
