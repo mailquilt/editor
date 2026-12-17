@@ -299,7 +299,15 @@ export const validateOperation = (
 ):
   | { readonly ok: true; readonly operation: Operation }
   | { readonly ok: false; readonly reason: string } => {
-  const copied = copyData(raw);
+  let copied: unknown;
+  try {
+    copied = copyData(raw);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
   const parsed = v.safeParse(operationSchema, copied);
   if (!parsed.success) {
     return { ok: false, reason: describeIssues(parsed.issues) };
@@ -351,7 +359,16 @@ export const loadHtmlOperations = (raw: unknown): LoadHtmlOperationsResult => {
   }
   const operations: HtmlOperation[] = [];
   for (const [index, entry] of raw.entries()) {
-    const parsed = v.safeParse(htmlOperationSchema, copyData(entry));
+    let copied: unknown;
+    try {
+      copied = copyData(entry);
+    } catch (error) {
+      return {
+        ok: false,
+        reason: `operations[${index}]: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+    const parsed = v.safeParse(htmlOperationSchema, copied);
     if (!parsed.success) {
       return {
         ok: false,

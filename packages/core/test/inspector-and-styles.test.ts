@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   BLOCK_TYPES,
+  createEditor,
   createEmail,
   getBlockDefaults,
   getBlockFieldSpecs,
@@ -14,7 +15,6 @@ import {
   resolveBlockStyle,
   resolveColumnStyle,
   resolveRowStyle,
-  rewriteCommandForLocale,
   rewriteCommandsForLocale,
   richText,
 } from "../src/index.js";
@@ -230,10 +230,14 @@ describe("cascading style resolvers", () => {
       { props: { label: "Go" }, type: "button" },
       { settings }
     );
-    expect(button).toMatchObject({
-      backgroundColor: "#0f172a",
-      borderRadius: 8,
-      color: "#ffffff",
+    const image = resolveBlockStyle({ props: {}, type: "image" }, { settings });
+    expect({ button, imageAlign: image.align }).toMatchObject({
+      button: {
+        backgroundColor: "#0f172a",
+        borderRadius: 8,
+        color: "#ffffff",
+      },
+      imageAlign: "center",
     });
   });
 
@@ -280,37 +284,57 @@ describe("cascading style resolvers", () => {
   });
 });
 
-describe(rewriteCommandForLocale, () => {
+describe(rewriteCommandsForLocale, () => {
   it("rewrites translatable copy edits into setTranslation and leaves layout/style edits on base", () => {
     const doc = createEmail();
     const blockId = doc.rows[0]?.columns[0]?.blocks[0]?.id ?? "";
 
-    const translated = rewriteCommandForLocale(doc, "ar", {
-      blockId,
-      props: { content: richText("مرحبا") },
-      type: "updateBlockProps",
-    });
-    expect(translated).toMatchObject({
-      locale: "ar",
-      type: "setTranslation",
-      variant: { direction: "rtl" },
-    });
+    const translated = rewriteCommandsForLocale(doc, "ar", [
+      {
+        blockId,
+        props: { content: richText("مرحبا") },
+        type: "updateBlockProps",
+      },
+    ]);
+    expect(translated).toMatchObject([
+      {
+        locale: "ar",
+        type: "setTranslation",
+        variant: { direction: "rtl" },
+      },
+    ]);
 
-    const layoutOnly = rewriteCommandForLocale(doc, "ar", {
-      blockId,
-      props: { paddingTop: 32 },
-      type: "updateBlockProps",
-    });
-    expect(layoutOnly).toBeUndefined();
+    const layoutOnly = rewriteCommandsForLocale(doc, "ar", [
+      {
+        blockId,
+        props: { paddingTop: 32 },
+        type: "updateBlockProps",
+      },
+    ]);
+    expect(layoutOnly).toStrictEqual([
+      {
+        blockId,
+        props: { paddingTop: 32 },
+        type: "updateBlockProps",
+      },
+    ]);
 
     // Missing block ID falls through to updateBlockProps instead of writing orphan translation
     expect(
-      rewriteCommandForLocale(doc, "ar", {
+      rewriteCommandsForLocale(doc, "ar", [
+        {
+          blockId: "missing-id",
+          props: { content: richText("x") },
+          type: "updateBlockProps",
+        },
+      ])
+    ).toStrictEqual([
+      {
         blockId: "missing-id",
         props: { content: richText("x") },
         type: "updateBlockProps",
-      })
-    ).toBeUndefined();
+      },
+    ]);
 
     // Clearing preheader with null deletes preheader in variant
     const withAr = {
@@ -320,27 +344,83 @@ describe(rewriteCommandForLocale, () => {
       },
     };
     expect(
-      rewriteCommandForLocale(withAr, "ar", {
-        settings: { preheader: null },
-        type: "updateEmailSettings",
-      })
-    ).toStrictEqual({
-      locale: "ar",
-      type: "setTranslation",
-      variant: { blocks: {}, direction: "rtl" },
-    });
+      rewriteCommandsForLocale(withAr, "ar", [
+        {
+          settings: { preheader: null },
+          type: "updateEmailSettings",
+        },
+      ])
+    ).toStrictEqual([
+      {
+        locale: "ar",
+        type: "setTranslation",
+        variant: { blocks: {}, direction: "rtl" },
+      },
+    ]);
 
     // Prototype locale keys don't hit Object.prototype
     expect(
-      rewriteCommandForLocale(doc, "toString", {
-        blockId,
-        props: { content: richText("x") },
-        type: "updateBlockProps",
-      })
-    ).toMatchObject({
-      locale: "toString",
+      rewriteCommandsForLocale(doc, "toString", [
+        {
+          blockId,
+          props: { content: richText("x") },
+          type: "updateBlockProps",
+        },
+      ])
+    ).toMatchObject([
+      {
+        locale: "toString",
+        type: "setTranslation",
+        variant: { direction: "ltr" },
+      },
+    ]);
+  });
+
+  it("allows toggling a linked/alt Image to decorative: true in a non-default locale", () => {
+    const base = createEmail();
+    const rowId = base.rows[0]?.id as string;
+    const columnId = base.rows[0]?.columns[0]?.id as string;
+    const editor = createEditor({ document: base });
+    const added = editor.apply({
+      blockType: "image",
+      columnId,
+      index: 0,
+      props: {
+        alt: "Hero banner",
+        href: "https://example.com",
+        src: "https://cdn.example/hero.png",
+      },
+      type: "insertBlock",
+    });
+    const imageId = added.ok ? (added.createdId ?? "") : "";
+    editor.apply({
+      locale: "fr",
       type: "setTranslation",
-      variant: { direction: "ltr" },
+      variant: {
+        blocks: { [imageId]: { alt: "Bannière" } },
+        direction: "ltr",
+      },
+    });
+    const commands = rewriteCommandsForLocale(editor.getDocument(), "fr", [
+      {
+        blockId: imageId,
+        props: { alt: null, decorative: true, href: null },
+        type: "updateBlockProps",
+      },
+    ]);
+    const result = editor.applyAll(commands);
+    const after = editor.getDocument();
+    const img = after.rows
+      .find((r) => r.id === rowId)
+      ?.columns[0]?.blocks.find((b) => b.id === imageId);
+    expect({
+      decorative: img?.type === "image" ? img.props.decorative : undefined,
+      frOverride: after.translations?.fr?.blocks?.[imageId],
+      ok: result.ok,
+    }).toStrictEqual({
+      decorative: true,
+      frOverride: undefined,
+      ok: true,
     });
   });
 

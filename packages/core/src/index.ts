@@ -212,7 +212,6 @@ export {
   countTranslationProgress,
   isRtlLanguage,
   resolveDocumentLocale,
-  rewriteCommandForLocale,
   rewriteCommandsForLocale,
   TEXT_DIRECTIONS,
 } from "./translations.js";

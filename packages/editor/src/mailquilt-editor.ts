@@ -148,7 +148,6 @@ import {
   renderLocaleContextStrip,
   renderLocaleSwitcher,
   renderPhoneLocaleSection,
-  rewriteCommandForLocale,
   rewriteCommandsForLocale,
 } from "./locale-switcher.js";
 import type { createMediaLibrary } from "./media-library.js";
@@ -6259,6 +6258,34 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     }
   }
 
+  #executeCommands(
+    editor: InternalEditor,
+    commands: readonly Command[],
+    { bypassLocks }: { bypassLocks?: boolean }
+  ): {
+    listenerError?: { error: unknown };
+    result?: ApplyResult;
+  } {
+    const opsBefore = this.#operationGeneration;
+    try {
+      const result = editor.applyAll(commands, {
+        bypassLocks: bypassLocks ?? Boolean(this.canUnlock),
+      });
+      if (result.ok && this.#operationGeneration === opsBefore) {
+        return {
+          result: {
+            code: "unchanged",
+            ok: false,
+            reason: "Nothing would change",
+          },
+        };
+      }
+      return { result };
+    } catch (error) {
+      return { listenerError: { error } };
+    }
+  }
+
   /**
    * Applies a Command and reports a change with `mq-change`. A rejection is a bug
    * here unless it's `refusable`, as what a person typed is. Text on the canvas
@@ -6293,18 +6320,19 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!editor) {
       return;
     }
-    const effectiveCommand =
-      rewriteCommandForLocale(
-        editor.getDocument(),
-        this.#activeLocale,
-        command
-      ) ?? command;
-    const could = { redo: editor.canRedo(), undo: editor.canUndo() };
-    const { listenerError, result } = this.#executeCommand(
-      editor,
-      effectiveCommand,
-      { bypassLocks, mergeKey }
+    const effectiveCommands = rewriteCommandsForLocale(
+      editor.getDocument(),
+      this.#activeLocale,
+      [command]
     );
+    const could = { redo: editor.canRedo(), undo: editor.canUndo() };
+    const { listenerError, result } =
+      effectiveCommands.length === 1
+        ? this.#executeCommand(editor, effectiveCommands[0] as Command, {
+            bypassLocks,
+            mergeKey,
+          })
+        : this.#executeCommands(editor, effectiveCommands, { bypassLocks });
     if (!listenerError && result && !result.ok) {
       this.#reportApplyFailure(result, refusable);
       return result;

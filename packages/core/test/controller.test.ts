@@ -636,4 +636,17 @@ describe(createEditorController, () => {
       invalidInit: undefined,
     });
   });
+
+  it("does not notify subscribers on empty applyAll([]) batches", () => {
+    const ctrl = createEditorController({ document: createEmail() });
+    let notifications = 0;
+    ctrl.subscribe(() => {
+      notifications += 1;
+    });
+    const res = ctrl.applyAll([]);
+    expect({ notifications, ok: res.ok }).toStrictEqual({
+      notifications: 0,
+      ok: true,
+    });
+  });
 });

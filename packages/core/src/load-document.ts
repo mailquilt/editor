@@ -192,18 +192,37 @@ const findProblem = (
  * other object, such as a Date that JSON couldn't have saved, or a function,
  * stays as it is, for the schema to refuse.
  */
-export const copyData = (value: unknown): unknown => {
+const CIRCULAR_DATA_ERROR = "Input contains a circular reference";
+
+export const copyData = (value: unknown, seen = new Set<object>()): unknown => {
   if (Array.isArray(value)) {
-    return value.map((item) => copyData(item));
+    if (seen.has(value)) {
+      throw new TypeError(CIRCULAR_DATA_ERROR);
+    }
+    seen.add(value);
+    try {
+      return value.map((item) => copyData(item, seen));
+    } finally {
+      seen.delete(value);
+    }
   }
-  return isPlainObject(value)
-    ? Object.fromEntries(
+  if (isPlainObject(value)) {
+    if (seen.has(value)) {
+      throw new TypeError(CIRCULAR_DATA_ERROR);
+    }
+    seen.add(value);
+    try {
+      return Object.fromEntries(
         Object.entries(value as object).map(([key, item]) => [
           key,
-          copyData(item),
+          copyData(item, seen),
         ])
-      )
-    : value;
+      );
+    } finally {
+      seen.delete(value);
+    }
+  }
+  return value;
 };
 
 const migrate = (
@@ -277,6 +296,16 @@ export const createDocumentLoader =
       ({ document } = result);
     }
 
+    try {
+      document = copyData(document) as Record<string, unknown>;
+    } catch (error) {
+      return {
+        code: "invalid-schema",
+        ok: false,
+        reason: error instanceof Error ? error.message : String(error),
+      };
+    }
+
     const parsed = v.safeParse(documentSchema, document);
     if (!parsed.success) {
       return {
@@ -290,10 +319,9 @@ export const createDocumentLoader =
       ? { code: problem.code, ok: false, reason: problem.reason }
       : {
           // Safe: each Block's props were checked by its own type's schema,
-          // which the variant's type doesn't tie to the Block's type.
-          // Deep copy so caller-held nested objects (e.g. Custom Block data)
-          // cannot alias the returned document.
-          document: copyData(parsed.output) as EmailDocument,
+          // which the variant's type doesn't tie to the Block's type, and
+          // `document` was already deep-copied by `copyData()` above.
+          document: parsed.output as EmailDocument,
           ok: true,
         };
   };

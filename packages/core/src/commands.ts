@@ -167,6 +167,12 @@ const checkBlockPropLocks = (
   if (!lock.content && !lock.design) {
     return undefined;
   }
+  if (Object.hasOwn(props, "lock") && props.lock !== undefined) {
+    return refused(
+      "locked",
+      `Block "${blockId}" is locked against lock changes (pass { bypassLocks: true } to override)`
+    );
+  }
   const keys = Object.keys(props);
   const touchesContent = keys.some((key) => CONTENT_PROP_KEYS.has(key));
   const touchesDesign = keys.some((key) => !CONTENT_PROP_KEYS.has(key));
@@ -199,6 +205,29 @@ const checkRowDesignLock = (
       "locked",
       `Row "${row.id}" is locked against ${action} (pass { bypassLocks: true } to override)`
     );
+  }
+  return undefined;
+};
+
+const checkRowChildBlockLocks = (
+  row: Row | undefined,
+  bypassLocks: boolean,
+  action: string,
+  columns: readonly Column[] | undefined = row?.columns
+): CommandPlan | undefined => {
+  if (bypassLocks || !row || !columns) {
+    return undefined;
+  }
+  for (const column of columns) {
+    for (const block of column.blocks) {
+      const lock = effectiveLock(row.props.lock, block.props.lock);
+      if (lock.design || lock.content) {
+        return refused(
+          "locked",
+          `Row "${row.id}" contains locked Block "${block.id}" and cannot undergo ${action} (pass { bypassLocks: true } to override)`
+        );
+      }
+    }
   }
   return undefined;
 };
@@ -692,7 +721,9 @@ const planRemoveRow = (
   if (!row) {
     return noSuch("Row", rowId);
   }
-  const lockRefusal = checkRowDesignLock(row, bypassLocks, "removal");
+  const lockRefusal =
+    checkRowDesignLock(row, bypassLocks, "removal") ??
+    checkRowChildBlockLocks(row, bypassLocks, "removal");
   if (lockRefusal) {
     return lockRefusal;
   }
@@ -759,6 +790,15 @@ const planSetRowLayout = (
   }
 
   const widths = LAYOUT_WIDTHS[layout];
+  const childLockRefusal = checkRowChildBlockLocks(
+    row,
+    bypassLocks,
+    "layout changes",
+    row.columns.slice(widths.length)
+  );
+  if (childLockRefusal) {
+    return childLockRefusal;
+  }
   const operations: Operation[] = [];
   const kept = row.columns.slice(0, widths.length);
   const lastKept = kept.at(-1) as Column;
@@ -850,11 +890,9 @@ const planSyncRowFromInstance = (
     ) {
       continue;
     }
-    const lockRefusal = checkRowDesignLock(
-      targetRow,
-      bypassLocks,
-      "synced row updates"
-    );
+    const lockRefusal =
+      checkRowDesignLock(targetRow, bypassLocks, "synced row updates") ??
+      checkRowChildBlockLocks(targetRow, bypassLocks, "synced row updates");
     if (lockRefusal) {
       return lockRefusal;
     }

@@ -255,7 +255,7 @@ const resolveTableStyle = (
 const resolveImageStyle = (
   block: BlockOf<"image">
 ): Partial<ResolvedBlockStyle> => ({
-  ...(block.props.align === undefined ? {} : { align: block.props.align }),
+  align: block.props.align ?? "center",
   ...(block.props.width === undefined ? {} : { width: block.props.width }),
 });
 

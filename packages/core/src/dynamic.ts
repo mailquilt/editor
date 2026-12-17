@@ -185,9 +185,70 @@ export const effectiveLock = (
   design: Boolean(rowLock?.design || blockLock?.design),
 });
 
-/** Escape double quotes inside template string literals. */
-const escapeQuoted = (text: string) =>
-  text.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
+// oxlint-disable-next-line no-control-regex -- Intentionally stripping ASCII control chars from ESP fallback strings.
+const FALLBACK_CONTROL_CHARS = /[\u0000-\u001F\u007F]/gu;
+
+const stripUntilFixed = (value: string, pattern: RegExp): string => {
+  let current = value;
+  for (;;) {
+    const next = current.replaceAll(pattern, "");
+    if (next === current) {
+      return current;
+    }
+    current = next;
+  }
+};
+
+const formatLiquidFallback = (fallback: string): string | undefined => {
+  // Liquid string literals do not support backslash escaping; choose the outer
+  // quote and strip double quotes before stripping Liquid delimiters to a fixed
+  // point so quote-split sequences cannot reconstruct tags.
+  const base = fallback.replaceAll(FALLBACK_CONTROL_CHARS, "");
+  const useSingle = base.includes('"') && !base.includes("'");
+  const withoutQuote = useSingle ? base : base.replaceAll('"', "");
+  const cleaned = stripUntilFixed(withoutQuote, /\{\{|\}\}|\{%|%\}/gu);
+  if (cleaned.length === 0) {
+    return undefined;
+  }
+  return useSingle ? `'${cleaned}'` : `"${cleaned}"`;
+};
+
+const formatJinjaFallback = (fallback: string): string | undefined => {
+  const cleaned = fallback.replaceAll(FALLBACK_CONTROL_CHARS, "");
+  if (cleaned.length === 0) {
+    return undefined;
+  }
+  const escaped = cleaned
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"', '\\"')
+    .replaceAll("%", "\\x25")
+    .replaceAll("{", "\\x7b")
+    .replaceAll("}", "\\x7d");
+  return `"${escaped}"`;
+};
+
+const formatHandlebarsFallback = (fallback: string): string | undefined => {
+  // Strip boundary characters that would merge with `{{else}}` or `{{/if}}`
+  // (leading `}` -> `}}}`, trailing `{` -> `{{{`, trailing `\` -> `\{{`).
+  const cleaned = stripUntilFixed(
+    fallback.replaceAll(FALLBACK_CONTROL_CHARS, ""),
+    /\{\{|\}\}/gu
+  )
+    .replace(/^\}+/u, "")
+    .replace(/[{\\]+$/u, "");
+  return cleaned.length > 0 ? cleaned : undefined;
+};
+
+const formatMailchimpFallback = (fallback: string): string | undefined => {
+  // Strip boundary `|` characters that would merge with `*|ELSE:|*` or `*|END:IF|*`.
+  const cleaned = stripUntilFixed(
+    fallback.replaceAll(FALLBACK_CONTROL_CHARS, ""),
+    /\*\||\|\*/gu
+  )
+    .replace(/^\|+/u, "")
+    .replace(/\|+$/u, "");
+  return cleaned.length > 0 ? cleaned : undefined;
+};
 
 /**
  * Formats a Merge Tag for a target ESP syntax, with an optional fallback value.
@@ -207,25 +268,29 @@ export const formatMergeTag = (
   }
   switch (syntax) {
     case "liquid": {
-      return hasFallback
-        ? `{{ ${name} | default: "${escapeQuoted(fallback)}" }}`
-        : `{{ ${name} }}`;
+      const literal = hasFallback ? formatLiquidFallback(fallback) : undefined;
+      return literal === undefined
+        ? `{{ ${name} }}`
+        : `{{ ${name} | default: ${literal} }}`;
     }
     case "jinja": {
-      return hasFallback
-        ? `{{ ${name} | default("${escapeQuoted(fallback)}") }}`
-        : `{{ ${name} }}`;
+      const literal = hasFallback ? formatJinjaFallback(fallback) : undefined;
+      return literal === undefined
+        ? `{{ ${name} }}`
+        : `{{ ${name} | default(${literal}) }}`;
     }
     case "mailchimp": {
       const upper = name.toUpperCase();
-      return hasFallback
-        ? `*|IF:${upper}|**|${upper}|**|ELSE:|*${fallback}*|END:IF|*`
-        : `*|${upper}|*`;
+      const safe = hasFallback ? formatMailchimpFallback(fallback) : undefined;
+      return safe === undefined
+        ? `*|${upper}|*`
+        : `*|IF:${upper}|**|${upper}|**|ELSE:|*${safe}*|END:IF|*`;
     }
     default: {
-      return hasFallback
-        ? `{{#if ${name}}}{{${name}}}{{else}}${fallback}{{/if}}`
-        : `{{${name}}}`;
+      const safe = hasFallback ? formatHandlebarsFallback(fallback) : undefined;
+      return safe === undefined
+        ? `{{${name}}}`
+        : `{{#if ${name}}}{{${name}}}{{else}}${safe}{{/if}}`;
     }
   }
 };

@@ -848,13 +848,14 @@ export const createEditorController = (
           "Cannot apply Blocks Commands to an HtmlDocument"
         );
       }
+      const beforeOps = pendingBlockOps.length;
       const effective = rewriteCommandsForLocale(
         editor.getDocument(),
         locale,
         commands
       );
       const result = editor.applyAll(effective, applyOptions);
-      if (result.ok) {
+      if (result.ok && pendingBlockOps.length > beforeOps) {
         reconcileSelection();
         notify();
       }
