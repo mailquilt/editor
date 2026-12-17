@@ -457,3 +457,40 @@ describe("playwright version extraction", () => {
     );
   });
 });
+
+describe("release-pack workflow dependencies", () => {
+  it("depends directly on every main-push CI job and excludes skipped PR-only ancestors", () => {
+    const ciYaml = readFileSync(
+      path.join(import.meta.dirname, "..", "workflows", "ci.yml"),
+      "utf-8"
+    );
+    const match =
+      /\n {2}release-pack:\r?\n[\s\S]*?\n {4}needs:\s*(?<needs>\[[\s\S]*?\])/u.exec(
+        ciYaml
+      );
+    assert.ok(match?.groups?.needs, "Could not locate release-pack needs");
+    const needs = new Set(
+      match.groups.needs
+        .replaceAll(/[[\]\s]/gu, "")
+        .split(",")
+        .filter(Boolean)
+    );
+
+    assert.equal(needs.has("ci"), false);
+    assert.equal(needs.has("browsers-pr-smoke"), false);
+    for (const requiredJob of [
+      "prepare",
+      "check",
+      "node-22",
+      "docs",
+      "install-checks",
+      "browsers-chromium",
+      "browsers-full",
+    ]) {
+      assert.ok(
+        needs.has(requiredJob),
+        `Expected release-pack.needs to include ${requiredJob}`
+      );
+    }
+  });
+});
