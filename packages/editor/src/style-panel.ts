@@ -181,8 +181,8 @@ interface Placed {
   width: number;
 }
 
-const FONT_POPOVER_HEIGHT = 400;
-const FONT_POPOVER_WIDTH = 264;
+const FONT_POPOVER_HEIGHT = 340;
+const FONT_POPOVER_WIDTH = 232;
 const FONT_POPOVER_GAP = 8;
 
 /**
@@ -773,12 +773,12 @@ export const stylePanelStyles = css`
   /* Font combobox popover (fixed on desktop, modal sheet on phone) */
   .style-popover.font:not(dialog) {
     background: var(--_mq-surface-raised);
-    border-radius: var(--mq-radius-large);
+    border-radius: var(--mq-radius);
     box-shadow: var(--_mq-float-shadow);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding: 12px;
+    padding: 8px;
     position: fixed;
     transform-origin: top center;
     transition:
@@ -818,14 +818,14 @@ export const stylePanelStyles = css`
     align-items: center;
     display: flex;
     flex: none;
-    margin-block-end: 10px;
+    margin-block-end: 6px;
     position: relative;
   }
 
   .style-popover .font-search .icon {
     color: var(--mq-color-text-muted);
     height: 14px;
-    inset-inline-start: 10px;
+    inset-inline-start: 8px;
     pointer-events: none;
     position: absolute;
     width: 14px;
@@ -837,8 +837,8 @@ export const stylePanelStyles = css`
     border-radius: var(--mq-radius-small);
     color: var(--mq-color-text);
     font: inherit;
-    height: 34px;
-    padding-inline: 32px 10px;
+    height: var(--_mq-ctrl-h-input);
+    padding-inline: 28px 8px;
     width: 100%;
   }
 
@@ -859,10 +859,10 @@ export const stylePanelStyles = css`
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 3px;
+    gap: 1px;
     min-height: 0;
     overflow-y: auto;
-    padding: 2px 4px 2px 0;
+    padding: 1px 2px 1px 0;
     /* Positioned so option.offsetTop in sync() is measured from this scroll container. */
     position: relative;
   }
@@ -871,7 +871,7 @@ export const stylePanelStyles = css`
     color: var(--mq-color-text-muted);
     font-size: var(--_mq-font-size-tag);
     font-weight: 600;
-    padding: 10px 10px 4px;
+    padding: 6px 8px 2px;
   }
 
   .style-popover .font-option {
@@ -880,10 +880,10 @@ export const stylePanelStyles = css`
     color: var(--mq-color-text);
     cursor: pointer;
     display: flex;
-    gap: 8px;
+    gap: 6px;
     justify-content: space-between;
-    min-height: 36px;
-    padding: 7px 10px;
+    min-height: var(--_mq-ctrl-h-sm);
+    padding: 4px 8px;
   }
 
   dialog.sheet.style-popover .font-option {
@@ -919,14 +919,14 @@ export const stylePanelStyles = css`
     font-size: var(--_mq-font-size-tag);
     font-weight: 400;
     line-height: 1.3;
-    margin-top: 2px;
+    margin-top: 1px;
   }
 
   .style-popover .font-option .icon {
     color: var(--mq-color-accent-strong);
     flex: none;
-    height: 15px;
-    width: 15px;
+    height: 14px;
+    width: 14px;
   }
 
   .style-popover .font-none {
