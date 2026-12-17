@@ -388,13 +388,13 @@ Colors, spacing, corners and the font are [theme tokens](./theme-tokens), not pa
 
 ## Content Security Policy
 
-The editor works under a policy that blocks inline styles, such as `style-src 'self'`. Only Check needs `'unsafe-inline'` in `style-src`:
+The editor works under a policy that blocks inline styles, such as `style-src 'self'`. Only Check and Full HTML Mode's live preview need `'unsafe-inline'` in `style-src`:
 
 ```text
 Content-Security-Policy: style-src 'self' 'unsafe-inline'
 ```
 
-Check shows the email in sandboxed iframes, at desktop and phone width, which follow your page's policy, and emails rely on inline styles. Without it, Check shows the email without its styling, and still lists its Problems. The canvas and `exportHtml()` aren't affected, and the exported HTML is unchanged.
+Check and Full HTML Mode show the email in sandboxed iframes, which follow your page's policy, and emails rely on inline styles. Without it, those iframe previews show the email without its styling, while Check still lists its Problems. The Blocks canvas (including HTML and Custom Blocks) and `exportHtml()` aren't affected, and the exported HTML is unchanged.
 
 The canvas and Check show each Image Block from its URL, so if your policy has `img-src`, or a `default-src` without one, it has to allow the sites your emails' images are on. To allow any image over HTTPS:
 

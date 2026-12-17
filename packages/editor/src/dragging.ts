@@ -183,6 +183,8 @@ interface Drag {
 interface DraggingHost {
   /** Whether files can be dropped, as each needs the Host app to upload it. */
   acceptsFiles: () => boolean;
+  /** Whether the editor is currently read-only, preventing canvas/row drags. */
+  isReadOnly?: () => boolean;
   /** Document IDs in a Column (or Row IDs when `columnId` is omitted). */
   itemIds: (columnId?: string) => readonly string[];
   onDrop: (source: DragSource, position: DropPosition) => void;
@@ -313,6 +315,7 @@ const listLanding = (
  */
 export const createDragging = ({
   acceptsFiles,
+  isReadOnly,
   itemIds,
   onDrop,
   onDropFiles,
@@ -622,6 +625,7 @@ export const createDragging = ({
   /** Heard on the root, which types each event as only an `Event`. */
   const onPointerdown = (event: Event) => {
     if (
+      isReadOnly?.() ||
       press ||
       !(event instanceof PointerEvent) ||
       !event.isPrimary ||

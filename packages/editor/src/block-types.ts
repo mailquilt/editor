@@ -468,11 +468,11 @@ const drawImage = (
   const { "text-align": align, ...rest } = styles;
   let alignMargin: Record<string, string>;
   if (align === "left") {
-    alignMargin = { "margin-inline-end": "auto", "margin-inline-start": "0" };
+    alignMargin = { "margin-left": "0", "margin-right": "auto" };
   } else if (align === "right") {
-    alignMargin = { "margin-inline-end": "0", "margin-inline-start": "auto" };
+    alignMargin = { "margin-left": "auto", "margin-right": "0" };
   } else {
-    alignMargin = { "margin-inline": "auto" };
+    alignMargin = { "margin-left": "auto", "margin-right": "auto" };
   }
   const size = styleProperties({ ...rest, ...alignMargin });
   const standIn = imageStandIn(src, context);

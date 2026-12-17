@@ -308,24 +308,29 @@ export const renderSelectionBar = (api: PanelApi) => {
                 >`
               : nothing
           }
-          <button
-            aria-expanded=${api.adding.panel ? "true" : "false"}
-            aria-haspopup="dialog"
-            aria-label=${text("add.add")}
-            class="phone-dock-add"
-            data-action="add"
-            tabindex="0"
-            type="button"
-            @click=${({ detail }: MouseEvent) => api.openAddPanel(detail === 0)}
-          >
-            ${ICONS.plus}
-          </button>
+          ${
+            api.readOnly
+              ? nothing
+              : html`<button
+                  aria-expanded=${api.adding.panel ? "true" : "false"}
+                  aria-haspopup="dialog"
+                  aria-label=${text("add.add")}
+                  class="phone-dock-add"
+                  data-action="add"
+                  tabindex="0"
+                  type="button"
+                  @click=${({ detail }: MouseEvent) =>
+                    api.openAddPanel(detail === 0)}
+                >
+                  ${ICONS.plus}
+                </button>`
+          }
           <button
             aria-expanded=${api.bar.moreOpen ? "true" : "false"}
             aria-haspopup="dialog"
             class="phone-dock-pill"
             data-action="more"
-            tabindex="-1"
+            tabindex=${api.readOnly ? "0" : "-1"}
             type="button"
             @click=${({ detail }: MouseEvent) => api.toggleMore(detail === 0)}
           >

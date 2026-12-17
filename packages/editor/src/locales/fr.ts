@@ -103,8 +103,6 @@ export const fr: MailquiltLocale = {
     "Appuyez sur {editText} pour modifier le texte, puis sur {backToBlock} pour revenir. Dans le texte, appuyez sur {formatBar} pour accéder à la mise en forme. Appuyez sur {selectBlock} pour sélectionner un autre bloc et sur {moveBlock} pour déplacer celui-ci.",
   "canvas.blockKeysNoText":
     "Appuyez sur {selectBlock} pour sélectionner un autre bloc et sur {moveBlock} pour déplacer celui-ci.",
-  /** On a phone, in the Selection bar with nothing selected. */
-  "canvas.tapBlock": "Touchez un bloc pour le modifier",
 
   // What Blocks show on the Canvas before they have content.
   "image.uploading": "Importation…",
@@ -181,12 +179,10 @@ export const fr: MailquiltLocale = {
   "table.cellActions": "Lignes et colonnes du tableau",
   "table.rowAddedOne": "Ligne ajoutée, 1 ligne.",
   "table.rowAdded": "Ligne ajoutée, {count} lignes.",
-  "table.rowRemoved": "Ligne supprimée, {count} lignes restantes.",
   "table.rowRemovedAtOne": "Ligne {row} supprimée, 1 ligne restante.",
   "table.rowRemovedAtMany": "Ligne {row} supprimée, {count} lignes restantes.",
   "table.columnAddedOne": "Colonne ajoutée, 1 colonne.",
   "table.columnAdded": "Colonne ajoutée, {count} colonnes.",
-  "table.columnRemoved": "Colonne supprimée, {count} colonnes restantes.",
   "table.columnRemovedAtOne": "Colonne {column} supprimée, 1 colonne restante.",
   "table.columnRemovedAtMany":
     "Colonne {column} supprimée, {count} colonnes restantes.",
@@ -562,7 +558,7 @@ export const fr: MailquiltLocale = {
   "field.menuLinks": "Liens",
   "field.menuLinks.add": "Ajouter un lien",
   "field.menuLinks.description":
-    "Dans l'ordre d'affichage. Chacun peut être une balise de fusion comme {{shop_url}}. Un lien sans libellé ni URL apparaît estompé et n'est pas envoyé.",
+    "Les liens vides restent masqués et ne sont pas envoyés.",
   "field.menuLinks.item": "Lien {position}",
   "field.paddingBottom": "Marge interne basse",
   "field.paddingLeft": "Marge interne gauche",
@@ -575,7 +571,7 @@ export const fr: MailquiltLocale = {
   "field.socialLinks.allAdded": "Tous les réseaux ont été ajoutés.",
   "field.socialLinks.choose": "Choisir un réseau",
   "field.socialLinks.description":
-    "Chaque URL peut être une balise de fusion comme {{facebook_url}}. Un lien sans URL apparaît estompé et n'est pas envoyé.",
+    "Les liens vides restent masqués et ne sont pas envoyés.",
   "field.socialUrl": "URL",
   "field.stackOnPhone": "Empiler les colonnes sur téléphone",
   "field.stackOnPhone.description":

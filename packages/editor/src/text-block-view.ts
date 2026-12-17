@@ -613,6 +613,9 @@ export const createTextBlockView = ({
         new Plugin({
           props: {
             handleKeyDown: (target, event) => {
+              if (isReadOnly) {
+                return false;
+              }
               const answered =
                 (pickerOf(target.state) !== undefined && onPickerKey(event)) ||
                 (slashConfig !== undefined &&
@@ -648,6 +651,9 @@ export const createTextBlockView = ({
 
   /** Runs a command on the text, then puts focus back in it. */
   const run = (command: TextCommand) => {
+    if (isReadOnly) {
+      return;
+    }
     command(view.state, view.dispatch);
     view.focus();
   };
@@ -667,6 +673,9 @@ export const createTextBlockView = ({
 
   return {
     applySlashList: (type, from, to) => {
+      if (isReadOnly) {
+        return;
+      }
       const { state } = view;
       const { deleteFrom, deleteTo } = deleteSlashQueryRange(
         state.doc,
@@ -728,7 +737,7 @@ export const createTextBlockView = ({
     },
     removeLink: () => run(commands.removeLink),
     replaceRange: (from, to, suggested, isWholeBlock) => {
-      if (view.isDestroyed) {
+      if (isReadOnly || view.isDestroyed) {
         return false;
       }
       const { doc } = view.state;

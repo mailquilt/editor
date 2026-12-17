@@ -501,6 +501,23 @@ export const createCustomBlockController = ({
       return drafts.get(draftKeyFor(blockId, fieldKey));
     },
 
+    discardDraft(event: KeyboardEvent): boolean {
+      const target = event.target as {
+        dataset?: { customDraftKey?: string };
+        validity?: { badInput?: boolean };
+        value?: string;
+      } | null;
+      const key = target?.dataset?.customDraftKey;
+      if (!key || !drafts.delete(key)) {
+        return false;
+      }
+      if (target?.validity?.badInput) {
+        target.value = "";
+      }
+      requestUpdate();
+      return true;
+    },
+
     failField(
       blockId: string,
       fieldKey: string,
@@ -1008,7 +1025,8 @@ const renderListSubfield = (
             aria-describedby=${describedBy}
             aria-invalid=${invalidAttr}
             aria-label=${itemFieldLabel}
-            data-place=${place("settingsDraft")}
+            data-custom-draft-key=${subDraft ? draftKeyFor(block.id, subKey) : nothing}
+            data-place=${subDraft ? place("settingsDraft") : nothing}
             id=${subId}
             placeholder=${sub.placeholder ?? text("settings.none")}
             type="text"
@@ -1038,7 +1056,8 @@ const renderListSubfield = (
         aria-describedby=${describedBy}
         aria-invalid=${invalidAttr}
         aria-label=${itemFieldLabel}
-        data-place=${place("settingsDraft")}
+        data-custom-draft-key=${subDraft ? draftKeyFor(block.id, subKey) : nothing}
+        data-place=${subDraft ? place("settingsDraft") : nothing}
         id=${subId}
         placeholder=${sub.placeholder ?? defaultPlaceholder}
         step=${isNumber ? "any" : nothing}
@@ -1246,7 +1265,8 @@ const renderNumberPublicField = (
         <input
           aria-describedby=${describedBy || nothing}
           aria-invalid=${draft?.error ? "true" : "false"}
-          data-place=${place("settingsDraft")}
+          data-custom-draft-key=${draft ? draftKeyFor(block.id, field.key) : nothing}
+          data-place=${draft ? place("settingsDraft") : nothing}
           id=${id}
           max=${field.max ?? nothing}
           min=${field.min ?? nothing}
@@ -1303,7 +1323,8 @@ const renderImagePublicField = (
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
-        data-place=${place("settingsDraft")}
+        data-custom-draft-key=${draft ? draftKeyFor(block.id, field.key) : nothing}
+        data-place=${draft ? place("settingsDraft") : nothing}
         id=${id}
         placeholder=${text("bar.imageUrl")}
         spellcheck="false"
@@ -1631,7 +1652,8 @@ const renderColorPublicField = (
         <input
           aria-describedby=${describedBy || nothing}
           aria-invalid=${draft?.error ? "true" : "false"}
-          data-place=${place("settingsDraft")}
+          data-custom-draft-key=${draft ? draftKeyFor(block.id, field.key) : nothing}
+          data-place=${draft ? place("settingsDraft") : nothing}
           id=${id}
           placeholder=${text("settings.none")}
           type="text"
@@ -1684,7 +1706,8 @@ const renderUrlPublicField = (
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
-        data-place=${place("settingsDraft")}
+        data-custom-draft-key=${draft ? draftKeyFor(block.id, field.key) : nothing}
+        data-place=${draft ? place("settingsDraft") : nothing}
         id=${id}
         placeholder=${field.placeholder ?? api.text("custom.urlPlaceholder")}
         spellcheck="false"
@@ -1785,7 +1808,8 @@ const renderTextareaPublicField = (
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
         class="custom-textarea thin-scrollbar"
-        data-place=${place("settingsDraft")}
+        data-custom-draft-key=${draft ? draftKeyFor(block.id, field.key) : nothing}
+        data-place=${draft ? place("settingsDraft") : nothing}
         id=${id}
         placeholder=${field.placeholder ?? nothing}
         rows=${field.rows ?? 3}
@@ -1877,7 +1901,8 @@ const renderTextPublicField = (
       <input
         aria-describedby=${describedBy || nothing}
         aria-invalid=${draft?.error ? "true" : "false"}
-        data-place=${place("settingsDraft")}
+        data-custom-draft-key=${draft ? draftKeyFor(block.id, field.key) : nothing}
+        data-place=${draft ? place("settingsDraft") : nothing}
         id=${id}
         placeholder=${field.placeholder ?? nothing}
         type="text"

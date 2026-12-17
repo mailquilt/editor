@@ -257,7 +257,7 @@ export const renderMergeTagPicker = ({
       data-place=${place("mergeTagPicker")}
       style=${styleProperties({
         "inset-block-start": `${anchor.bottom + PICKER_GAP_PX}px`,
-        "inset-inline-start": `${anchor.left}px`,
+        left: `${anchor.left}px`,
       })}
     >
       ${renderOptions(

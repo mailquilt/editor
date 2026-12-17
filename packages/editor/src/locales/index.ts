@@ -42,18 +42,18 @@ export const LOCALES: Readonly<Record<LocaleCode, MailquiltLocale>> = {
   "pt-BR": ptBR,
 };
 
-const BY_LOWER: Readonly<Record<string, MailquiltLocale>> = {
-  ar,
-  de,
-  en,
-  es,
-  fr,
-  he,
-  iw: he,
-  ja,
-  pt: ptBR,
-  "pt-br": ptBR,
-};
+const BY_LOWER = new Map<string, MailquiltLocale>([
+  ["ar", ar],
+  ["de", de],
+  ["en", en],
+  ["es", es],
+  ["fr", fr],
+  ["he", he],
+  ["iw", he],
+  ["ja", ja],
+  ["pt", ptBR],
+  ["pt-br", ptBR],
+]);
 
 /**
  * Looks up a built-in locale by BCP 47 tag (case-insensitive, with base
@@ -65,10 +65,10 @@ export const getLocale = (code: string): MailquiltLocale | undefined => {
   if (normalized === "") {
     return undefined;
   }
-  const exact = BY_LOWER[normalized];
+  const exact = BY_LOWER.get(normalized);
   if (exact !== undefined) {
     return exact;
   }
   const [base] = normalized.split("-");
-  return base === undefined ? undefined : BY_LOWER[base];
+  return base === undefined ? undefined : BY_LOWER.get(base);
 };

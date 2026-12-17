@@ -154,6 +154,14 @@ export const createSelection = ({
       return editingText;
     },
 
+    /** Exits inline text editing without changing the selected Block. */
+    exitTextEditing() {
+      if (editingText) {
+        editingText = false;
+        requestUpdate();
+      }
+    },
+
     onBlockFocus(blockId: string) {
       const wasEditingThis = editingText && selectedBlockId() === blockId;
       focusedOn(blockId, false);

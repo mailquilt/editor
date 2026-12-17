@@ -271,6 +271,7 @@ interface LinkFormHost {
   focusField: () => void;
   /** Moves focus back to the text. */
   focusText: () => void;
+  isReadOnly?: () => boolean;
   requestUpdate: () => void;
 }
 
@@ -279,6 +280,7 @@ export const createLinkForm = ({
   editingText,
   focusField,
   focusText,
+  isReadOnly,
   requestUpdate,
   view,
 }: LinkFormHost) => {
@@ -296,7 +298,7 @@ export const createLinkForm = ({
    * Focus in the text closes the field, so the text takes it first.
    */
   const open = () => {
-    if (!view()) {
+    if (isReadOnly?.() || !view()) {
       return;
     }
     if (!editingText()) {
@@ -314,10 +316,17 @@ export const createLinkForm = ({
 
   const remove = () => {
     close();
+    if (isReadOnly?.()) {
+      return;
+    }
     view()?.removeLink();
   };
 
   const submit = (typed: string) => {
+    if (isReadOnly?.()) {
+      close();
+      return;
+    }
     const href = linkToSave(typed);
     if (!isAllowedLinkEntry(href)) {
       state = { refusals: (state?.refusals ?? 0) + 1, typed };

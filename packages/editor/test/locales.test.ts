@@ -154,6 +154,8 @@ describe("@mailquilt/editor/locales", () => {
       jaRegion: getLocale("ja-JP") === ja,
       ptBase: getLocale("pt") === ptBR,
       ptLower: getLocale("pt-br") === ptBR,
+      protoCtor: getLocale("constructor"),
+      protoToString: getLocale("toString"),
       unknown: getLocale("tlh"),
     }).toStrictEqual({
       arRegion: true,
@@ -164,6 +166,8 @@ describe("@mailquilt/editor/locales", () => {
       heAlias: true,
       heRegion: true,
       jaRegion: true,
+      protoCtor: undefined,
+      protoToString: undefined,
       ptBase: true,
       ptLower: true,
       unknown: undefined,
@@ -180,5 +184,19 @@ describe("@mailquilt/editor/locales", () => {
       expect(many).toContain("3");
       expect(passed).toContain("5");
     }
+    // `more.oneColumn` renders cleanly without being shadowed by `more.columns.one`.
+    expect(createText(() => ar)("more.oneColumn", { count: 1 })).toBe(
+      ar["more.oneColumn"]
+    );
+    expect(createText(() => he)("more.oneColumn", { count: 1 })).toBe(
+      he["more.oneColumn"]
+    );
+    // Hebrew defines CLDR `two` dual plurals.
+    expect(createText(() => he)("more.columns", { count: 2 })).toBe(
+      he["more.columns.two"]?.replace("{count}", "2")
+    );
+    expect(createText(() => he)("check.toFixMany", { count: 2 })).toBe(
+      he["check.toFixMany.two"]?.replace("{count}", "2")
+    );
   });
 });

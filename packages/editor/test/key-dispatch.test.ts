@@ -244,4 +244,119 @@ describe("key dispatch", () => {
     expect(copyFirst).not.toHaveBeenCalled();
     expect(copySecond).toHaveBeenCalledWith(clipboardData);
   });
+
+  it("blocks mutating shortcuts and clipboard edits when isReadOnly is true while preserving navigation, copy, and Alt+Arrow Back guard", () => {
+    const moveBlock = vi.fn<() => void>();
+    const deleteBlock = vi.fn<() => void>();
+    const duplicateBlock = vi.fn<() => boolean>(() => true);
+    const selectNeighbour = vi.fn<() => void>();
+    const openAddPanel = vi.fn<() => void>();
+    const openLinkField = vi.fn<() => void>();
+    const focusFn = vi.fn<() => boolean>(() => true);
+    const copyBlock = vi.fn<() => void>();
+    const cutBlock = vi.fn<() => void>();
+    const paste = vi.fn<() => boolean>(() => true);
+    const block = makeElement(place("block"));
+    const textEl = makeElement(place("text"));
+
+    const dispatch = createKeyDispatch(
+      makeHost({
+        adding: {
+          closePanel: noop,
+          closePicker: noop,
+          openPanel: openAddPanel,
+        },
+        editing: {
+          ...makeHost().editing,
+          copyBlock,
+          cutBlock,
+          deleteBlock,
+          duplicateBlock,
+          moveBlock,
+          paste,
+          selectNeighbour,
+        },
+        focus: {
+          focus: focusFn,
+          focused: () => block,
+          focusIsOutsideText: false,
+        } as unknown as Pick<
+          EditorFocus,
+          "focus" | "focused" | "focusIsOutsideText"
+        >,
+        isReadOnly: () => true,
+        linkForm: { cancel: noop, open: openLinkField },
+      })
+    );
+
+    const altLeft = keydownEvent(block, { altKey: true, key: "ArrowLeft" });
+    const modK = keydownEvent(block, { ctrlKey: true, key: "k" });
+    dispatch.onKeydown(altLeft);
+    dispatch.onKeydown(keydownEvent(block, { key: "Backspace" }));
+    dispatch.onKeydown(keydownEvent(block, { ctrlKey: true, key: "d" }));
+    dispatch.onKeydown(keydownEvent(block, { key: "Enter" }));
+    dispatch.onKeydown(keydownEvent(block, { key: "/" }));
+    dispatch.onKeydown(modK);
+
+    // Navigation and Copy remain allowed in readOnly.
+    dispatch.onKeydown(keydownEvent(block, { key: "ArrowDown" }));
+
+    const clipboardData = {} as DataTransfer;
+    dispatch.onClipboard({
+      clipboardData,
+      preventDefault: noop,
+      stopPropagation: noop,
+      type: "copy",
+    } as unknown as Event);
+    dispatch.onClipboard({
+      clipboardData,
+      preventDefault: noop,
+      stopPropagation: noop,
+      type: "cut",
+    } as unknown as Event);
+    dispatch.onClipboard({
+      clipboardData,
+      preventDefault: noop,
+      stopPropagation: noop,
+      type: "paste",
+    } as unknown as Event);
+
+    const beforeInputPrevent = vi.fn<() => void>();
+    dispatch.onBeforeInput({
+      inputType: "insertText",
+      preventDefault: beforeInputPrevent,
+      stopPropagation: noop,
+      target: textEl,
+    } as unknown as InputEvent);
+
+    expect({
+      altLeftPrevented: altLeft.preventDefault.mock.calls.length,
+      beforeInputPrevented: beforeInputPrevent.mock.calls.length,
+      copyCalls: copyBlock.mock.calls.length,
+      cutCalls: cutBlock.mock.calls.length,
+      deleteCalls: deleteBlock.mock.calls.length,
+      duplicateCalls: duplicateBlock.mock.calls.length,
+      focusCalls: focusFn.mock.calls.length,
+      modKPrevented: modK.preventDefault.mock.calls.length,
+      moveCalls: moveBlock.mock.calls.length,
+      openAddCalls: openAddPanel.mock.calls.length,
+      openLinkCalls: openLinkField.mock.calls.length,
+      pasteCalls: paste.mock.calls.length,
+      selectNeighbourCalls: selectNeighbour.mock.calls.length,
+    }).toStrictEqual({
+      altLeftPrevented: 1,
+      beforeInputPrevented: 1,
+      copyCalls: 1,
+      cutCalls: 0,
+      deleteCalls: 0,
+      duplicateCalls: 0,
+      focusCalls: 0,
+      modKPrevented: 0,
+      moveCalls: 0,
+      openAddCalls: 0,
+      openLinkCalls: 0,
+      pasteCalls: 0,
+      selectNeighbourCalls: 1,
+    });
+  });
 });

@@ -85,7 +85,6 @@ export const ja: MailquiltLocale = {
     "{editText} でテキストを編集し、{backToBlock} で戻ります。テキスト内で {formatBar} を押すと書式ツールバーに移動します。{selectBlock} で別のブロックを選択し、{moveBlock} でこのブロックを移動します。",
   "canvas.blockKeysNoText":
     "{selectBlock} で別のブロックを選択し、{moveBlock} でこのブロックを移動します。",
-  "canvas.tapBlock": "ブロックをタップして編集",
 
   // コンテンツ入力前のブロック表示・各種ブロック
   "image.uploading": "アップロード中…",
@@ -161,12 +160,10 @@ export const ja: MailquiltLocale = {
   "table.cellActions": "テーブルの行と列",
   "table.rowAddedOne": "行を追加しました（全1行）。",
   "table.rowAdded": "行を追加しました（全{count}行）。",
-  "table.rowRemoved": "行を削除しました（残り{count}行）。",
   "table.rowRemovedAtOne": "{row}行目を削除しました（残り1行）。",
   "table.rowRemovedAtMany": "{row}行目を削除しました（残り{count}行）。",
   "table.columnAddedOne": "列を追加しました（全1列）。",
   "table.columnAdded": "列を追加しました（全{count}列）。",
-  "table.columnRemoved": "列を削除しました（残り{count}列）。",
   "table.columnRemovedAtOne": "{column}列目を削除しました（残り1列）。",
   "table.columnRemovedAtMany": "{column}列目を削除しました（残り{count}列）。",
   "bgImage.label": "背景画像",
@@ -504,7 +501,7 @@ export const ja: MailquiltLocale = {
   "field.menuLinks": "リンク",
   "field.menuLinks.add": "リンクを追加",
   "field.menuLinks.description":
-    "表示順に並びます。各URLには {{shop_url}} のようなマージタグも使えます。ラベルまたはURLがないリンクは薄く表示され、送信されません。",
+    "空のリンクは非表示のままになり、送信されません。",
   "field.menuLinks.item": "リンク {position}",
   "field.paddingBottom": "下パディング",
   "field.paddingLeft": "左パディング",
@@ -517,7 +514,7 @@ export const ja: MailquiltLocale = {
   "field.socialLinks.allAdded": "すべてのSNSが追加済みです。",
   "field.socialLinks.choose": "SNSを選択",
   "field.socialLinks.description":
-    "各URLには {{facebook_url}} のようなマージタグも使えます。URLが未入力のリンクは薄く表示され、送信されません。",
+    "空のリンクは非表示のままになり、送信されません。",
   "field.socialUrl": "URL",
   "field.stackOnPhone": "スマートフォンで列を縦積み",
   "field.stackOnPhone.description":

@@ -1255,6 +1255,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** As on `<mailquilt-editor>`: returns the active Mode. */
   getMode(): Mode {
+    this.#ensureOpened();
     return this.#editor.getMode();
   }
 
@@ -1266,16 +1267,19 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** As on `<mailquilt-editor>`: returns the active Canvas preview device. */
   getDevice(): Device {
+    this.#ensureOpened();
     return this.#editor.getDevice();
   }
 
   /** As on `<mailquilt-editor>`: sets the Canvas preview device. */
   setDevice(device: Device): void {
+    this.#ensureOpened();
     this.#editor.setDevice(device);
   }
 
   /** As on `<mailquilt-editor>`: returns the active translation locale code. */
   getLocale(): string | undefined {
+    this.#ensureOpened();
     return this.#editor.getLocale();
   }
 
@@ -1287,26 +1291,31 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
 
   /** As on `<mailquilt-editor>`: returns the active layout preset. */
   getPreset(): MailquiltPreset {
+    this.#ensureOpened();
     return this.#editor.getPreset();
   }
 
   /** As on `<mailquilt-editor>`: switches the active layout preset. */
   setPreset(preset: MailquiltPreset): void {
+    this.#ensureOpened();
     this.#editor.setPreset(preset);
   }
 
   /** As on `<mailquilt-editor>`: opens the Rows drawer or phone Rows sheet. */
   openRows(): void {
+    this.#ensureOpened();
     this.#editor.openRows();
   }
 
   /** As on `<mailquilt-editor>`: closes the Rows drawer or phone sheet. */
   closeRows(): void {
+    this.#ensureOpened();
     this.#editor.closeRows();
   }
 
   /** As on `<mailquilt-editor>`: opens the Inspector drawer or phone More sheet. */
   openInspector(): void {
+    this.#ensureOpened();
     this.#editor.openInspector();
   }
 

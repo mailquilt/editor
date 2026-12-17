@@ -458,8 +458,11 @@ const isNonArrayIterable = (value: unknown): boolean =>
  * is a change, so the check leaves it out.
  */
 export const hasHostListChanged = (next: unknown, previous: unknown) => {
+  if (next === previous) {
+    return false;
+  }
   if (isNonArrayIterable(next) || isNonArrayIterable(previous)) {
-    return next !== previous;
+    return true;
   }
   try {
     return JSON.stringify(next) !== JSON.stringify(previous);

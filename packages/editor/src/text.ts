@@ -60,7 +60,6 @@ const PLURAL_BASE: Partial<Record<StringId, PluralStringId>> = {
   "check.toFixMany": "check.toFixMany",
   "check.toFixOne": "check.toFixMany",
   "more.columns": "more.columns",
-  "more.oneColumn": "more.columns",
   "said.itemAdded": "said.itemAdded",
   "said.itemMoved": "said.itemMoved",
   "said.savedRowAdded": "said.savedRowAdded",

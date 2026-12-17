@@ -283,6 +283,7 @@ export const inspectorControlStyles = css`
     );
     border: 1px solid var(--mq-color-border);
     border-radius: var(--mq-radius);
+    direction: ltr;
     display: grid;
     gap: 5px;
     grid-template-columns: 54px minmax(52px, 1fr) 54px;

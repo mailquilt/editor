@@ -59,4 +59,31 @@ describe(createSelection, () => {
     selection.onTextFocus("block-2");
     expect(selection.editingText).toBe(true);
   });
+
+  it("clears editingText via exitTextEditing() without dropping selection", () => {
+    const requestUpdate = vi.fn<() => void>();
+    const selection = createSelection({
+      focus: {
+        focusWhenRendered: vi.fn<() => void>(),
+        focused: () => null,
+        restoring: false,
+        revealBlock: vi.fn<() => void>(),
+      },
+      hasDocumentFocus: () => true,
+      onSelect: vi.fn<() => void>(),
+      requestUpdate,
+      textOf: () => {},
+    });
+
+    selection.onTextFocus("block-1");
+    requestUpdate.mockClear();
+
+    selection.exitTextEditing();
+    expect(selection.blockId).toBe("block-1");
+    expect(selection.editingText).toBe(false);
+    expect(requestUpdate).toHaveBeenCalledOnce();
+
+    selection.exitTextEditing();
+    expect(requestUpdate).toHaveBeenCalledOnce();
+  });
 });

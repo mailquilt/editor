@@ -2625,11 +2625,39 @@ const claimKey = (event: KeyboardEvent) => {
   }
 };
 
+const preventInboxLinkClick = (event: Event) => {
+  const { target } = event;
+  // Compare structurally so targets from the inbox preview iframe's realm match.
+  const element =
+    target && typeof target === "object" && "closest" in target
+      ? (target as Element)
+      : (target as Node | null)?.parentElement;
+  if (
+    element &&
+    typeof element.closest === "function" &&
+    element.closest("a, area")
+  ) {
+    event.preventDefault();
+  }
+};
+
 const guardEmail = (event: Event) => {
   const email = (event.currentTarget as HTMLIFrameElement).contentDocument;
-  email?.addEventListener("dragover", refuseFiles);
-  email?.addEventListener("drop", refuseFiles);
-  email?.addEventListener("keydown", claimKey);
+  if (!email) {
+    return;
+  }
+  email.addEventListener("dragover", refuseFiles);
+  email.addEventListener("drop", refuseFiles);
+  email.addEventListener("keydown", claimKey);
+  email.addEventListener("click", preventInboxLinkClick);
+  email.addEventListener("auxclick", preventInboxLinkClick);
+  // WebKit suppresses JS event listeners inside sandboxed iframes without
+  // allow-scripts. Keep `href` intact (for role="link" / inspection), and set
+  // `target="_blank"` so the sandbox (without allow-popups) blocks navigation
+  // natively in every engine.
+  for (const link of email.querySelectorAll("a[href], area[href]")) {
+    link.setAttribute("target", "_blank");
+  }
 };
 
 /**

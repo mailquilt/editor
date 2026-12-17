@@ -627,6 +627,7 @@ export const planSlashBlockInsert = ({
   doc,
   from,
   index,
+  preserveExistingBlock = false,
   props,
   to,
 }: {
@@ -636,6 +637,8 @@ export const planSlashBlockInsert = ({
   doc: ProseMirrorNode;
   from: number;
   index: number;
+  /** Keep the existing Text Block intact (e.g. when editing a non-default locale translation). */
+  preserveExistingBlock?: boolean | undefined;
   props?: Record<string, unknown> | undefined;
   to: number;
 }): SlashBlockInsertPlan => {
@@ -667,6 +670,20 @@ export const planSlashBlockInsert = ({
           },
         ],
         insertedIndex: undefined,
+        updatedExistingContent: emptyContent,
+      };
+    }
+    if (preserveExistingBlock) {
+      return {
+        commands: [
+          {
+            blockId: block.id,
+            props: { content: emptyContent },
+            type: "updateBlockProps",
+          },
+          insertCmd(index + 1),
+        ],
+        insertedIndex: index + 1,
         updatedExistingContent: emptyContent,
       };
     }
@@ -718,6 +735,25 @@ export const planSlashBlockInsert = ({
       ],
       insertedIndex: index,
       updatedExistingContent: afterContent,
+    };
+  }
+
+  if (preserveExistingBlock && afterNodes.length > 0) {
+    const combinedContent = docJsonFromNodes(withoutQuery, [
+      ...beforeNodes,
+      ...afterNodes,
+    ]);
+    return {
+      commands: [
+        {
+          blockId: block.id,
+          props: { content: combinedContent },
+          type: "updateBlockProps",
+        },
+        insertCmd(index + 1),
+      ],
+      insertedIndex: index + 1,
+      updatedExistingContent: combinedContent,
     };
   }
 
@@ -910,7 +946,7 @@ export const renderSlashMenu = ({
       data-testid="slash-menu"
       style=${styleProperties({
         "inset-block-start": `${anchor.bottom + PICKER_GAP_PX}px`,
-        "inset-inline-start": `${anchor.left}px`,
+        left: `${anchor.left}px`,
       })}
     >
       <ul

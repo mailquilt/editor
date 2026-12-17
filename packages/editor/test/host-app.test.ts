@@ -23,6 +23,17 @@ const makeCardBlock = (
   });
 
 describe(hasHostListChanged, () => {
+  it("short-circuits identical references without calling JSON.stringify", () => {
+    const throwingToJson = [
+      {
+        toJSON: () => {
+          throw new Error("should not serialize");
+        },
+      },
+    ];
+    expect(hasHostListChanged(throwingToJson, throwingToJson)).toBe(false);
+  });
+
   it("treats equal-content arrays as unchanged", () => {
     expect(hasHostListChanged([{ name: "a" }], [{ name: "a" }])).toBe(false);
   });
