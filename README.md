@@ -83,7 +83,7 @@ Run one package's task with a filter, such as `pnpm --filter @mailquilt/core tes
 
 Questions and bug reports live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
-Mailquilt Editor is part of [Mailquilt](https://github.com/mailquilt/mailquilt), built by [Vishal Lohar](https://x.com/yourcodebuddy).
+Mailquilt Editor is built by [Vishal Lohar](https://x.com/yourcodebuddy) and powers the [Mailquilt](https://github.com/mailquilt/mailquilt) newsletter app.
 
 ## License
 
