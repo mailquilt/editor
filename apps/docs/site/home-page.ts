@@ -3,6 +3,7 @@
 
 import type { MailquiltEditor } from "@mailquilt/editor";
 
+import { wireCopyButton } from "./copy-button";
 import { EDITOR_PHONE_WIDTH } from "./editor-facts";
 import { homeEmail } from "./home-email";
 import { emailShape, htmlSize } from "./measure";
@@ -18,44 +19,7 @@ const findAll = <Element extends HTMLElement>(selector: string) => [
 
 const wireCopy = () => {
   for (const button of findAll<HTMLButtonElement>("[data-copy]")) {
-    // Said in a status region too, as a screen reader doesn't read a button's
-    // new words when it's the one that changed them.
-    const status = button.nextElementSibling;
-    const say = (words: string) => {
-      button.textContent = words;
-      if (status) {
-        status.textContent = words;
-      }
-    };
-    let timer: number | undefined;
-    let press = 0;
-    button.addEventListener("click", async () => {
-      press += 1;
-      const current = press;
-      clearTimeout(timer);
-      try {
-        await navigator.clipboard.writeText(button.dataset.copy ?? "");
-        if (current !== press) {
-          return;
-        }
-        say("Copied");
-      } catch {
-        if (current !== press) {
-          return;
-        }
-        // The browser refused, as it does on a page that isn't secure.
-        say("Couldn't copy");
-      }
-      timer = window.setTimeout(() => {
-        if (current !== press) {
-          return;
-        }
-        button.textContent = "Copy";
-        if (status) {
-          status.textContent = "";
-        }
-      }, 2000);
-    });
+    wireCopyButton(button, () => button.dataset.copy ?? "");
   }
 };
 

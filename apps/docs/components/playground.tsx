@@ -1,4 +1,5 @@
 import { createEditor, createEmail } from "@mailquilt/core";
+import type { MailquiltShell } from "@mailquilt/editor";
 import { importHtml } from "@mailquilt/importers";
 import {
   SAVED_ROWS,
@@ -6,9 +7,19 @@ import {
   TEMPLATE_MERGE_TAGS,
 } from "@mailquilt/templates";
 import { withBase } from "blume/components/islands/base-path.ts";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { CSSProperties } from "react";
 
+import {
+  clearPlaygroundDocument,
+  peekPlaygroundDocument,
+} from "../site/playground-handoff";
 import { paragraph } from "../site/rich-text";
 import { readSiteTheme, watchSiteTheme } from "../site/site-theme";
 import type { SiteTheme } from "../site/site-theme";
@@ -192,6 +203,9 @@ const getServerTheme = (): SiteTheme => "light";
 /** Only called from an effect, so a server never runs the editor. */
 const loadEditor = () => import("@mailquilt/editor");
 
+const useIsomorphicLayoutEffect =
+  typeof document === "undefined" ? useEffect : useLayoutEffect;
+
 const Playground = () => {
   const [ready, setReady] = useState(
     () =>
@@ -199,11 +213,31 @@ const Playground = () => {
       customElements.get("mailquilt-shell") !== undefined
   );
   const [failed, setFailed] = useState<string>();
+  const [handedOff, setHandedOff] = useState(() => peekPlaygroundDocument());
+  const shellRef = useRef<MailquiltShell | null>(null);
   const theme = useSyncExternalStore(
     watchSiteTheme,
     readSiteTheme,
     getServerTheme
   );
+
+  // Apply a staged converter/template handoff synchronously before the browser
+  // paints so a stale localStorage draft or starter email never flashes first.
+  useIsomorphicLayoutEffect(() => {
+    if (!(ready && handedOff)) {
+      return;
+    }
+    const shell = shellRef.current;
+    if (!shell) {
+      return;
+    }
+    // Reading `.value` triggers `#ensureOpened()` (loading any saved draft
+    // synchronously) so assigning `handedOff` immediately overrides it.
+    void shell.value;
+    shell.value = handedOff;
+    clearPlaygroundDocument();
+    setHandedOff(undefined);
+  }, [handedOff, ready]);
 
   useEffect(() => {
     if (ready) {
@@ -249,6 +283,7 @@ const Playground = () => {
             heading="Your email"
             importHtml={importHtml}
             mergeTags={TEMPLATE_MERGE_TAGS}
+            ref={shellRef}
             savedRows={SAVED_ROWS}
             save-key={SAVED_EMAIL_KEY}
             starterEmails={STARTER_EMAILS}
@@ -259,7 +294,7 @@ const Playground = () => {
         ) : (
           <mailquilt-shell
             heading="Your email"
-            save-key={SAVED_EMAIL_KEY}
+            save-key={handedOff ? undefined : SAVED_EMAIL_KEY}
             style={SITE_ACCENT}
             theme={theme}
           />
