@@ -6,6 +6,7 @@ import data from "blume:data";
 import { pageLastModified } from "../site/last-modified.ts";
 import { SOCIAL_IMAGE } from "../site/project.ts";
 import Footer from "./footer.astro";
+
 import "../styles/site.css";
 
 interface Props {
@@ -53,7 +54,31 @@ const { config, navigation } = data;
   themeMode={config.theme.mode}
 >
   <div class="site-page" data-testid="site-page">
-    <div class={frame ? "site-frame" : undefined}><slot /></div>
+    <div class={frame ? "site-frame" : undefined}>
+      <slot />
+    </div>
   </div>
   <Footer slot="footer" />
 </PageLayout>
+
+<script>
+  // Blume's search opens on "/" unless event.target is a field. A key typed
+  // inside the editor's shadow root retargets to the host element before it
+  // reaches document, so stop "/" at <html> (after the field handles it,
+  // before Blume's document listener runs) whenever the innermost target is a
+  // field or the editor already handled the key.
+  const isField = (target: EventTarget | null): boolean =>
+    target instanceof HTMLElement &&
+    (target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.isContentEditable);
+
+  document.documentElement.addEventListener("keydown", (event) => {
+    if (
+      event.key === "/" &&
+      (event.defaultPrevented || isField(event.composedPath()[0] ?? null))
+    ) {
+      event.stopPropagation();
+    }
+  });
+</script>

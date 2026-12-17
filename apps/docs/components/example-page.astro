@@ -40,20 +40,21 @@ const kind = example.name.toLowerCase();
       <p>
         <PlaygroundNote action="Download the JSON and open it in the" /> To put
         the editor in your own app, start with the{" "}
-        <a class="site-link" href={withBase("/docs/quick-start")}>quick start</a>.
+        <a class="site-link" href={withBase("/docs/quick-start")}>
+          quick start
+        </a>
+        .
       </p>
       <p>
         More examples:{" "}
-        {
-          others.map((other, index) => (
-            <>
-              <a class="site-link" href={withBase(`/examples/${other.slug}`)}>
-                {other.name}
-              </a>
-              {index < others.length - 1 ? ", " : "."}
-            </>
-          ))
-        }
+        {others.map((other, index) => (
+          <>
+            <a class="site-link" href={withBase(`/examples/${other.slug}`)}>
+              {other.name}
+            </a>
+            {index < others.length - 1 ? ", " : "."}
+          </>
+        ))}
       </p>
     </div>
   </section>

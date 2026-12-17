@@ -47,12 +47,14 @@ const never = [
 >
   <header class="site-intro">
     <div class="site-wrap">
-      <h1 class="site-h1">An email editor should be a library, not a subscription.</h1>
+      <h1 class="site-h1">
+        An email editor should be a library, not a subscription.
+      </h1>
       <p class="site-lead">
-        Sooner or later, an app that sends email needs a way for the people using
-        it to design that email. Mailquilt is the packages to build that with:
-        an editor, and the document model and renderer under it, all
-        yours to install and own.
+        Sooner or later, an app that sends email needs a way for the people
+        using it to design that email. Mailquilt is the packages to build that
+        with: an editor, and the document model and renderer under it, all yours
+        to install and own.
       </p>
     </div>
   </header>
@@ -67,16 +69,18 @@ const never = [
           features you'll want next on a higher plan.
         </p>
         <p>
-          The open-source ones are often tied to one framework, or leave you with
-          HTML as the only saved form of an email, which is hard to check and
-          harder to change later.
+          The open-source ones are often tied to one framework, or leave you
+          with HTML as the only saved form of an email, which is hard to check
+          and harder to change later.
         </p>
         <p>
           Mailquilt is MIT licensed, works in any framework, and saves each
           email as a documented JSON format that belongs to your app. The{" "}
-          <a class="site-link" href={withBase("/compare")}>comparison</a> sets
-          it beside the alternatives, as each one's own site described it on{" "}
-          {COMPARED}, including where they're the better choice.
+          <a class="site-link" href={withBase("/compare")}>
+            comparison
+          </a>{" "}
+          sets it beside the alternatives, as each one's own site described it
+          on {COMPARED}, including where they're the better choice.
         </p>
       </div>
     </div>
@@ -89,14 +93,12 @@ const never = [
       </h2>
     </div>
     <div class="site-columns">
-      {
-        principles.map(({ text, title }) => (
-          <div>
-            <h3 class="site-h3">{title}</h3>
-            <p class="site-small">{text}</p>
-          </div>
-        ))
-      }
+      {principles.map(({ text, title }) => (
+        <div>
+          <h3 class="site-h3">{title}</h3>
+          <p class="site-small">{text}</p>
+        </div>
+      ))}
     </div>
   </section>
 
@@ -105,12 +107,14 @@ const never = [
       <div>
         <h2 class="site-h2">What the editor will never do</h2>
         <p>
-          The editor is for designing emails. It's meant to sit beside the
-          email service you already use, not to replace it.
+          The editor is for designing emails. It's meant to sit beside the email
+          service you already use, not to replace it.
         </p>
       </div>
       <ul class="site-list">
-        {never.map((item) => <li>{item}</li>)}
+        {never.map((item) => (
+          <li>{item}</li>
+        ))}
       </ul>
     </div>
   </section>
@@ -121,12 +125,13 @@ const never = [
       <div class="site-measure">
         <p>
           One person builds Mailquilt, in the open:{" "}
-          <a class="site-link" href={AUTHOR.url} rel="noopener noreferrer"
-            >{AUTHOR.name}</a
-          >. That's why the core stays focused: {COUNTS.blocks} built-in
-          Blocks (extensible with Custom Blocks), typed React, Vue and Svelte
-          bindings, and focused optional packages for importers,
-          Starter emails, BYO AI, MCP and the CLI.
+          <a class="site-link" href={AUTHOR.url} rel="noopener noreferrer">
+            {AUTHOR.name}
+          </a>
+          . That's why the core stays focused: {COUNTS.blocks} built-in Blocks
+          (extensible with Custom Blocks), typed React, Vue and Svelte bindings,
+          and focused optional packages for importers, Starter emails, BYO AI,
+          MCP and the CLI.
         </p>
         <p>
           Everything is free and stays free. If the project ever takes money, it
@@ -135,12 +140,12 @@ const never = [
         </p>
         <p>
           Bug reports, questions and requests all go to{" "}
-          <a class="site-link" href={ISSUES} rel="noopener noreferrer"
-            >GitHub Issues</a
-          >.
+          <a class="site-link" href={ISSUES} rel="noopener noreferrer">
+            GitHub Issues
+          </a>
+          .
         </p>
       </div>
     </div>
   </section>
 </SitePage>
-

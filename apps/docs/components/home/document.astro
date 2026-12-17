@@ -22,15 +22,15 @@ const exportedHtml = await renderEmail(homeEmail);
       <h2 class="site-h2">Your app keeps the emails.</h2>
       <div>
         <p class="site-lead">
-          After every change, the editor hands you the email as a JSON
-          document. Save it wherever you like and pass it back to open the
-          email again. Mailquilt runs no server and stores nothing remotely (the
-          Shell can save drafts in the visitor's own browser).
+          After every change, the editor hands you the email as a JSON document.
+          Save it wherever you like and pass it back to open the email again.
+          Mailquilt runs no server and stores nothing remotely (the Shell can
+          save drafts in the visitor's own browser).
         </p>
         <div class="site-actions">
-          <a class="site-link" href={withBase("/docs/document-format")}
-            >Read the document format</a
-          >
+          <a class="site-link" href={withBase("/docs/document-format")}>
+            Read the document format
+          </a>
         </div>
       </div>
     </div>
@@ -50,7 +50,9 @@ const exportedHtml = await renderEmail(homeEmail);
           tabindex="0"
         />
       </div>
-      <div aria-hidden="true" class="home-pipe"><span>exportHtml()</span></div>
+      <div aria-hidden="true" class="home-pipe">
+        <span>exportHtml()</span>
+      </div>
       <div class="site-card">
         <div class="site-card-head">
           <span>The HTML you send</span>
@@ -65,13 +67,13 @@ const exportedHtml = await renderEmail(homeEmail);
           tabindex="0"
         />
         <p class="site-small home-output-note">
-          <span data-home-html-note role="status"
-            >Merge Tags stay as written, so the service that sends your email
-            fills them in.</span
-          >{" "}
-          <button class="site-link" data-home-export hidden type="button"
-            >Export it again</button
-          >
+          <span data-home-html-note role="status">
+            Merge Tags stay as written, so the service that sends your email
+            fills them in.
+          </span>{" "}
+          <button class="site-link" data-home-export hidden type="button">
+            Export it again
+          </button>
         </p>
       </div>
     </div>

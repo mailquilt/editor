@@ -64,31 +64,30 @@ const groups = [
       <p>MIT licensed. No paid tier and no hosted service.</p>
       <p>
         Built by{" "}
-        <a class="site-link" href={AUTHOR.url} rel="noopener noreferrer"
-          >{AUTHOR.name}</a
-        >.
+        <a class="site-link" href={AUTHOR.url} rel="noopener noreferrer">
+          {AUTHOR.name}
+        </a>
+        .
       </p>
     </div>
-    {
-      groups.map(({ links, title }) => (
-        <nav aria-label={title}>
-          <p class="site-footer-title">{title}</p>
-          <ul>
-            {links.map(({ href, label }) => (
-              <li>
-                <a
-                  href={withBase(href)}
-                  rel={
-                    href.startsWith("http") ? "noopener noreferrer" : undefined
-                  }
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ))
-    }
+    {groups.map(({ links, title }) => (
+      <nav aria-label={title}>
+        <p class="site-footer-title">{title}</p>
+        <ul>
+          {links.map(({ href, label }) => (
+            <li>
+              <a
+                href={withBase(href)}
+                rel={
+                  href.startsWith("http") ? "noopener noreferrer" : undefined
+                }
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    ))}
   </div>
 </footer>

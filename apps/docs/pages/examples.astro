@@ -40,13 +40,11 @@ if (withoutPage.length > 0) {
     </div>
   </header>
 
-  {
-    renderedExamples.map((example) => (
-      <ExampleEmail
-        example={example}
-        href={withBase(`/examples/${example.slug}`)}
-        level="h2"
-      />
-    ))
-  }
+  {renderedExamples.map((example) => (
+    <ExampleEmail
+      example={example}
+      href={withBase(`/examples/${example.slug}`)}
+      level="h2"
+    />
+  ))}
 </SitePage>

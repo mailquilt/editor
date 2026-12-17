@@ -15,6 +15,7 @@ import Questions from "../components/home/questions.astro";
 import SitePage from "../components/site-page.astro";
 import { editorSize } from "../site/editor-size.ts";
 import { DESCRIPTION, REPO } from "../site/project.ts";
+
 import "../styles/home.css";
 
 const size = editorSize();
@@ -40,24 +41,26 @@ const size = editorSize();
       nothing to install.
     </p>
     <div class="site-actions">
-      <a class="site-button" data-tone="accent" href={withBase("/playground")}
-        >Try the Playground</a
-      >
+      <a class="site-button" data-tone="accent" href={withBase("/playground")}>
+        Try the Playground
+      </a>
       <a
         class="site-button"
         data-tone="quiet"
         href={REPO}
-        rel="noopener noreferrer">Star it on GitHub</a
+        rel="noopener noreferrer"
       >
+        Star it on GitHub
+      </a>
     </div>
     <p class="site-small site-muted">
       All 8 MIT packages are ready — including Custom Blocks, Full HTML mode,
       Unlayer/Beefree/MJML/HTML importers, Dynamic emails, Governance &amp; RTL,
       Check Studio, 8 UI locales, BYO AI diffs, MCP/CLI, Starter emails, and
       opt-in collaboration &amp; review.{" "}
-      <a class="site-link" href={withBase("/templates")}
-        >Browse the 24 MIT templates</a
-      >
+      <a class="site-link" href={withBase("/templates")}>
+        Browse the 24 MIT templates
+      </a>
     </p>
   </Finale>
 </SitePage>

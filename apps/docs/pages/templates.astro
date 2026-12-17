@@ -13,9 +13,7 @@ import type { BenchItemData } from "../site/templates-bench.ts";
 const { rowCategories, rows, starterCategories, starters } =
   await getTemplateGalleryData();
 
-const toBenchItem = (
-  item: (typeof starters)[number]
-): BenchItemData => ({
+const toBenchItem = (item: (typeof starters)[number]): BenchItemData => ({
   category: item.category,
   categoryLabel: item.categoryLabel,
   description: item.description,
@@ -119,29 +117,22 @@ if (!first || !firstCollection) {
 
     <!-- Full-width architectural utility rail aligned to the Specimen Bench split -->
     <div class="bench-rail">
-      <div
-        aria-label="Template collections"
-        class="bench-tabs"
-        role="tablist"
-      >
-        {
-          collections.map((col, idx) => (
-            <button
-              aria-controls="bench-panel"
-              aria-selected={idx === 0 ? "true" : "false"}
-              class="bench-tab"
-              data-bench-tab={col.id}
-              data-collection-label={col.label}
-              id={`bench-tab-${col.id}`}
-              role="tab"
-              tabindex={idx === 0 ? 0 : -1}
-              type="button"
-            >
-              {col.label}{" "}
-              <span class="bench-tab-count">{col.items.length}</span>
-            </button>
-          ))
-        }
+      <div aria-label="Template collections" class="bench-tabs" role="tablist">
+        {collections.map((col, idx) => (
+          <button
+            aria-controls="bench-panel"
+            aria-selected={idx === 0 ? "true" : "false"}
+            class="bench-tab"
+            data-bench-tab={col.id}
+            data-collection-label={col.label}
+            id={`bench-tab-${col.id}`}
+            role="tab"
+            tabindex={idx === 0 ? 0 : -1}
+            type="button"
+          >
+            {col.label} <span class="bench-tab-count">{col.items.length}</span>
+          </button>
+        ))}
       </div>
 
       <div class="bench-controls">
@@ -179,18 +170,16 @@ if (!first || !firstCollection) {
           <span class="site-visually-hidden">Filter by category</span>
           <select class="bench-select" data-bench-category>
             <option value="all">All categories</option>
-            {
-              starterCategories.map(({ id, label }) => {
-                const count = benchStarters.filter(
-                  (item) => item.category === id
-                ).length;
-                return (
-                  <option value={id}>
-                    {label} ({count})
-                  </option>
-                );
-              })
-            }
+            {starterCategories.map(({ id, label }) => {
+              const count = benchStarters.filter(
+                (item) => item.category === id
+              ).length;
+              return (
+                <option value={id}>
+                  {label} ({count})
+                </option>
+              );
+            })}
           </select>
         </label>
 
@@ -235,73 +224,71 @@ if (!first || !firstCollection) {
           data-bench-list
           role="listbox"
         >
-          {
-            groupedCollections.map((group) => (
+          {groupedCollections.map((group) => (
+            <div
+              aria-labelledby={group.headingId}
+              class="bench-group"
+              data-bench-group
+              data-group-kind={group.kind}
+              hidden={group.kind !== firstCollection.id}
+              role="group"
+            >
               <div
-                aria-labelledby={group.headingId}
-                class="bench-group"
-                data-bench-group
-                data-group-kind={group.kind}
-                hidden={group.kind !== firstCollection.id}
-                role="group"
+                class="bench-group-head"
+                id={group.headingId}
+                role="presentation"
               >
-                <div
-                  class="bench-group-head"
-                  id={group.headingId}
-                  role="presentation"
-                >
-                  <span>{group.label}</span>
-                  <span
-                    aria-hidden="true"
-                    class="site-mono"
-                    data-group-count
-                  >
-                    {group.items.length}
-                  </span>
-                </div>
-                {group.items.map((item) => {
-                  const isFirst = item.id === first.id;
-                  return (
-                    <button
-                      aria-selected={isFirst ? "true" : "false"}
-                      class="bench-row"
-                      data-bench-item={item.id}
-                      data-search={`${item.name} ${item.categoryLabel} ${item.description} ${item.exportName} ${item.tags.join(" ")}`.toLowerCase()}
-                      hidden={item.kind !== firstCollection.id}
-                      id={item.id}
-                      role="option"
-                      tabindex={isFirst ? 0 : -1}
-                      type="button"
-                    >
-                      <span aria-hidden="true" class="bench-shape">
-                        {item.rowWidths.map((cols) => (
-                          <span>
-                            {cols.map((width) => (
-                              <span style={`flex:${width}`} />
-                            ))}
-                          </span>
-                        ))}
-                      </span>
-                      <span class="bench-row-body">
-                        <span class="bench-row-title">{item.name}</span>
-                        <span class="bench-row-size site-mono">
-                          {item.size}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+                <span>{group.label}</span>
+                <span aria-hidden="true" class="site-mono" data-group-count>
+                  {group.items.length}
+                </span>
               </div>
-            ))
-          }
+              {group.items.map((item) => {
+                const isFirst = item.id === first.id;
+                return (
+                  <button
+                    aria-selected={isFirst ? "true" : "false"}
+                    class="bench-row"
+                    data-bench-item={item.id}
+                    data-search={`${item.name} ${item.categoryLabel} ${item.description} ${item.exportName} ${item.tags.join(" ")}`.toLowerCase()}
+                    hidden={item.kind !== firstCollection.id}
+                    id={item.id}
+                    role="option"
+                    tabindex={isFirst ? 0 : -1}
+                    type="button"
+                  >
+                    <span aria-hidden="true" class="bench-shape">
+                      {item.rowWidths.map((cols) => (
+                        <span>
+                          {cols.map((width) => (
+                            <span style={`flex:${width}`} />
+                          ))}
+                        </span>
+                      ))}
+                    </span>
+                    <span class="bench-row-body">
+                      <span class="bench-row-title">{item.name}</span>
+                      <span class="bench-row-size site-mono">{item.size}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
         <!-- Right Proofing Desk -->
         <div class="bench-desk" data-bench-desk>
-          <span class="site-visually-hidden" data-desk-live role="status"></span>
+          <span
+            class="site-visually-hidden"
+            data-desk-live
+            role="status"
+          ></span>
           <div class="desk-head">
             <div class="desk-heading">
-              <h2 class="site-h3 desk-title" data-desk-title>{first.name}</h2>
+              <h2 class="site-h3 desk-title" data-desk-title>
+                {first.name}
+              </h2>
               <p class="site-small site-muted desk-desc" data-desk-desc>
                 {first.description}
               </p>
@@ -508,25 +495,22 @@ if (!first || !firstCollection) {
           template's rendered preview or download its JSON directly:
         </p>
         <ul class="site-list">
-          {
-            allBenchItems.map((item) => (
-              <li>
-                <strong>{item.name}</strong> ({item.categoryLabel},{" "}
-                {item.size}) —{" "}
-                <a class="site-link" href={item.previewUrl}>
-                  Preview HTML
-                </a>
-                ,{" "}
-                <a
-                  class="site-link"
-                  download={`${item.slug}.json`}
-                  href={item.jsonUrl}
-                >
-                  JSON
-                </a>
-              </li>
-            ))
-          }
+          {allBenchItems.map((item) => (
+            <li>
+              <strong>{item.name}</strong> ({item.categoryLabel}, {item.size}) —{" "}
+              <a class="site-link" href={item.previewUrl}>
+                Preview HTML
+              </a>
+              ,{" "}
+              <a
+                class="site-link"
+                download={`${item.slug}.json`}
+                href={item.jsonUrl}
+              >
+                JSON
+              </a>
+            </li>
+          ))}
         </ul>
       </div>
     </noscript>

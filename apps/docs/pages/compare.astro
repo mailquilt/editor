@@ -114,7 +114,7 @@ const elsewhere = [
     title: "You're building pages as well",
   },
   {
-    text: "Mailquilt offers a distraction-free Simple preset (preset=\"simple\") with / slash commands, while Maily and React Email's editor are built specifically around a single-document Tiptap writing model for mostly-text emails.",
+    text: 'Mailquilt offers a distraction-free Simple preset (preset="simple") with / slash commands, while Maily and React Email\'s editor are built specifically around a single-document Tiptap writing model for mostly-text emails.',
     title: "You only want a Tiptap document writer",
   },
 ];
@@ -136,8 +136,8 @@ const reasons = [
     <div class="site-wrap">
       <h1 class="site-h1">Mailquilt and the alternatives</h1>
       <p class="site-lead">
-        There are good email editors you can embed, and some will suit you better
-        than this one. This page says which, and when.
+        There are good email editors you can embed, and some will suit you
+        better than this one. This page says which, and when.
       </p>
     </div>
   </header>
@@ -147,7 +147,8 @@ const reasons = [
     checked={COMPARED}
     id="at-a-glance"
     minWidth="54rem"
-    title="At a glance">
+    title="At a glance"
+  >
     <table class="site-table">
       <thead>
         <tr>
@@ -159,41 +160,43 @@ const reasons = [
         </tr>
       </thead>
       <tbody>
-        {
-          tools.map(({ cost, href, kind, name, runs, works }) => (
-            <tr>
-              <th scope="row">
-                {href ? (
-                  <a class="site-link" href={href} rel="noopener noreferrer">
-                    {name}
-                  </a>
-                ) : (
-                  <span class="ours">{name}</span>
-                )}
-              </th>
-              <td>{kind}</td>
-              <td>{cost}</td>
-              <td>{runs}</td>
-              <td>{works}</td>
-            </tr>
-          ))
-        }
+        {tools.map(({ cost, href, kind, name, runs, works }) => (
+          <tr>
+            <th scope="row">
+              {href ? (
+                <a class="site-link" href={href} rel="noopener noreferrer">
+                  {name}
+                </a>
+              ) : (
+                <span class="ours">{name}</span>
+              )}
+            </th>
+            <td>{kind}</td>
+            <td>{cost}</td>
+            <td>{runs}</td>
+            <td>{works}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
     <p class="site-measure row-by-row" slot="after">
       Row by row:{" "}
-      <a class="site-link" href={withBase("/compare/unlayer")}
-        >Mailquilt and Unlayer</a
-      >,{" "}
-      <a class="site-link" href={withBase("/compare/beefree")}
-        >Mailquilt and Beefree SDK</a
-      >,{" "}
-      <a class="site-link" href={withBase("/compare/grapesjs")}
-        >Mailquilt and GrapesJS</a
-      >, and{" "}
-      <a class="site-link" href={withBase("/compare/easy-email")}
-        >Mailquilt and Easy Email</a
-      >.
+      <a class="site-link" href={withBase("/compare/unlayer")}>
+        Mailquilt and Unlayer
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/beefree")}>
+        Mailquilt and Beefree SDK
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/grapesjs")}>
+        Mailquilt and GrapesJS
+      </a>
+      , and{" "}
+      <a class="site-link" href={withBase("/compare/easy-email")}>
+        Mailquilt and Easy Email
+      </a>
+      .
     </p>
   </CompareTable>
 
@@ -202,14 +205,12 @@ const reasons = [
       <h2 class="site-h2">Choose something else when</h2>
     </div>
     <div class="site-columns">
-      {
-        elsewhere.map(({ text, title }) => (
-          <div>
-            <h3 class="site-h3">{title}</h3>
-            <p class="site-small">{text}</p>
-          </div>
-        ))
-      }
+      {elsewhere.map(({ text, title }) => (
+        <div>
+          <h3 class="site-h3">{title}</h3>
+          <p class="site-small">{text}</p>
+        </div>
+      ))}
     </div>
   </section>
 

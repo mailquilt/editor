@@ -12,7 +12,8 @@ const packages = [
     install: false,
     label: "+5 more",
     link: "See all 8 packages",
-    needs: "Only @mailquilt/core (or zero dependencies for templates). Add one without the rest.",
+    needs:
+      "Only @mailquilt/core (or zero dependencies for templates). Add one without the rest.",
     when: "You want importers, starter templates, BYO AI, an MCP server or a CLI.",
   },
   {
@@ -55,14 +56,16 @@ const levels = [
     title: "Take the Shell",
   },
   {
-    build: "You build the page around it: your own header, your own buttons, your own way of saving.",
+    build:
+      "You build the page around it: your own header, your own buttons, your own way of saving.",
     href: "/docs/quick-start",
     link: "Read the quick start",
     take: "The canvas, with its top bar, floating left rail, Rows list and Right Inspector, as one element you set an email on and listen to.",
     title: "Take the editor",
   },
   {
-    build: "Run on your server, in CI or behind coding agents without a DOM. The docs cover changing and rendering emails in code.",
+    build:
+      "Run on your server, in CI or behind coding agents without a DOM. The docs cover changing and rendering emails in code.",
     href: "/docs/change-emails-in-code",
     link: "Read how to change emails in code",
     take: "The email as data, the Commands that change it, and the HTML renderer and checker. The editor is built on these, and your backend or tools can use them directly.",
@@ -81,9 +84,9 @@ const levels = [
         The editor is the top layer; under it are the document model and
         renderer. Add optional packages for importers, Starter emails, BYO AI,
         MCP and the CLI when you need them.{" "}
-        <a class="site-link" href={withBase("/docs/packages")}
-          >See all 8 packages</a
-        >
+        <a class="site-link" href={withBase("/docs/packages")}>
+          See all 8 packages
+        </a>
       </p>
     </div>
 
@@ -95,112 +98,114 @@ const levels = [
         data-home-packages
         role="tablist"
       >
-        {
-          packages.map(({ id, label }) => (
-            <button
-              aria-controls={`package-${id}`}
-              aria-selected={id === FIRST_PACKAGE ? "true" : "false"}
-              class="home-piece"
-              data-package={id}
-              id={`package-tab-${id}`}
-              role="tab"
-              tabindex={id === FIRST_PACKAGE ? 0 : -1}
-              type="button"
-            >
-              {id === "editor" && (
-                // The envelope's flap, in the logo's own proportions.
-                <svg aria-hidden="true" viewBox="0 0 44 44">
-                  <polyline points="7,8 22,21 37,8" />
-                </svg>
-              )}
-              <span>{label}</span>
-            </button>
-          ))
-        }
+        {packages.map(({ id, label }) => (
+          <button
+            aria-controls={`package-${id}`}
+            aria-selected={id === FIRST_PACKAGE ? "true" : "false"}
+            class="home-piece"
+            data-package={id}
+            id={`package-tab-${id}`}
+            role="tab"
+            tabindex={id === FIRST_PACKAGE ? 0 : -1}
+            type="button"
+          >
+            {id === "editor" && (
+              // The envelope's flap, in the logo's own proportions.
+              <svg aria-hidden="true" viewBox="0 0 44 44">
+                <polyline points="7,8 22,21 37,8" />
+              </svg>
+            )}
+            <span>{label}</span>
+          </button>
+        ))}
       </div>
 
       <div>
-        {
-          packages.map(({ href, id, install, link, needs, when }) => (
-            <div
-              class="home-panel"
-              data-default={id === FIRST_PACKAGE ? "" : undefined}
-              id={`package-${id}`}
-            >
-              <h3 class="site-mono">
-                {id === "more" ? "Optional packages" : `@mailquilt/${id}`}
-              </h3>
-              {id === "more" && (
-                <p>
-                  Five focused add-ons: <code>@mailquilt/importers</code>{" "}
-                  (Unlayer, Beefree, MJML and HTML),{" "}
-                  <code>@mailquilt/templates</code> (24 Starter emails and 20
-                  Saved Rows), <code>@mailquilt/ai</code> (BYO AI diffs and
-                  translation), <code>@mailquilt/mcp</code> and{" "}
-                  <code>@mailquilt/cli</code>.
-                </p>
-              )}
-              {id === "editor" && (
-                <p>
-                  The <code>&lt;mailquilt-editor&gt;</code> element, and{" "}
-                  <code>&lt;mailquilt-shell&gt;</code>, an editor page
-                  ready-made. Works in React, Vue, Angular, Svelte, or from a
-                  CDN on a page with no build step.
-                </p>
-              )}
-              {id === "core" && (
-                <p>
-                  What an email is: the document's types,{" "}
-                  <code>createEmail()</code>, <code>loadDocument()</code> and
-                  the Commands that change one. The editor is built on it.
-                </p>
-              )}
-              {id === "renderer" && (
-                <p>
-                  <code>renderEmail()</code> turns a saved email into HTML.
-                  It's what the editor's <code>exportHtml()</code> runs.
-                </p>
-              )}
-              <dl class="site-facts">
-                <div>
-                  <dt>{id === "more" ? "Install them when" : "Install it when"}</dt>
-                  <dd>{when}</dd>
-                </div>
-                <div>
-                  <dt>{id === "more" ? "They come with" : "It comes with"}</dt>
-                  <dd>{needs}</dd>
-                </div>
-              </dl>
-              <div class="home-panel-foot">
-                {install && (
-                  <div class="site-command">
-                    <code>npm install @mailquilt/{id}</code>
-                    <button
-                      data-copy={`npm install @mailquilt/${id}`}
-                      type="button">Copy</button
-                    >
-                    <span class="site-visually-hidden" role="status"></span>
-                  </div>
-                )}
-                <a class="site-link site-small" href={withBase(href)}>{link}</a>
+        {packages.map(({ href, id, install, link, needs, when }) => (
+          <div
+            class="home-panel"
+            data-default={id === FIRST_PACKAGE ? "" : undefined}
+            id={`package-${id}`}
+          >
+            <h3 class="site-mono">
+              {id === "more" ? "Optional packages" : `@mailquilt/${id}`}
+            </h3>
+            {id === "more" && (
+              <p>
+                Five focused add-ons: <code>@mailquilt/importers</code>{" "}
+                (Unlayer, Beefree, MJML and HTML),{" "}
+                <code>@mailquilt/templates</code> (24 Starter emails and 20
+                Saved Rows), <code>@mailquilt/ai</code> (BYO AI diffs and
+                translation), <code>@mailquilt/mcp</code> and{" "}
+                <code>@mailquilt/cli</code>.
+              </p>
+            )}
+            {id === "editor" && (
+              <p>
+                The <code>&lt;mailquilt-editor&gt;</code> element, and{" "}
+                <code>&lt;mailquilt-shell&gt;</code>, an editor page ready-made.
+                Works in React, Vue, Angular, Svelte, or from a CDN on a page
+                with no build step.
+              </p>
+            )}
+            {id === "core" && (
+              <p>
+                What an email is: the document's types,{" "}
+                <code>createEmail()</code>, <code>loadDocument()</code> and the
+                Commands that change one. The editor is built on it.
+              </p>
+            )}
+            {id === "renderer" && (
+              <p>
+                <code>renderEmail()</code> turns a saved email into HTML. It's
+                what the editor's <code>exportHtml()</code> runs.
+              </p>
+            )}
+            <dl class="site-facts">
+              <div>
+                <dt>
+                  {id === "more" ? "Install them when" : "Install it when"}
+                </dt>
+                <dd>{when}</dd>
               </div>
+              <div>
+                <dt>{id === "more" ? "They come with" : "It comes with"}</dt>
+                <dd>{needs}</dd>
+              </div>
+            </dl>
+            <div class="home-panel-foot">
+              {install && (
+                <div class="site-command">
+                  <code>npm install @mailquilt/{id}</code>
+                  <button
+                    data-copy={`npm install @mailquilt/${id}`}
+                    type="button"
+                  >
+                    Copy
+                  </button>
+                  <span class="site-visually-hidden" role="status"></span>
+                </div>
+              )}
+              <a class="site-link site-small" href={withBase(href)}>
+                {link}
+              </a>
             </div>
-          ))
-        }
+          </div>
+        ))}
       </div>
     </div>
   </div>
 
   <div class="site-columns">
-    {
-      levels.map(({ build, href, link, take, title }) => (
-        <div>
-          <h3 class="site-h3">{title}</h3>
-          <p class="site-small">{take}</p>
-          <p class="site-small site-muted">{build}</p>
-          <a class="site-link site-small" href={withBase(href)}>{link}</a>
-        </div>
-      ))
-    }
+    {levels.map(({ build, href, link, take, title }) => (
+      <div>
+        <h3 class="site-h3">{title}</h3>
+        <p class="site-small">{take}</p>
+        <p class="site-small site-muted">{build}</p>
+        <a class="site-link site-small" href={withBase(href)}>
+          {link}
+        </a>
+      </div>
+    ))}
   </div>
 </section>
