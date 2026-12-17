@@ -358,7 +358,8 @@ export const checkStyles = css`
     border-bottom: 1px solid var(--mq-color-border);
     display: flex;
     flex: none;
-    gap: var(--mq-space-3);
+    flex-wrap: wrap;
+    gap: var(--mq-space-2) var(--mq-space-3);
     justify-content: space-between;
     padding: var(--mq-space-2) var(--mq-space-2) var(--mq-space-2)
       var(--mq-space-4);
@@ -366,7 +367,9 @@ export const checkStyles = css`
 
   .check-code-head p {
     color: var(--mq-color-text-muted);
+    flex: 1 1 220px;
     margin: 0;
+    text-wrap: pretty;
   }
 
   .check-code-head .text-button {
@@ -374,6 +377,26 @@ export const checkStyles = css`
     display: inline-flex;
     flex: none;
     gap: 6px;
+  }
+
+  /* Stack idle and "Copied" labels in one grid cell so the button width never
+     changes when clicked (avoiding reflow of the header note beside it). */
+  .check-code-head .check-copy {
+    display: inline-grid;
+    place-items: center;
+  }
+
+  .check-code-head .check-copy-state {
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    grid-area: 1 / 1;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .check-code-head .check-copy-state[data-hidden] {
+    visibility: hidden;
   }
 
   .check-code-head .text-button .icon {
@@ -404,6 +427,10 @@ export const checkStyles = css`
     padding: var(--mq-space-3);
   }
 
+  .app[data-phone] .check-code-head p {
+    flex: none;
+  }
+
   .app[data-phone] .check-code-head-acts {
     justify-content: space-between;
   }
@@ -413,10 +440,24 @@ export const checkStyles = css`
   }
 
   .check-text-mode .segment {
+    display: inline-grid;
     flex: none;
     font-size: var(--mq-font-size-small);
     height: 26px;
     padding: 0 10px;
+    place-items: center;
+  }
+
+  .check-text-mode .segment-label,
+  .check-text-mode .segment-sizer {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+  }
+
+  /* Reserve bold width so switching Auto/Custom never nudges the header note. */
+  .check-text-mode .segment-sizer {
+    font-weight: 600;
+    visibility: hidden;
   }
 
   .code-text-input {
@@ -3803,18 +3844,31 @@ const renderCode = (
             copy === undefined
               ? nothing
               : html`<button
-                  class=${copied ? "text-button copied" : "text-button"}
+                  class=${
+                    copied
+                      ? "text-button check-copy copied"
+                      : "text-button check-copy"
+                  }
                   data-place=${place("checkCopy")}
                   type="button"
                   @click=${() => check.copy(shown, copy)}
                 >
-                  ${copied ? ICONS.check : ICONS.duplicate}${
-                    copied
-                      ? text("check.copied")
-                      : text(
-                          shown === "html" ? "check.copyHtml" : "check.copyText"
-                        )
-                  }
+                  <span
+                    aria-hidden=${copied ? "true" : nothing}
+                    class="check-copy-state"
+                    ?data-hidden=${copied}
+                  >
+                    ${ICONS.duplicate}${text(
+                      shown === "html" ? "check.copyHtml" : "check.copyText"
+                    )}
+                  </span>
+                  <span
+                    aria-hidden=${copied ? nothing : "true"}
+                    class="check-copy-state"
+                    ?data-hidden=${!copied}
+                  >
+                    ${ICONS.check}${text("check.copied")}
+                  </span>
                 </button>`
           }
         </div>
@@ -3900,7 +3954,10 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
             }
           }}
         >
-          ${text("check.plainTextAuto")}
+          <span class="segment-label">${text("check.plainTextAuto")}</span>
+          <span aria-hidden="true" class="segment-sizer"
+            >${text("check.plainTextAuto")}</span
+          >
         </button>
         <button
           aria-pressed=${isCustom ? "true" : "false"}
@@ -3915,7 +3972,10 @@ const renderPlainTextCode = (view: CheckView, samples: boolean) => {
             }
           }}
         >
-          ${text("check.plainTextCustom")}
+          <span class="segment-label">${text("check.plainTextCustom")}</span>
+          <span aria-hidden="true" class="segment-sizer"
+            >${text("check.plainTextCustom")}</span
+          >
         </button>
       </div>`
     : nothing;

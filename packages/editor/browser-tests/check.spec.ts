@@ -622,14 +622,73 @@ test.describe("the Plain text and HTML tabs", () => {
     ).toEqual([]);
 
     // As it's sent, so a sample never goes to every reader.
+    const head = canvas(page).getByTestId("check-code-head");
+    const note = head.locator("p");
+    const modeSwitch = canvas(page).getByTestId("plain-text-mode");
+    const copyButton = canvas(page).getByRole("button", { name: "Copy text" });
+    const [beforeCopy, beforeNote, beforeMode] = await Promise.all([
+      boxOf(copyButton),
+      boxOf(note),
+      boxOf(modeSwitch),
+    ]);
     await keepNextCopy(page);
-    await canvas(page).getByRole("button", { name: "Copy text" }).click();
+    await copyButton.click();
 
     expect(await copiedText(page)).toBe("Hi {{first_name}}");
     await expect(announcement(page)).toHaveText("Plain text copied.");
-    await expect(
-      canvas(page).getByRole("button", { exact: true, name: "Copied" })
-    ).toBeVisible();
+    const copiedButton = canvas(page).getByRole("button", {
+      exact: true,
+      name: "Copied",
+    });
+    await expect(copiedButton).toBeVisible();
+    // Clicking Copy text keeps the button width locked so the header note beside it doesn't reflow.
+    const [afterCopy, afterNote] = await Promise.all([
+      boxOf(copiedButton),
+      boxOf(note),
+    ]);
+    expect(Math.abs(afterCopy.width - beforeCopy.width)).toBeLessThanOrEqual(
+      0.5
+    );
+    expect(Math.abs(afterNote.width - beforeNote.width)).toBeLessThanOrEqual(
+      0.5
+    );
+    expect(Math.abs(afterNote.height - beforeNote.height)).toBeLessThanOrEqual(
+      0.5
+    );
+
+    // Switching Auto/Custom keeps the segmented control width stable.
+    const customButton = canvas(page).getByRole("button", {
+      exact: true,
+      name: "Custom",
+    });
+    await customButton.click();
+    await expect(customButton).toHaveAttribute("aria-pressed", "true");
+    const customMode = await boxOf(modeSwitch);
+    expect(Math.abs(customMode.width - beforeMode.width)).toBeLessThanOrEqual(
+      0.5
+    );
+    await canvas(page)
+      .getByRole("button", { exact: true, name: "Auto" })
+      .click();
+
+    // At narrow desktop widths (above the 640px phone breakpoint, where the
+    // Check sidebar leaves the code card ~400px wide), the header wraps its
+    // actions below the note instead of crushing the note into a thin column.
+    await canvas(page).evaluate((element) => {
+      (element as HTMLElement).style.width = "760px";
+    });
+    await expect
+      .poll(async () => {
+        const [narrowNote, narrowActs] = await Promise.all([
+          boxOf(note),
+          boxOf(head.locator(".check-code-head-acts")),
+        ]);
+        return (
+          narrowNote.width >= 220 &&
+          narrowActs.y >= narrowNote.y + narrowNote.height - 1
+        );
+      })
+      .toBe(true);
 
     await canvas(page)
       .getByRole("switch", { name: "Show sample values" })
