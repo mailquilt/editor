@@ -2,7 +2,7 @@
 
 The Mailquilt drag-and-drop email editor as Web Components: `<mailquilt-editor>`, an embeddable editor for your own page, and `<mailquilt-shell>`, a ready-made editor page with Export, Import, messages, and browser saving. Works in any framework or plain HTML.
 
-[![Using the Mailquilt editor in the Playground: opening the Add panel and editing Email style in the Email Inspector in Edit mode, checking Desktop and Phone inbox previews and pre-export checks in Check mode, and switching to Phone view](https://editor.mailquilt.com/editor-demo.gif)](https://editor.mailquilt.com/playground)
+[![Using the Mailquilt 1.0 editor: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](https://editor.mailquilt.com/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
 Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
 
@@ -22,7 +22,7 @@ Or load the self-contained CDN build on a page with no build step (pin the exact
 
 ```html
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.11.0/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@1.0.0/dist/cdn/index.js";
 </script>
 ```
 

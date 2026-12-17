@@ -7,7 +7,7 @@ This document explains what Mailquilt is for and how it's designed. It's for any
 - The main design decisions, and why they were made, are in [`docs/adr/`](docs/adr).
 - Bugs and feature discussions live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
-**Status:** Mailquilt is on `0.x`, so the API can still change between minor versions. Each package's changelog says what a release changed.
+**Status:** Mailquilt is at `1.0.0`, following semantic versioning. Each package's changelog says what a release changed.
 
 ## Contents
 
@@ -38,7 +38,7 @@ Mailquilt is a set of free, MIT-licensed packages for adding a drag-and-drop ema
 
 The editor is a Web Component, so it works directly in React, Vue, Angular, Svelte, or plain HTML without framework wrapper packages (with type-only JSX/template augmentations from `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`). `@mailquilt/core` and `@mailquilt/renderer` are the headless email engine underneath: they run on servers, in CI, and behind AI tools without a DOM, while `<mailquilt-editor>` is designed to be extended through providers, slots, presets and custom Blocks rather than rebuilt from scratch.
 
-Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in distraction-free Simple mode (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or via coding agents using `@mailquilt/mcp` and `@mailquilt/cli` (`mailquilt dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, and opt-in real-time collaboration & review comment primitives all shipped in `0.11.0`.
+Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in distraction-free Simple mode (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or via coding agents using `@mailquilt/mcp` and `@mailquilt/cli` (`mailquilt dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, headless extensibility primitives, and opt-in real-time collaboration & review comment primitives all shipped in `1.0.0`.
 
 ### Who it's for
 
@@ -81,7 +81,7 @@ Importers ─────┘                                    └──> email
 HTML mode ─────────────────────> "html" document ───────────────────────> HTML & checker
 ```
 
-Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP, the CLI, Full HTML mode, universal importers (`@mailquilt/importers`), and real-time collaboration & review primitives are released. Stability & `1.0.0` API freeze come next. React Email export (`.tsx`) and sending-service adapters were intentionally dropped to keep Mailquilt focused on email authoring, rendering, and importing.
+Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP, the CLI, Full HTML mode, universal importers (`@mailquilt/importers`), headless extensibility primitives, and real-time collaboration & review primitives are released in `1.0.0`. React Email export (`.tsx`) and sending-service adapters were intentionally dropped to keep Mailquilt focused on email authoring, rendering, and importing.
 
 ### Design principles
 
@@ -168,7 +168,7 @@ The [document format reference](apps/docs/docs/document-format.mdx) lists every 
 
 ## 5. Blocks and settings
 
-| | Shipped (`0.11.0`, Format `v7`) |
+| | Shipped (`1.0.0`, Format `v7`) |
 |---|---|
 | **Layout** | Rows (1–4 Columns from preset layouts, `stackOnPhone`, `reverseOnPhone`, Display Conditions, Repeating Loops, Locks, Synced Rows) |
 | **Blocks** | Text (with Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu, Video, Table, opt-in sanitized HTML, Custom Blocks (`defineCustomBlock`, including built-in `countdownBlock`) |
@@ -208,7 +208,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 ```html
 <mailquilt-editor id="builder"></mailquilt-editor>
 <script type="module">
-  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@0.11.0/dist/cdn/index.js";
+  import "https://cdn.jsdelivr.net/npm/@mailquilt/editor@1.0.0/dist/cdn/index.js";
 
   const builder = document.querySelector("#builder");
   builder.addEventListener("mq-change", (event) => save(event.detail.document));
@@ -343,7 +343,7 @@ Ultracite's framework rules are set per package, because the rules of different 
 
 ## 9. Subsystem design notes
 
-All major authoring, AI, CLI/MCP, importer, and collaboration subsystems are shipped as of `0.11.0`. The summaries below record their implemented architecture; for usage, read the user docs in `apps/docs/docs/`. _(Intentionally out of scope: React Email `.tsx` export, sending-service adapters, and assembling a custom editor UI from standalone composable parts.)_
+All major authoring, AI, CLI/MCP, importer, collaboration, and headless extensibility subsystems are shipped in `1.0.0`. The summaries below record their implemented architecture; for usage, read the user docs in `apps/docs/docs/`. _(Intentionally out of scope: React Email `.tsx` export and sending-service adapters.)_
 
 ### HTML mode (`allowHtmlMode`)
 
@@ -403,7 +403,7 @@ Includes validated `applyRemote()` (leaves local undo/focus intact), live `prese
 - **Install checks:** the packed packages are installed in fresh CDN, plain JavaScript, React with Vite, Vue, Svelte, and Angular projects, and tested there.
 - **Email clients:** the export is checked in Email on Acid, in Gmail, Apple Mail, iOS Mail, every version of Outlook, Yahoo, AOL and European webmail, in light and dark mode. The docs list the clients, when they were checked, and the known limits.
 - **By hand, before each release that adds a Block or changes what the renderer writes:** the same check in Email on Acid, with a fixed set of test emails that use every Block and layout. The docs' page of tested clients then gets the new date.
-- **By hand, before `1.0.0`:** typing Japanese in Safari, Firefox and Chrome (automated tests can only simulate it in Chromium), and touch.
+- **By hand, when touch or text input changes:** typing Japanese in Safari, Firefox and Chrome (automated tests can only simulate it in Chromium), and touch.
 
 [`docs/agents/testing.md`](docs/agents/testing.md) says how tests are written here.
 
@@ -432,19 +432,19 @@ Planned:
 | Rich text or dragging misbehaves in Shadow DOM | Tested early ([ADR 0002](docs/adr/0002-build-the-editor-with-lit-in-shadow-dom.md)). If text editing fails in a later case, the fallbacks are an iframe canvas, then light DOM |
 | The canvas and the exported HTML differ | Preview shows the real export, and tests compare the two |
 | Email client quirks, Outlook especially | `@mailquilt/renderer` compiles directly to table-based HTML, VML backgrounds, and MSO conditional comments with zero runtime dependencies. The export is checked in Email on Acid, and the docs list the known limits |
-| Early API changes hurt users | `0.x` versions, versioned documents and clear changelogs |
+| API changes hurt users | Semantic versioning (`1.x`), versioned documents with lossless upgrades, and clear changelogs |
 | AI writes invalid or poor emails | Schemas, validation, previews and a fixed set of test prompts |
 | The project is large for one maintainer | Small releases that each work on their own, thin wrappers, and Block definitions that drive the interface |
 
-Remaining pre-`1.0.0` verification items:
+Ongoing verification items:
 
 - Large-document performance benchmarks and target budgets.
-- Real-device touch drag confirmation on tablets and Japanese IME confirmation across Safari, Firefox, and Chrome.
+- Real-device touch drag and Japanese IME checks across Safari, Firefox, and Chrome when input handling changes.
 
 ## 13. Versioning and releases
 
 - All the published packages share one version, managed with Changesets.
-- On `0.x`, a patch fixes bugs, and a minor version adds features or makes breaking changes. `1.0.0` comes once real users have proven the API.
+- Starting with `1.0.0`, packages follow semantic versioning: patches fix bugs, minor versions add backwards-compatible features, and major versions mark breaking API or format changes.
 - A bad release is fixed by publishing a new version, and deprecating the bad one if needed.
 - A release that changes the saved format raises its version once, however many changes it holds. Until the release is published, that version is open on `main`: each pull request extends it, and an email saved from `main` in between isn't supported. The versioning step waits until the release's features are all in, so nothing is published with half the format.
 - Each change goes through a short-lived branch and a pull request, with a title that says what's true after it, such as `fix: the Shell keeps a first-time visitor's work`. Pull requests are squashed, so the title becomes the commit.

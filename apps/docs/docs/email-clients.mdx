@@ -19,6 +19,8 @@ Version 0.9 added right-to-left (`direction: "rtl"`) email layout, multi-languag
 
 Version 0.10 added Format `v7` (`HtmlDocument` alongside `BlocksDocument`), opt-in Full HTML Mode, and `@mailquilt/importers` for Unlayer JSON, Beefree JSON, MJML, and raw HTML. Two emails—one round-tripping realistic Unlayer, Beefree, MJML, and raw HTML templates through `@mailquilt/importers` into Format `v7` `BlocksDocument` and `renderEmail()`, and one exporting a standalone Full HTML Mode `HtmlDocument` with Outlook MSO ghost tables, dark-mode CSS, responsive media queries, and Merge Tag persona substitution—were checked on 13 December 2026, in 217 screenshots (109 for the imported round-trip email, 108 for the Full HTML Mode export) of every client in the table below, in light and dark mode where Email on Acid offers both. All four imported Rows rendered cleanly across desktop and mobile clients, and the Full HTML Mode export preserved MSO conditional comments for classic Outlook and `@media (prefers-color-scheme: dark)` rules for Apple Mail and iOS Mail intact.
 
+Version 1.0 replaced MJML and Cheerio in `@mailquilt/renderer` with Mailquilt's zero-dependency direct email HTML compiler (`compile-html.ts`). The Email on Acid suite was re-run in December 2026 across every client in the table below, in light and dark mode where Email on Acid offers both, confirming that the direct compiler matches Mailquilt's client compatibility bar with all checks passing.
+
 | Client | Checked in | Result |
 | --- | --- | --- |
 | Apple Mail | macOS | Works |

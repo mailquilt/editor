@@ -1,6 +1,6 @@
 {
   "name": "@mailquilt/templates",
-  "version": "0.11.0",
+  "version": "1.0.0",
   "description": "Production-ready Starter emails, Saved Rows, and brand hydration helpers for the Mailquilt email editor, in Format v7. Zero runtime dependencies.",
   "keywords": [
     "email",

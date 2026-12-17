@@ -1,13 +1,13 @@
 ---
 title: Accessibility statement
-description: How the Mailquilt editor measures up to WCAG 2.2 at level AA in 0.11, including Reflow on a phone and at 400% zoom, and how each criterion was checked.
+description: How the Mailquilt editor measures up to WCAG 2.2 at level AA in 1.0, including Reflow on a phone and at 400% zoom, and how each criterion was checked.
 seo:
   title: "WCAG 2.2 AA accessibility statement"
 ---
 
-**Mailquilt 0.11 meets WCAG 2.2 at level AA.** Every criterion that applies is met, including Reflow below {{editor-phone-width}} pixels wide (such as at 400% zoom), where the editor uses its phone layout.
+**Mailquilt 1.0 meets WCAG 2.2 at level AA.** Every criterion that applies is met, including Reflow below {{editor-phone-width}} pixels wide (such as at 400% zoom), where the editor uses its phone layout.
 
-This page covers `<mailquilt-editor>` and `<mailquilt-shell>`, version 0.11. It makes no claim about the emails people design with them. Those are their authors' content. To make an email accessible, give every Image alt text that says what it shows, and give each Button words that make sense on their own.
+This page covers `<mailquilt-editor>` and `<mailquilt-shell>`, version 1.0. It makes no claim about the emails people design with them. Those are their authors' content. To make an email accessible, give every Image alt text that says what it shows, and give each Button words that make sense on their own.
 
 ## Reflow at 320 pixels
 
@@ -17,7 +17,7 @@ At 200% zoom on a 1280-pixel screen, an editor that has the page's full width ha
 
 ## How it was checked
 
-The original audit ran on 19 November 2026 for version 0.2, and version 0.3 was checked on 24 November 2026, with checks extended as 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.10 and 0.11 were built:
+The original audit ran on 19 November 2026 for version 0.2, and version 0.3 was checked on 24 November 2026, with checks extended as 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.10, 0.11 and 1.0 were built:
 
 - **Automated checks.** [axe-core](https://github.com/dequelabs/axe-core) 4.14, with its WCAG 2.2 AA rules, runs against the Shell and the editor in Chromium 158, Firefox 159 and WebKit 27.2 across light and dark themes, desktop and phone widths, with zero violations:
   - **Core authoring (0.2–0.4):** empty and selected states, the Inspector (docked and floating), its breadcrumb menu and popovers, Email style controls and font/color pickers, the Add panel and picker, the Rows list (expanded, collapsed, and `+` menu), link errors, Merge Tag picker in text and settings fields, Social/Menu links, Check Mode (Problems, Plain text, HTML), and phone bottom sheets.
@@ -28,10 +28,11 @@ The original audit ran on 19 November 2026 for version 0.2, and version 0.3 was 
   - **Dynamic emails, Governance & RTL (0.9):** grouped Merge Tag pickers with inline fallback input, Display Condition and Repeating Row Loop controls, Template Locks (`Open | Design | All`) and Synced Row controls, RTL paper direction with the Locale switcher, and Check Studio's Test Persona switcher and ESP HTML syntax tabs.
   - **Full HTML Mode (0.10):** lazy-loaded HTML code split editor and sandboxed preview, resizable split seam, Gmail 102 KB byte gauge, anchored `HTML settings`, mode-switching dialogs, Check Studio on `HtmlDocument`, and read-only `HtmlDocument` mode.
   - **Collaboration & Review (0.11):** top-bar collaborator avatar stack, anchored Collaborators popover with Jump to actions, WCAG-contrasted canvas peer pills, top-bar Comments toggle, desktop margin pins, Comments panel with Open/Resolved tablist, inline composers, `role="alert"` error states, and phone Collaborators/Comments modal sheets with focus return.
+  - **Studio v2, RTL chrome & 1.0 extensibility (1.0):** unified Email style inside Edit Mode's Email Inspector (removing Style Mode), custom Color Picker popover and phone sheet, Media Library split folder sidebar, mirrored RTL editor/shell chrome (`dir="rtl"` for Arabic and Hebrew locales), `readOnly` and `hideTopBar` modes, and the browser-local `/convert` tool.
 - **The keyboard.** The editor's browser tests press every key on the [Keyboard and screen readers](./keyboard) page in the same three browsers.
 - **Measurements in the browser.** These covered the size of every control, the contrast of control edges and states, extra text spacing, widths from 320 to 1280 pixels, and forced colors as the browser emulates them, in the default theme, `theme="dark"`, and forced colors.
-- **Reading the code.** Every criterion in the table below was verified against the source — including control names, ARIA roles/states, focus management, and screen-reader announcements — and updated with each minor release through 0.11.
-- **By hand.** The keyboard path and VoiceOver in Safari (macOS), plus Safari, Firefox, and Chrome on macOS including Japanese IME input with the Merge Tag picker open, were checked by hand on 0.2 and 0.3; automated browser and axe-core checks cover every interaction added from 0.4 through 0.11.
+- **Reading the code.** Every criterion in the table below was verified against the source — including control names, ARIA roles/states, focus management, and screen-reader announcements — and updated with each release through 1.0.
+- **By hand.** The keyboard path and VoiceOver in Safari (macOS), plus Safari, Firefox, and Chrome on macOS including Japanese IME input with the Merge Tag picker open, were checked by hand on 0.2 and 0.3; automated browser and axe-core checks cover every interaction added from 0.4 through 1.0.
 
 NVDA, real browser zoom and Windows High Contrast haven't been checked by hand yet.
 
