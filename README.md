@@ -1,4 +1,4 @@
-# Mailquilt
+# Mailquilt Editor
 
 Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to any web app: `<mailquilt-editor>` and `<mailquilt-shell>` Web Components (with typed React, Vue, and Svelte bindings), a Format `v7` JSON document model and direct email HTML renderer, multi-format importers, starter templates, BYO AI, MCP, and a CLI.
 
@@ -76,14 +76,14 @@ pnpm lint         # pnpm fix formats and fixes what it can
 Run one package's task with a filter, such as `pnpm --filter @mailquilt/core test`. Browser tests need Playwright's browsers: `pnpm --filter @mailquilt/editor exec playwright install`.
 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) explains how to contribute, open pull requests, and report bugs.
-- [`PROJECT.md`](PROJECT.md) explains what Mailquilt is for and how it's designed.
+- [`PROJECT.md`](PROJECT.md) explains what Mailquilt Editor is for and how it's designed.
 - [`GLOSSARY.md`](GLOSSARY.md) defines the canonical terms the code and docs use.
 - [`docs/adr/`](docs/adr) records the main architectural decisions.
 - [`docs/agents/testing.md`](docs/agents/testing.md) explains how tests are written here.
 
 Questions and bug reports live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
-Mailquilt is built by [Vishal Lohar](https://x.com/yourcodebuddy).
+Mailquilt Editor is part of [Mailquilt](https://github.com/mailquilt/mailquilt), built by [Vishal Lohar](https://x.com/yourcodebuddy).
 
 ## License
 
