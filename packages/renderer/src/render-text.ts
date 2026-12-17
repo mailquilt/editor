@@ -218,8 +218,47 @@ const decodePlainTextEntities = (text: string) =>
     }
   );
 
-/** Sanitizes email HTML and converts it into readable plain text, preserving Merge Tags. */
-export const htmlToPlainText = (rawHtml: string): string => {
+const SANITIZED_ANCHOR = /<a\b(?<attrs>[^>]*)>(?<inner>[\s\S]*?)<\/a>/giu;
+const SANITIZED_HREF = /(?:^|\s)href="(?<href>[^"]+)"/iu;
+
+const formatSanitizedAnchors = (sanitizedHtml: string): string =>
+  sanitizedHtml.replaceAll(SANITIZED_ANCHOR, (_match, ...args) => {
+    const { attrs, inner } = args.at(-1) as { attrs: string; inner: string };
+    const hrefMatch = SANITIZED_HREF.exec(attrs);
+    const rawHref = hrefMatch?.groups?.href;
+    if (!rawHref) {
+      return inner;
+    }
+    const decodedHref = decodePlainTextEntities(rawHref).trim();
+    if (!decodedHref) {
+      return inner;
+    }
+    const visibleLabel = decodePlainTextEntities(
+      inner.replaceAll(/<[^>]+>/gu, "")
+    )
+      .replaceAll(/\s+/gu, " ")
+      .trim();
+    if (visibleLabel === "") {
+      return rawHref;
+    }
+    if (
+      decodedHref === visibleLabel ||
+      decodedHref === `mailto:${visibleLabel}`
+    ) {
+      return inner;
+    }
+    return `${inner} (${rawHref})`;
+  });
+
+/**
+ * Sanitizes email HTML and converts it into readable plain text, preserving
+ * link URLs (unless `includeLinks: false`) and Merge Tags.
+ */
+export const htmlToPlainText = (
+  rawHtml: string,
+  options: { readonly includeLinks?: boolean } = {}
+): string => {
+  const { includeLinks = true } = options;
   const withoutHead = rawHtml
     .replaceAll(/<head\b[^>]*>[\s\S]*?<\/head>/giu, "")
     .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
@@ -230,7 +269,10 @@ export const htmlToPlainText = (rawHtml: string): string => {
   if (sanitized.trim() === "") {
     return "";
   }
-  const withBreaks = sanitized
+  const withLinks = includeLinks
+    ? formatSanitizedAnchors(sanitized)
+    : sanitized;
+  const withBreaks = withLinks
     .replaceAll(/<br\s*\/?>/giu, "\n")
     .replaceAll(
       /<\/(?:p|div|li|tr|h[1-6]|blockquote|caption|figcaption)>/giu,

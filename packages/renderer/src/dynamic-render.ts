@@ -207,6 +207,59 @@ const formatHandlebarsRule = (rule: ConditionRule): string => {
   }
 };
 
+const formatLiquidConditionWrapper = (
+  condition: DisplayCondition
+): DynamicWrapperPair => {
+  const notContainsRules = condition.rules.filter(
+    (rule) => rule.operator === "notContains"
+  );
+  const otherRules = condition.rules.filter(
+    (rule) => rule.operator !== "notContains"
+  );
+  if (notContainsRules.length === 0) {
+    const joiner = condition.match === "all" ? " and " : " or ";
+    const expr = condition.rules.map(formatLiquidRule).join(joiner);
+    return { close: "{% endif %}", open: `{% if ${expr} %}` };
+  }
+  if (condition.rules.length === 1) {
+    const only = notContainsRules[0] as ConditionRule;
+    return {
+      close: "{% endunless %}",
+      open: `{% unless ${only.field} contains ${formatLiquidOperand(only.value)} %}`,
+    };
+  }
+  if (condition.match === "all") {
+    const opens: string[] = [];
+    const closes: string[] = [];
+    if (otherRules.length > 0) {
+      opens.push(`{% if ${otherRules.map(formatLiquidRule).join(" and ")} %}`);
+      closes.unshift("{% endif %}");
+    }
+    for (const rule of notContainsRules) {
+      opens.push(
+        `{% unless ${rule.field} contains ${formatLiquidOperand(rule.value)} %}`
+      );
+      closes.unshift("{% endunless %}");
+    }
+    return { close: closes.join(""), open: opens.join("") };
+  }
+  // Standard Liquid has no unary `not` or parentheses in `{% if %}`, so a
+  // compound `match: "any"` combining `notContains` evaluates via a guard flag.
+  const parts: string[] = ["{% assign __mq_cond = false %}"];
+  if (otherRules.length > 0) {
+    parts.push(
+      `{% if ${otherRules.map(formatLiquidRule).join(" or ")} %}{% assign __mq_cond = true %}{% endif %}`
+    );
+  }
+  for (const rule of notContainsRules) {
+    parts.push(
+      `{% unless ${rule.field} contains ${formatLiquidOperand(rule.value)} %}{% assign __mq_cond = true %}{% endunless %}`
+    );
+  }
+  parts.push("{% if __mq_cond %}");
+  return { close: "{% endif %}", open: parts.join("") };
+};
+
 /** Formats opening and closing ESP tags for a structured DisplayCondition. */
 export const formatConditionWrapper = (
   condition: DisplayCondition,
@@ -218,17 +271,7 @@ export const formatConditionWrapper = (
   const joiner = condition.match === "all" ? " and " : " or ";
   switch (syntax) {
     case "liquid": {
-      if (condition.rules.length === 1) {
-        const only = condition.rules[0] as ConditionRule;
-        if (only.operator === "notContains") {
-          return {
-            close: "{% endunless %}",
-            open: `{% unless ${only.field} contains ${formatLiquidOperand(only.value)} %}`,
-          };
-        }
-      }
-      const expr = condition.rules.map(formatLiquidRule).join(joiner);
-      return { close: "{% endif %}", open: `{% if ${expr} %}` };
+      return formatLiquidConditionWrapper(condition);
     }
     case "jinja": {
       const expr = condition.rules.map(formatJinjaRule).join(joiner);
@@ -373,12 +416,26 @@ const substituteWithLookup = (
   return replaced;
 };
 
-const HTML_ATTR_TOKEN =
-  /(?<lead>[\s/]+)(?<name>[A-Za-z_:][\w:.-]*)(?<assign>\s*=\s*)(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>\u0060]+))/gu;
-
 const LINK_HTML_ATTRS = new Set(["action", "formaction", "href", "xlink:href"]);
 const IMAGE_HTML_ATTRS = new Set(["background", "poster", "src"]);
+const RAW_TEXT_TAGS = new Set([
+  "iframe",
+  "noembed",
+  "noframes",
+  "script",
+  "style",
+  "xmp",
+]);
+const RCDATA_TAGS = new Set(["textarea", "title"]);
 const ASCII_LETTER = /^[A-Za-z]$/u;
+const TAG_NAME_CHAR = /^[A-Za-z\d:-]$/u;
+const MSO_REVEALED_OPEN = /<!--\[if\b[^<>]*?\]><!-->/iuy;
+const MSO_HIDDEN_OPEN = /<!--\[if\b[^<>]*?\]>/iuy;
+const MSO_CLOSE = /<!--<!\[endif\]-->/iuy;
+const MSO_HIDDEN_END = /<!\[endif\]-->|--!?>/giu;
+
+const isAsciiWhitespace = (ch: string | undefined): boolean =>
+  ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
 
 const substituteUrlAttributeValue = (
   rawValue: string,
@@ -403,61 +460,312 @@ const substituteUrlAttributeValue = (
   return substituteWithLookup(rawValue, lookup, "html");
 };
 
-const substituteTagAttributes = (
-  tag: string,
+const substituteAttributeValue = (
+  lowerName: string,
+  rawValue: string,
   lookup: (name: string) => string | undefined
-): string => {
-  if (!MERGE_TAG.test(tag)) {
-    return tag;
+): string | undefined => {
+  if (!MERGE_TAG.test(rawValue)) {
+    return undefined;
   }
-  return tag.replaceAll(HTML_ATTR_TOKEN, (full, ...args) => {
-    const groups = args.at(-1) as {
-      assign: string;
-      dq?: string;
-      lead: string;
-      name: string;
-      sq?: string;
-      uq?: string;
-    };
-    const rawValue = groups.dq ?? groups.sq ?? groups.uq ?? "";
-    if (!MERGE_TAG.test(rawValue)) {
-      return full;
-    }
-    const lowerName = groups.name.toLowerCase();
-    let replaced: string | undefined;
-    if (LINK_HTML_ATTRS.has(lowerName)) {
-      replaced = substituteUrlAttributeValue(rawValue, lookup, "link");
-    } else if (IMAGE_HTML_ATTRS.has(lowerName)) {
-      replaced = substituteUrlAttributeValue(rawValue, lookup, "image");
-    } else {
-      const substituted = substituteWithLookup(rawValue, lookup, "html");
-      replaced = substituted === rawValue ? undefined : substituted;
-    }
-    if (replaced === undefined) {
-      return full;
-    }
-    // Always quote unquoted attributes after substitution so values containing
-    // spaces or `=` cannot inject new HTML attributes.
-    const quote = groups.sq === undefined ? '"' : "'";
-    return `${groups.lead}${groups.name}${groups.assign}${quote}${replaced}${quote}`;
-  });
+  if (LINK_HTML_ATTRS.has(lowerName)) {
+    return substituteUrlAttributeValue(rawValue, lookup, "link");
+  }
+  if (IMAGE_HTML_ATTRS.has(lowerName)) {
+    return substituteUrlAttributeValue(rawValue, lookup, "image");
+  }
+  const substituted = substituteWithLookup(rawValue, lookup, "html");
+  return substituted === rawValue ? undefined : substituted;
 };
 
-const findHtmlTagEnd = (html: string, start: number): number => {
-  let quote: '"' | "'" | "" = "";
-  for (let pos = start + 2; pos < html.length; pos += 1) {
-    const ch = html[pos];
-    if (quote === "") {
-      if (ch === '"' || ch === "'") {
-        quote = ch;
-      } else if (ch === ">") {
-        return pos + 1;
-      }
-    } else if (ch === quote) {
-      quote = "";
-    }
+const findHtmlCommentClose = (html: string, from: number): number => {
+  const normal = html.indexOf("-->", from);
+  const bang = html.indexOf("--!>", from);
+  if (normal === -1 && bang === -1) {
+    return html.length;
   }
-  return -1;
+  if (bang !== -1 && (normal === -1 || bang < normal)) {
+    return bang + 4;
+  }
+  return normal + 3;
+};
+
+const scanHtmlComment = (
+  html: string,
+  lt: number
+): { end: number; kind: "mso-hidden" | "verbatim" } => {
+  MSO_REVEALED_OPEN.lastIndex = lt;
+  const revealed = MSO_REVEALED_OPEN.exec(html);
+  if (revealed) {
+    return { end: lt + revealed[0].length, kind: "verbatim" };
+  }
+  MSO_HIDDEN_OPEN.lastIndex = lt;
+  const hidden = MSO_HIDDEN_OPEN.exec(html);
+  if (hidden) {
+    return { end: lt + hidden[0].length, kind: "mso-hidden" };
+  }
+  MSO_CLOSE.lastIndex = lt;
+  const msoClose = MSO_CLOSE.exec(html);
+  if (msoClose) {
+    return { end: lt + msoClose[0].length, kind: "verbatim" };
+  }
+  // HTML5 abrupt comment closures (`<!-->` and `<!--->`) must be handled before
+  // searching for `-->` / `--!>` from `lt + 4`.
+  if (html.startsWith("<!-->", lt)) {
+    return { end: lt + 5, kind: "verbatim" };
+  }
+  if (html.startsWith("<!--->", lt)) {
+    return { end: lt + 6, kind: "verbatim" };
+  }
+  return { end: findHtmlCommentClose(html, lt + 4), kind: "verbatim" };
+};
+
+const readUnquotedAttrValue = (html: string, start: number): number => {
+  let pos = start;
+  while (pos < html.length) {
+    const ch = html[pos] as string;
+    if (isAsciiWhitespace(ch) || ch === ">") {
+      break;
+    }
+    if (ch === "/" && html[pos + 1] === ">") {
+      break;
+    }
+    // Keep `{{ ... }}` tokens (including internal spaces like `{{ cta }}`) whole.
+    if (ch === "{" && html[pos + 1] === "{") {
+      const closeBraces = html.indexOf("}}", pos + 2);
+      if (closeBraces !== -1) {
+        const inner = html.slice(pos + 2, closeBraces);
+        if (!/[{}>\r\n]/u.test(inner)) {
+          pos = closeBraces + 2;
+          continue;
+        }
+      }
+    }
+    pos += 1;
+  }
+  return pos;
+};
+
+const scanTagNameEnd = (html: string, lt: number): number => {
+  if (!ASCII_LETTER.test(html[lt + 1] ?? "")) {
+    return -1;
+  }
+  let pos = lt + 2;
+  while (pos < html.length && TAG_NAME_CHAR.test(html[pos] as string)) {
+    pos += 1;
+  }
+  const afterName = html[pos];
+  return afterName === undefined ||
+    isAsciiWhitespace(afterName) ||
+    afterName === "/" ||
+    afterName === ">"
+    ? pos
+    : -1;
+};
+
+const skipAsciiWhitespace = (html: string, start: number): number => {
+  let pos = start;
+  while (pos < html.length && isAsciiWhitespace(html[pos])) {
+    pos += 1;
+  }
+  return pos;
+};
+
+const readAttrNameEnd = (html: string, start: number): number => {
+  let pos = start;
+  // Per HTML5 §13.2.5.32, a leading `=` in before-attribute-name state becomes
+  // part of the attribute name rather than an empty-named value separator.
+  if (html[pos] === "=") {
+    pos += 1;
+  }
+  while (pos < html.length) {
+    const ch = html[pos] as string;
+    if (isAsciiWhitespace(ch) || ch === "=" || ch === "/" || ch === ">") {
+      break;
+    }
+    pos += 1;
+  }
+  return pos;
+};
+
+const scanAndSubstituteHtmlTag = (
+  html: string,
+  lt: number,
+  lookup: (name: string) => string | undefined
+): { end: number; html: string; tagName: string } | undefined => {
+  const nameEnd = scanTagNameEnd(html, lt);
+  if (nameEnd === -1) {
+    return undefined;
+  }
+  const tagName = html.slice(lt + 1, nameEnd).toLowerCase();
+  let pos = nameEnd;
+  let out = html.slice(lt, pos);
+  while (pos < html.length) {
+    const leadStart = pos;
+    while (
+      pos < html.length &&
+      (isAsciiWhitespace(html[pos]) || html[pos] === "/")
+    ) {
+      pos += 1;
+    }
+    if (pos >= html.length) {
+      return { end: html.length, html: out + html.slice(leadStart), tagName };
+    }
+    if (html[pos] === ">") {
+      return {
+        end: pos + 1,
+        html: `${out}${html.slice(leadStart, pos + 1)}`,
+        tagName,
+      };
+    }
+    const attrNameStart = pos;
+    pos = readAttrNameEnd(html, attrNameStart);
+    const name = html.slice(attrNameStart, pos);
+    const assignPos = skipAsciiWhitespace(html, pos);
+    if (html[assignPos] !== "=") {
+      out += html.slice(leadStart, pos);
+      continue;
+    }
+    const valStart = skipAsciiWhitespace(html, assignPos + 1);
+    const quote =
+      html[valStart] === '"' || html[valStart] === "'"
+        ? html[valStart]
+        : undefined;
+    let rawValue: string;
+    let valEnd: number;
+    if (quote === undefined) {
+      valEnd = readUnquotedAttrValue(html, valStart);
+      rawValue = html.slice(valStart, valEnd);
+    } else {
+      const endQuote = html.indexOf(quote, valStart + 1);
+      if (endQuote === -1) {
+        return { end: html.length, html: out + html.slice(leadStart), tagName };
+      }
+      rawValue = html.slice(valStart + 1, endQuote);
+      valEnd = endQuote + 1;
+    }
+    const replaced = substituteAttributeValue(
+      name.toLowerCase(),
+      rawValue,
+      lookup
+    );
+    if (replaced === undefined) {
+      out += html.slice(leadStart, valEnd);
+    } else {
+      // Always quote unquoted attributes after substitution and escape any
+      // pre-existing `"` from the template so the value cannot break out.
+      const outQuote = quote ?? '"';
+      const serialized =
+        quote === undefined ? replaced.replaceAll('"', "&quot;") : replaced;
+      out += `${html.slice(leadStart, valStart)}${outQuote}${serialized}${outQuote}`;
+    }
+    pos = valEnd;
+  }
+  return { end: html.length, html: out, tagName };
+};
+
+const findClosingRawTag = (
+  html: string,
+  from: number,
+  tagName: string
+): { contentEnd: number; end: number } | undefined => {
+  const closePattern = new RegExp(
+    `</${tagName}(?=[ \\t\\n\\r\\f/>])[^>]*>`,
+    "giu"
+  );
+  closePattern.lastIndex = from;
+  const match = closePattern.exec(html);
+  return match
+    ? { contentEnd: match.index, end: match.index + match[0].length }
+    : undefined;
+};
+
+const substituteHtmlWithLookup = (
+  html: string,
+  lookup: (name: string) => string | undefined
+): string => {
+  if (!MERGE_TAG.test(html)) {
+    return html;
+  }
+  let result = "";
+  let lastIndex = 0;
+  let pos = 0;
+  while (pos < html.length) {
+    const lt = html.indexOf("<", pos);
+    if (lt === -1) {
+      break;
+    }
+    if (html.startsWith("<!--", lt)) {
+      const comment = scanHtmlComment(html, lt);
+      if (lt > lastIndex) {
+        result += substituteWithLookup(
+          html.slice(lastIndex, lt),
+          lookup,
+          "html"
+        );
+      }
+      if (comment.kind === "mso-hidden") {
+        // Bound hidden Outlook conditional scanning to its closing marker so
+        // an unclosed quote inside MSO markup cannot swallow real body links.
+        MSO_HIDDEN_END.lastIndex = comment.end;
+        const endMatch = MSO_HIDDEN_END.exec(html);
+        const closeStart = endMatch ? endMatch.index : html.length;
+        const closeEnd = endMatch
+          ? endMatch.index + endMatch[0].length
+          : html.length;
+        result += html.slice(lt, comment.end);
+        result += substituteHtmlWithLookup(
+          html.slice(comment.end, closeStart),
+          lookup
+        );
+        result += html.slice(closeStart, closeEnd);
+        lastIndex = closeEnd;
+        pos = closeEnd;
+        continue;
+      }
+      result += html.slice(lt, comment.end);
+      lastIndex = comment.end;
+      pos = comment.end;
+      continue;
+    }
+    const scannedTag = scanAndSubstituteHtmlTag(html, lt, lookup);
+    if (!scannedTag) {
+      pos = lt + 1;
+      continue;
+    }
+    if (lt > lastIndex) {
+      result += substituteWithLookup(html.slice(lastIndex, lt), lookup, "html");
+    }
+    result += scannedTag.html;
+    if (
+      RAW_TEXT_TAGS.has(scannedTag.tagName) ||
+      RCDATA_TAGS.has(scannedTag.tagName)
+    ) {
+      const closing = findClosingRawTag(
+        html,
+        scannedTag.end,
+        scannedTag.tagName
+      );
+      const contentEnd = closing ? closing.contentEnd : html.length;
+      const bodySlice = html.slice(scannedTag.end, contentEnd);
+      result += RCDATA_TAGS.has(scannedTag.tagName)
+        ? substituteWithLookup(bodySlice, lookup, "html")
+        : bodySlice;
+      if (closing) {
+        result += html.slice(closing.contentEnd, closing.end);
+      }
+      const nextPos = closing ? closing.end : html.length;
+      lastIndex = nextPos;
+      pos = nextPos;
+      continue;
+    }
+    lastIndex = scannedTag.end;
+    pos = scannedTag.end;
+  }
+  if (lastIndex < html.length) {
+    result += substituteWithLookup(html.slice(lastIndex), lookup, "html");
+  }
+  return result;
 };
 
 /**
@@ -479,47 +787,7 @@ export const substituteHtmlTemplate = (
     "personaValues" in source
       ? (name: string) => lookupPersonaValue(source.personaValues, name)
       : (name: string) => lookupSampleValue(source.sampleValues, name);
-  let result = "";
-  let lastIndex = 0;
-  let pos = 0;
-  while (pos < html.length) {
-    const lt = html.indexOf("<", pos);
-    if (lt === -1) {
-      break;
-    }
-    if (html.startsWith("<!--", lt)) {
-      // Keep Outlook conditional comments' inner markup scannable as tags,
-      // while skipping regular HTML comments cleanly.
-      const isMsoOpen = /^<!--\[if\b/iu.test(html.slice(lt, lt + 10));
-      const end = isMsoOpen
-        ? html.indexOf(">", lt + 4)
-        : html.indexOf("-->", lt + 4);
-      if (end === -1) {
-        break;
-      }
-      pos = end + (isMsoOpen ? 1 : 3);
-      continue;
-    }
-    const nextChar = html[lt + 1] ?? "";
-    if (!ASCII_LETTER.test(nextChar)) {
-      pos = lt + 1;
-      continue;
-    }
-    const tagEnd = findHtmlTagEnd(html, lt);
-    if (tagEnd === -1) {
-      break;
-    }
-    if (lt > lastIndex) {
-      result += substituteWithLookup(html.slice(lastIndex, lt), lookup, "html");
-    }
-    result += substituteTagAttributes(html.slice(lt, tagEnd), lookup);
-    lastIndex = tagEnd;
-    pos = tagEnd;
-  }
-  if (lastIndex < html.length) {
-    result += substituteWithLookup(html.slice(lastIndex), lookup, "html");
-  }
-  return result;
+  return substituteHtmlWithLookup(html, lookup);
 };
 
 export const substituteString = (

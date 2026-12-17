@@ -455,6 +455,18 @@ describe("the plain text", () => {
     );
   });
 
+  it("preserves link URLs in renderText for HTML Blocks and HtmlDocuments while avoiding duplicates", () => {
+    const htmlBlockDoc = emailWith({
+      props: {
+        html: '<p>Shop <a href="https://example.com/sale">Spring Sale</a> or visit <a href="https://example.com">https://example.com</a>. <a href="{{unsubscribe_url}}">Unsubscribe</a></p>',
+      },
+      type: "html",
+    });
+    expect(renderText(htmlBlockDoc)).toBe(
+      "Shop Spring Sale (https://example.com/sale) or visit https://example.com. Unsubscribe ({{unsubscribe_url}})"
+    );
+  });
+
   it("throws with the reason for an email it can't accept", () => {
     expect(() => renderText({ kind: "blocks" })).toThrow(/version/u);
   });

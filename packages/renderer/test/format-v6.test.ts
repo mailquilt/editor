@@ -1096,4 +1096,112 @@ describe("Format v6 checkEmail governance rules", () => {
     expect(html).not.toContain('onerror="alert(1)"');
     expect(html).toContain("&lt;img");
   });
+
+  it("emits valid standard Liquid for compound DisplayConditions containing notContains", async () => {
+    const doc = createEmail();
+    const [firstRow] = doc.rows;
+    if (!firstRow) {
+      throw new Error("Expected first row");
+    }
+
+    doc.rows[0] = {
+      ...firstRow,
+      props: {
+        condition: {
+          match: "all",
+          rules: [
+            { field: "plan", operator: "equals", value: "pro" },
+            { field: "tags", operator: "notContains", value: "blocked" },
+          ],
+        },
+      },
+    };
+    const allHtml = await renderEmail(doc, { mergeTagSyntax: "liquid" });
+
+    doc.rows[0] = {
+      ...firstRow,
+      props: {
+        condition: {
+          match: "any",
+          rules: [
+            { field: "plan", operator: "equals", value: "pro" },
+            { field: "tags", operator: "notContains", value: "blocked" },
+          ],
+        },
+      },
+    };
+    const anyHtml = await renderEmail(doc, { mergeTagSyntax: "liquid" });
+
+    expect({
+      allHasInvalidNot: allHtml.includes("not ("),
+      allHasNestedUnless:
+        allHtml.includes(
+          '{% if plan == "pro" %}{% unless tags contains "blocked" %}'
+        ) && allHtml.includes("{% endunless %}{% endif %}"),
+      anyHasInvalidNot: anyHtml.includes("not ("),
+      anyHasUnlessAssign:
+        anyHtml.includes('{% unless tags contains "blocked" %}') &&
+        anyHtml.includes("{% assign __mq_cond = true %}"),
+    }).toStrictEqual({
+      allHasInvalidNot: false,
+      allHasNestedUnless: true,
+      anyHasInvalidNot: false,
+      anyHasUnlessAssign: true,
+    });
+  });
+
+  it("emits dir=ltr on the Outlook MSO table and dir=rtl on MSO cells for RTL rows with reverseOnPhone", async () => {
+    const doc = createEmail({
+      settings: { direction: "rtl", language: "ar" },
+    });
+    doc.rows = [
+      {
+        columns: [
+          { blocks: [], id: "c1", props: {}, width: 50 },
+          { blocks: [], id: "c2", props: {}, width: 50 },
+        ],
+        id: "r1",
+        props: { reverseOnPhone: true, stackOnPhone: true },
+      },
+    ];
+    const html = await renderEmail(doc);
+    expect(html).toContain(
+      '<!--[if mso | IE]><table dir="ltr" role="presentation" border="0" cellpadding="0" cellspacing="0"><tr><td dir="rtl"'
+    );
+  });
+
+  it("does not emit &quot; inside auto-linked Liquid/Jinja URLs containing a fallback Merge Tag", async () => {
+    const doc = createEmail({
+      settings: { language: "en", mergeTagSyntax: "liquid" },
+    });
+    const col = doc.rows[0]?.columns[0];
+    if (!col) {
+      throw new Error("Expected first column");
+    }
+    col.blocks = [
+      {
+        id: "t1",
+        props: {
+          content: {
+            content: [
+              {
+                content: [
+                  { text: "https://example.com/", type: "text" },
+                  {
+                    attrs: { fallback: "home", name: "slug" },
+                    type: "mergeTag",
+                  },
+                ],
+                type: "paragraph",
+              },
+            ],
+            type: "doc",
+          },
+        },
+        type: "text",
+      },
+    ];
+    const html = await renderEmail(doc);
+    expect(html).not.toContain("&quot;");
+  });
 });

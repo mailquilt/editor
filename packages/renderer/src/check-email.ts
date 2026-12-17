@@ -371,14 +371,81 @@ const mergeTagsIn = (texts: readonly string[]) =>
     )
   );
 
+const HBS_EACH_ALIAS =
+  /\{\{#each\b[^{}]*?\bas\s*\|\s*(?<aliases>[A-Za-z_][\w-]*(?:\s+[A-Za-z_][\w-]*)*)\s*\|\s*\}\}/gu;
+const LIQUID_FOR_ALIAS =
+  /\{%-?\s*for\s+(?<alias>[A-Za-z_][\w-]*)\s+in\b[^%]*-?%\}/gu;
+
+const extractTemplateLoopAliases = (texts: readonly string[]): Set<string> => {
+  const aliases = new Set<string>();
+  for (const text of texts) {
+    for (const match of text.matchAll(HBS_EACH_ALIAS)) {
+      for (const alias of (match.groups?.aliases ?? "").split(/\s+/u)) {
+        if (alias) {
+          aliases.add(alias);
+        }
+      }
+    }
+    for (const match of text.matchAll(LIQUID_FOR_ALIAS)) {
+      if (match.groups?.alias) {
+        aliases.add(match.groups.alias);
+      }
+    }
+  }
+  return aliases;
+};
+
+const normalizeRawHtmlTagName = (inner: string): string | undefined => {
+  // Ignore Handlebars block helpers/closers/comments (`#if`, `#unless`, `#each`,
+  // `else`, `/if`, `!comment`) and loop metadata (`@index`, `@first`, etc.).
+  if (
+    inner === "" ||
+    inner.startsWith("#") ||
+    inner.startsWith("/") ||
+    inner.startsWith("!") ||
+    inner.startsWith("@") ||
+    inner === "else" ||
+    /^else\s/u.test(inner)
+  ) {
+    return undefined;
+  }
+  // Strip Liquid / Jinja filter pipes (`first_name | default: "there"` -> `first_name`).
+  const pipe = inner.indexOf("|");
+  const candidate = (pipe === -1 ? inner : inner.slice(0, pipe)).trim();
+  if (
+    candidate === "" ||
+    candidate === "this" ||
+    candidate.startsWith("this.")
+  ) {
+    return undefined;
+  }
+  return candidate;
+};
+
 const isKnownMergeTag = (
   name: string,
   known: ReadonlySet<string>,
-  loopAlias?: string
-): boolean =>
-  known.has(name) ||
-  (loopAlias !== undefined &&
-    (name === loopAlias || name.startsWith(`${loopAlias}.`)));
+  loopAlias?: string,
+  templateAliases?: ReadonlySet<string>
+): boolean => {
+  if (known.has(name)) {
+    return true;
+  }
+  if (
+    loopAlias !== undefined &&
+    (name === loopAlias || name.startsWith(`${loopAlias}.`))
+  ) {
+    return true;
+  }
+  if (templateAliases && templateAliases.size > 0) {
+    for (const alias of templateAliases) {
+      if (name === alias || name.startsWith(`${alias}.`)) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
 
 /**
  * Extracts only visible copy from a RichTextDocument/RichTextHeadingDocument
@@ -497,20 +564,35 @@ const malformedMergeTags = (
 const unknownMergeTags = (
   fields: Record<string, unknown>,
   known: ReadonlySet<string> | undefined,
-  loopAlias?: string
+  loopAlias?: string,
+  rawHtmlFields: ReadonlySet<string> = new Set()
 ): BlockProblem[] =>
   known === undefined
     ? []
-    : Object.entries(fields).flatMap(([field, value]) =>
-        [...mergeTagsIn(textsIn(value))]
-          .filter((name) => !isKnownMergeTag(name, known, loopAlias))
+    : Object.entries(fields).flatMap(([field, value]) => {
+        const texts = textsIn(value);
+        const isRawHtml = rawHtmlFields.has(field);
+        const templateAliases = isRawHtml
+          ? extractTemplateLoopAliases(texts)
+          : undefined;
+        const names = isRawHtml
+          ? new Set(
+              [...mergeTagsIn(texts)]
+                .map(normalizeRawHtmlTagName)
+                .filter((name): name is string => name !== undefined)
+            )
+          : mergeTagsIn(texts);
+        return [...names]
+          .filter(
+            (name) => !isKnownMergeTag(name, known, loopAlias, templateAliases)
+          )
           .map((name) => ({
             code: "unknown-merge-tag" as const,
             field,
             mergeTag: name,
             message: `The Merge Tag {{${name}}} isn't one of the Host app's, so it may reach readers as it's written.`,
-          }))
-      );
+          }));
+      });
 
 const unknownConditionFields = (
   condition: { rules: readonly { field: string }[] } | undefined,
@@ -1167,7 +1249,12 @@ const blockProblems = (
     ...placeholderLinkProblems(block),
     // A Menu's link without a label or a URL isn't in the email, nor what an
     // omitted Image or Video doesn't show.
-    ...unknownMergeTags(visibleProps, knownTags, loopAlias),
+    ...unknownMergeTags(
+      visibleProps,
+      knownTags,
+      loopAlias,
+      block.type === "html" ? HTML_RAW_FIELDS : undefined
+    ),
     ...malformedMergeTags(
       visibleProps,
       block.type === "html" ? HTML_RAW_FIELDS : undefined
@@ -1540,7 +1627,8 @@ const collectPersonaBlockTemplateChecks = (
     ...unknownMergeTags(
       shownProps(block),
       options.knownTags,
-      options.loopAlias
+      options.loopAlias,
+      block.type === "html" ? HTML_RAW_FIELDS : undefined
     ),
     ...unknownConditionFields(
       block.props.condition,
@@ -2236,7 +2324,12 @@ const checkHtmlDocument = async (
     ...collectHtmlSettingsProblems(document, renderedHtml, knownTags, subject),
     ...collectHtmlImageProblems(renderedHtml),
     ...anchors.problems,
-    ...unknownMergeTags({ html: inspectionHtml }, knownTags),
+    ...unknownMergeTags(
+      { html: inspectionHtml },
+      knownTags,
+      undefined,
+      HTML_RAW_FIELDS
+    ),
     ...malformedMergeTags({ html: inspectionHtml }, HTML_RAW_FIELDS),
     ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
     ...checkStyleSizeProblem(renderedHtml, true),
@@ -2258,7 +2351,7 @@ const checkHtmlDocument = async (
     : [];
 
   if (brand !== undefined) {
-    const htmlBodyText = htmlToPlainText(renderedHtml);
+    const htmlBodyText = htmlToPlainText(renderedHtml, { includeLinks: false });
     const combinedText =
       document.settings.plainText === undefined
         ? htmlBodyText
