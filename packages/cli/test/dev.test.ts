@@ -11,6 +11,7 @@ import { request as httpRequest } from "node:http";
 import type { IncomingMessage } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 
 import { createEditor, createEmail } from "@mailquilt/core";
 import {
@@ -22,6 +23,7 @@ import {
   onTestFinished,
 } from "vitest";
 
+import { renderDevHtml } from "../src/dev/html.js";
 import { startDevServer } from "../src/index.js";
 
 const makeTempWorkspace = () => {
@@ -32,6 +34,152 @@ const makeTempWorkspace = () => {
   mkdirSync(outside, { recursive: true });
   return { base, dir, outside };
 };
+
+const drainMicrotasks = async (steps = 32): Promise<void> => {
+  if (steps <= 0) {
+    return;
+  }
+  await Promise.resolve();
+  await drainMicrotasks(steps - 1);
+};
+
+const sseListeners = new Map<string, ((event: { data: string }) => void)[]>();
+
+const FakeEventSource = function FakeEventSource() {
+  return {
+    addEventListener: (type: string, fn: (event: { data: string }) => void) => {
+      const list = sseListeners.get(type) ?? [];
+      list.push(fn);
+      sseListeners.set(type, list);
+    },
+    onerror: null as (() => void) | null,
+  };
+};
+
+interface FakeElement {
+  addEventListener: (
+    type: string,
+    listener: (event: Record<string, unknown>) => unknown
+  ) => void;
+  append: (...nodes: FakeElement[]) => void;
+  attributes: Record<string, string>;
+  children: FakeElement[];
+  classList: {
+    add: (c: string) => void;
+    contains: (c: string) => boolean;
+    remove: (c: string) => void;
+    toggle: (c: string) => void;
+  };
+  className: string;
+  dispatch: (type: string, event?: Record<string, unknown>) => void;
+  focus: () => void;
+  heading: string;
+  setAttribute: (name: string, value: string) => void;
+  textContent: string;
+  title: string;
+  type: string;
+  value: unknown;
+}
+
+const createFakeElement = (): FakeElement => {
+  const classes = new Set<string>();
+  const listeners = new Map<
+    string,
+    ((event: Record<string, unknown>) => unknown)[]
+  >();
+  const el: FakeElement = {
+    addEventListener: (type, listener) => {
+      const list = listeners.get(type) ?? [];
+      list.push(listener);
+      listeners.set(type, list);
+    },
+    append: (...nodes) => {
+      el.children.push(...nodes);
+    },
+    attributes: {},
+    children: [],
+    classList: {
+      add: (c) => {
+        classes.add(c);
+      },
+      contains: (c) => classes.has(c),
+      remove: (c) => {
+        classes.delete(c);
+      },
+      toggle: (c) => {
+        if (classes.has(c)) {
+          classes.delete(c);
+        } else {
+          classes.add(c);
+        }
+      },
+    },
+    className: "",
+    dispatch: (type, event = {}) => {
+      for (const fn of listeners.get(type) ?? []) {
+        fn(event);
+      }
+    },
+    focus: () => {},
+    heading: "",
+    setAttribute: (name, value) => {
+      el.attributes[name] = value;
+    },
+    textContent: "",
+    title: "",
+    type: "",
+    value: "",
+  };
+  Object.defineProperty(el, "textContent", {
+    get: () => el.attributes.__text ?? "",
+    set: (val: string) => {
+      el.attributes.__text = val;
+      if (val === "") {
+        el.children.length = 0;
+      }
+    },
+  });
+  return el;
+};
+
+const emitSseEvent = (type: string, payload: Record<string, unknown>): void => {
+  const data = JSON.stringify(payload);
+  for (const fn of sseListeners.get(type) ?? []) {
+    fn({ data });
+  }
+};
+
+const extractDevClientScript = (): string => {
+  const html = renderDevHtml("/tmp/emails", "http://127.0.0.1:4173");
+  const scriptMatch = /<script type="module">(?<code>[\s\S]*?)<\/script>/u.exec(
+    html
+  );
+  return (scriptMatch?.groups?.code ?? "").replace(
+    'import "/_mailquilt/cdn/index.js";',
+    ""
+  );
+};
+
+const createDevElements = (): Record<string, FakeElement> => ({
+  "editor-shell": createFakeElement(),
+  "error-banner": createFakeElement(),
+  "file-list": createFakeElement(),
+  "live-dot": createFakeElement(),
+  "live-label": createFakeElement(),
+  "new-email-cancel": createFakeElement(),
+  "new-email-form": createFakeElement(),
+  "new-email-name": createFakeElement(),
+  "new-email-toggle": createFakeElement(),
+  "save-status": createFakeElement(),
+});
+
+const findDevFileButton = (
+  elements: Record<string, FakeElement>,
+  name: string
+): FakeElement | undefined =>
+  elements["file-list"]?.children
+    .map((li) => li.children[0])
+    .find((btn) => btn?.textContent === name);
 
 const createTempWorkspace = () => {
   const { base, dir, outside } = makeTempWorkspace();
@@ -464,6 +612,271 @@ describe("mailquilt dev server", () => {
       connection: "close",
       ok: false,
       status413: 413,
+    });
+  });
+
+  it("never overwrites a refused file on click and serializes/recovers PUT saves without dropping failed edits", async () => {
+    const code = extractDevClientScript();
+    const elements = createDevElements();
+
+    const docGood = {
+      kind: "blocks",
+      rows: [],
+      settings: { preheader: "v0" },
+      version: 7,
+    };
+    const docOther = {
+      kind: "blocks",
+      rows: [],
+      settings: { preheader: "other" },
+      version: 7,
+    };
+    const putLog: { body: string; file: string }[] = [];
+    let inFlightPuts = 0;
+    let maxConcurrentPuts = 0;
+    let failNextPut = false;
+    let releaseFirstPut: (() => void) | undefined;
+    let holdNextPut = false;
+    let holdNextGet = false;
+    let releaseHeldGet: (() => void) | undefined;
+    sseListeners.clear();
+
+    const fakeFetch = async (
+      url: string,
+      init?: { body?: string; method?: string }
+    ) => {
+      const parsed = new URL(url, "http://127.0.0.1:4173");
+      const method = init?.method ?? "GET";
+      if (parsed.pathname === "/api/emails" && method === "GET") {
+        return {
+          json: () =>
+            Promise.resolve({
+              files: ["good.json", "broken.json", "other.json"],
+            }),
+          ok: true,
+          statusText: "OK",
+        };
+      }
+      const file = parsed.searchParams.get("file") ?? "";
+      if (parsed.pathname === "/api/email" && method === "GET") {
+        if (holdNextGet) {
+          holdNextGet = false;
+          // oxlint-disable-next-line promise/avoid-new -- Test barrier to hold GET open during SSE echo / in-flight edits.
+          await new Promise<void>((resolve) => {
+            releaseHeldGet = resolve;
+          });
+        }
+        if (file === "broken.json") {
+          return {
+            json: () => Promise.resolve({ error: "Invalid JSON" }),
+            ok: false,
+            statusText: "Bad Request",
+          };
+        }
+        return {
+          json: () =>
+            Promise.resolve({
+              document: file === "other.json" ? docOther : docGood,
+            }),
+          ok: true,
+          statusText: "OK",
+        };
+      }
+      if (parsed.pathname === "/api/email" && method === "PUT") {
+        inFlightPuts += 1;
+        maxConcurrentPuts = Math.max(maxConcurrentPuts, inFlightPuts);
+        putLog.push({ body: init?.body ?? "", file });
+        if (holdNextPut) {
+          holdNextPut = false;
+          // oxlint-disable-next-line promise/avoid-new -- Test barrier to hold the first PUT open while a second edit fires.
+          await new Promise<void>((resolve) => {
+            releaseFirstPut = resolve;
+          });
+        }
+        inFlightPuts -= 1;
+        if (failNextPut) {
+          failNextPut = false;
+          return {
+            json: () => Promise.resolve({ error: "Disk full" }),
+            ok: false,
+            statusText: "Internal Server Error",
+          };
+        }
+        return {
+          json: () =>
+            Promise.resolve({ document: JSON.parse(init?.body ?? "{}") }),
+          ok: true,
+          statusText: "OK",
+        };
+      }
+      return {
+        json: () => Promise.resolve({}),
+        ok: false,
+        statusText: "Not Found",
+      };
+    };
+
+    const timers = new Map<number, () => void>();
+    let nextTimerId = 1;
+    const flushTimers = () => {
+      const pending = [...timers.entries()];
+      timers.clear();
+      for (const [, fn] of pending) {
+        fn();
+      }
+    };
+
+    const fakeWindow = {
+      history: {
+        replaceState: (_s: unknown, _t: string, nextUrl: URL) => {
+          fakeWindow.location.href = nextUrl.toString();
+        },
+      },
+      location: { href: "http://127.0.0.1:4173/" },
+    };
+
+    const context = vm.createContext({
+      AbortController,
+      EventSource: FakeEventSource,
+      Map,
+      URL,
+      clearTimeout: (id: number) => {
+        timers.delete(id);
+      },
+      document: {
+        createElement: () => createFakeElement(),
+        getElementById: (id: string) => elements[id],
+      },
+      encodeURIComponent,
+      fetch: fakeFetch,
+      setTimeout: (fn: () => void) => {
+        const id = nextTimerId;
+        nextTimerId += 1;
+        timers.set(id, fn);
+        return id;
+      },
+      window: fakeWindow,
+    });
+
+    const boot = vm.runInContext(
+      `(async () => {\n${code}\n})()`,
+      context
+    ) as Promise<void>;
+    await boot;
+
+    // 1. Clicking malformed broken.json must NOT flip activeFile or let edits overwrite broken.json.
+    findDevFileButton(elements, "broken.json")?.dispatch("click");
+    await drainMicrotasks();
+
+    const editAfterRefusal = {
+      kind: "blocks",
+      rows: [],
+      settings: { preheader: "v1" },
+      version: 7,
+    };
+    elements["editor-shell"]?.dispatch("mq-change", {
+      detail: { document: editAfterRefusal },
+    });
+    flushTimers();
+    await drainMicrotasks();
+
+    // 2. Overlapping edits must serialize (never >1 concurrent PUT), saving v2 then v3 in order.
+    holdNextPut = true;
+    const docV2 = {
+      kind: "blocks",
+      rows: [],
+      settings: { preheader: "v2" },
+      version: 7,
+    };
+    const docV3 = {
+      kind: "blocks",
+      rows: [],
+      settings: { preheader: "v3" },
+      version: 7,
+    };
+    elements["editor-shell"]?.dispatch("mq-change", {
+      detail: { document: docV2 },
+    });
+    flushTimers();
+    elements["editor-shell"]?.dispatch("mq-change", {
+      detail: { document: docV3 },
+    });
+    flushTimers();
+    await drainMicrotasks();
+    releaseFirstPut?.();
+    await drainMicrotasks();
+
+    // 3. A failed save must restore pendingSave so clicking another file retries it instead of silently dropping it.
+    failNextPut = true;
+    const docV4 = {
+      kind: "blocks",
+      rows: [],
+      settings: { preheader: "v4" },
+      version: 7,
+    };
+    elements["editor-shell"]?.dispatch("mq-change", {
+      detail: { document: docV4 },
+    });
+    flushTimers();
+    await drainMicrotasks();
+
+    // Now fail again on switch attempt -> switch must be blocked; then succeed -> v4 saved before opening other.json.
+    failNextPut = true;
+    findDevFileButton(elements, "other.json")?.dispatch("click");
+    await drainMicrotasks();
+    const headingAfterFailedSwitch = elements["editor-shell"]?.heading;
+
+    findDevFileButton(elements, "other.json")?.dispatch("click");
+    await drainMicrotasks();
+    const headingAfterRecoveredSwitch = elements["editor-shell"]?.heading;
+
+    // 4. SSE email-changed echo during a user file switch must NOT abort switching,
+    //    and edits made while GET is in flight must flush before switching without loss.
+    holdNextGet = true;
+    findDevFileButton(elements, "good.json")?.dispatch("click");
+    await drainMicrotasks();
+    emitSseEvent("email-changed", {
+      file: "other.json",
+      files: ["good.json", "broken.json", "other.json"],
+      source: "browser",
+    });
+    const editDuringSwitch = {
+      kind: "blocks",
+      rows: [],
+      settings: { preheader: "saved-during-switch" },
+      version: 7,
+    };
+    elements["editor-shell"]?.dispatch("mq-change", {
+      detail: { document: editDuringSwitch },
+    });
+    releaseHeldGet?.();
+    await drainMicrotasks();
+    const headingAfterSseAndEditSwitch = elements["editor-shell"]?.heading;
+
+    expect({
+      brokenWasWritten: putLog.some((entry) => entry.file === "broken.json"),
+      headingAfterFailedSwitch,
+      headingAfterRecoveredSwitch,
+      headingAfterSseAndEditSwitch,
+      lastSavedPreheader: (
+        JSON.parse(putLog.at(-1)?.body ?? "{}") as {
+          settings?: { preheader?: string };
+        }
+      ).settings?.preheader,
+      maxConcurrentPuts,
+      savedDuringSwitchOnOther: putLog.some(
+        (entry) =>
+          entry.file === "other.json" &&
+          entry.body.includes("saved-during-switch")
+      ),
+    }).toStrictEqual({
+      brokenWasWritten: false,
+      headingAfterFailedSwitch: "good.json",
+      headingAfterRecoveredSwitch: "other.json",
+      headingAfterSseAndEditSwitch: "good.json",
+      lastSavedPreheader: "saved-during-switch",
+      maxConcurrentPuts: 1,
+      savedDuringSwitchOnOther: true,
     });
   });
 });

@@ -31,7 +31,8 @@ const widthsOf = (layout: string) => layout.split("/");
         <h3 class="site-h3">Rows of one to {COUNTS.mostColumns} Columns</h3>
         <p class="site-small">
           A Row takes one of {COUNTS.layouts} layouts, and that's the whole
-          grid. Each is a layout MJML knows how to build for email clients.
+          grid. Each compiles to responsive table-and-MSO HTML that holds up
+          across email clients.
         </p>
         <div aria-label="Row layout" class="home-layout-picker" role="group">
           {

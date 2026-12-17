@@ -9,6 +9,7 @@ import type {
   BrandCheckOptions,
   BrandColor,
   CheckEmailOptions,
+  CompatibilityFeature,
   Problem,
 } from "@mailquilt/renderer";
 
@@ -22,18 +23,47 @@ Check a Mailquilt email JSON file (or stdin via "-") for Problems (CI gate).
 Exits non-zero when blocking Problems exist or the document is refused.
 
 Options:
-  --merge-tags <json-or-file>   JSON array or path to JSON file of Merge Tags
-  --brand <json-or-file>        JSON object or path to JSON file of Brand Check rules
-  --compatibility               Include Can I email HTML/CSS compatibility advisories
-  --locale <code>               Check a specific translation locale (e.g. ar, fr)
-  --syntax <preset|json>        ESP syntax (handlebars, liquid, jinja, mailchimp, or JSON)
-  --persona <json-or-file>      Evaluate Conditions, Loops & Merge Tags for a persona
-  --require-fallbacks           Flag Merge Tags without a fallback value
-  --social-icons-url <url>      Base URL for Social Block icons when measuring HTML
-  --strict                      Also fail if the email used a migrated older version
-  --json                        Emit machine-readable JSON output
-  -h, --help                    Show this help message
+  --merge-tags <json-or-file>        JSON array or path to JSON file of Merge Tags
+  --brand <json-or-file>             JSON object or path to JSON file of Brand Check rules
+  --subject <text>                   Email subject line checked for Merge Tags & disallowed words
+  --compatibility                    Include Can I email HTML/CSS compatibility advisories
+  --compatibility-clients <csv>      Filter compatibility advisories to comma-separated clients
+  --compatibility-features <csv>     Filter compatibility advisories to comma-separated features
+  --locale <code>                    Check a specific translation locale (e.g. ar, fr)
+  --syntax <preset|json>             ESP syntax (handlebars, liquid, jinja, mailchimp, or JSON)
+  --persona <json-or-file>           Evaluate Conditions, Loops & Merge Tags for a persona
+  --require-fallbacks                Flag Merge Tags without a fallback value
+  --social-icons-url <url>           Base URL for Social Block icons when measuring HTML
+  --strict                           Also fail if the email used a migrated older version
+  --json                             Emit machine-readable JSON output
+  -h, --help                         Show this help message
 `;
+
+const ALLOWED_BRAND_KEYS = new Set([
+  "allowedLinkDomains",
+  "colors",
+  "disallowedWords",
+  "fonts",
+  "maxHtmlKilobytes",
+]);
+
+const COMPATIBILITY_FEATURES = new Set<string>([
+  "background-image-fallback",
+  "border-radius",
+  "dark-mode-contrast",
+  "email-too-wide",
+  "gmail-size-warning",
+  "heading-hierarchy",
+  "html-css",
+  "html-tags",
+  "image-format",
+  "insecure-image",
+  "phone-only",
+  "rgba-background",
+  "small-font-size",
+  "url-shortener",
+  "web-font-fallback",
+]);
 
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
@@ -174,6 +204,14 @@ const parseBrandInput = async (
   const parsed: unknown = JSON.parse(jsonText);
   if (!isRecord(parsed)) {
     throw new TypeError("--brand must be a JSON object.");
+  }
+  const unknownKeys = Object.keys(parsed).filter(
+    (key) => !ALLOWED_BRAND_KEYS.has(key)
+  );
+  if (unknownKeys.length > 0) {
+    throw new TypeError(
+      `unknown --brand key(s): ${unknownKeys.join(", ")}. Allowed keys: ${[...ALLOWED_BRAND_KEYS].join(", ")}.`
+    );
   }
   const colors = parseBrandColors(parsed.colors);
   const fonts = parseStringArray(parsed.fonts, "fonts");
@@ -392,6 +430,51 @@ const emitFailure = (
   return 1;
 };
 
+const parseCsvFlag = (raw: string, flag: string): string[] => {
+  const items = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+  if (items.length === 0) {
+    throw new TypeError(`${flag} must be a non-empty comma-separated list.`);
+  }
+  return items;
+};
+
+const parseCompatibilityFlag = (
+  values: Record<string, string | boolean | undefined>
+): CheckEmailOptions["compatibility"] => {
+  const rawClients = values["compatibility-clients"];
+  const rawFeatures = values["compatibility-features"];
+  const clients =
+    typeof rawClients === "string"
+      ? parseCsvFlag(rawClients, "--compatibility-clients")
+      : undefined;
+  let features: CompatibilityFeature[] | undefined;
+  if (typeof rawFeatures === "string") {
+    const parsedFeatures = parseCsvFlag(
+      rawFeatures,
+      "--compatibility-features"
+    );
+    const invalid = parsedFeatures.filter(
+      (feature) => !COMPATIBILITY_FEATURES.has(feature)
+    );
+    if (invalid.length > 0) {
+      throw new TypeError(
+        `unknown --compatibility-features value(s): ${invalid.join(", ")}. Allowed features: ${[...COMPATIBILITY_FEATURES].join(", ")}.`
+      );
+    }
+    features = parsedFeatures as CompatibilityFeature[];
+  }
+  if (clients !== undefined || features !== undefined) {
+    return {
+      ...(clients === undefined ? {} : { clients }),
+      ...(features === undefined ? {} : { features }),
+    };
+  }
+  return values.compatibility === true ? true : undefined;
+};
+
 const buildCheckOptions = async (
   values: Record<string, string | boolean | undefined>,
   cwd: string
@@ -427,6 +510,13 @@ const buildCheckOptions = async (
     }
   }
 
+  let compatibility: CheckEmailOptions["compatibility"];
+  try {
+    compatibility = parseCompatibilityFlag(values);
+  } catch (error) {
+    return { error: errorMessage(error), ok: false };
+  }
+
   let dynamicOpts: Awaited<ReturnType<typeof parseDynamicFlags>>;
   try {
     dynamicOpts = await parseDynamicFlags(values, cwd);
@@ -434,17 +524,21 @@ const buildCheckOptions = async (
     return { error: errorMessage(error), ok: false };
   }
 
+  const subject =
+    typeof values.subject === "string" ? values.subject : undefined;
+
   return {
     ok: true,
     options: {
       ...dynamicOpts,
       ...(brand === undefined ? {} : { brand }),
-      ...(values.compatibility === true ? { compatibility: true } : {}),
+      ...(compatibility === undefined ? {} : { compatibility }),
       ...(mergeTags === undefined ? {} : { mergeTags }),
       ...(values["require-fallbacks"] === true
         ? { requireMergeTagFallbacks: true }
         : {}),
       ...(socialIconsUrl === undefined ? {} : { socialIconsUrl }),
+      ...(subject === undefined ? {} : { subject }),
     },
   };
 };
@@ -463,6 +557,8 @@ export const runCheck = async (
       options: {
         brand: { type: "string" },
         compatibility: { type: "boolean" },
+        "compatibility-clients": { type: "string" },
+        "compatibility-features": { type: "string" },
         help: { short: "h", type: "boolean" },
         json: { type: "boolean" },
         locale: { type: "string" },
@@ -471,6 +567,7 @@ export const runCheck = async (
         "require-fallbacks": { type: "boolean" },
         "social-icons-url": { type: "string" },
         strict: { type: "boolean" },
+        subject: { type: "string" },
         syntax: { type: "string" },
       },
       strict: true,

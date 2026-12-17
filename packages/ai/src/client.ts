@@ -1,4 +1,5 @@
 import {
+  BUILTIN_CUSTOM_BLOCKS,
   createEditor,
   createEmail,
   isRtlLanguage,
@@ -13,6 +14,7 @@ import type {
   TextDirection,
   TranslationVariant,
 } from "@mailquilt/core";
+import { resolveCustomBlockMap } from "@mailquilt/core/internal";
 
 import { AiAdapterError } from "./adapter.js";
 import type {
@@ -34,6 +36,7 @@ import {
   isAllowedLinkUrl,
   isMergeTagUrl,
   isRecord,
+  locateBlock,
 } from "./inspect.js";
 import {
   buildExtractEmailStylePrompt,
@@ -648,9 +651,88 @@ const checkImageUrl = (
   return undefined;
 };
 
+const checkCustomListFieldUrls = (
+  items: readonly unknown[],
+  subFields: readonly { key: string; type: string }[]
+): AiFailure | undefined => {
+  for (const item of items) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    for (const sub of subFields) {
+      const value = item[sub.key];
+      if (
+        sub.type === "url" &&
+        typeof value === "string" &&
+        value !== "" &&
+        !isAllowedLinkUrl(value)
+      ) {
+        return fail(
+          "unsafe-url",
+          `Unsafe custom block link URL "${value}". Links must start with http:, https:, mailto:, tel:, or a Merge Tag.`,
+          true,
+          { url: value }
+        );
+      }
+    }
+  }
+  return undefined;
+};
+
+const checkCustomBlockDataUrls = (
+  data: Record<string, unknown>,
+  customType: string | undefined,
+  allowedImageUrls: ReadonlySet<string>,
+  customBlockMap?: ReadonlyMap<string, CustomBlockDefinition>
+): AiFailure | undefined => {
+  const def = customType ? customBlockMap?.get(customType) : undefined;
+  const checkedImageKeys = new Set<string>();
+  if (def) {
+    for (const field of def.fields) {
+      const value = data[field.key];
+      if (field.type === "image") {
+        checkedImageKeys.add(field.key);
+        if (typeof value === "string") {
+          const failure = checkImageUrl(
+            value,
+            allowedImageUrls,
+            `custom block ${field.key} image`
+          );
+          if (failure) {
+            return failure;
+          }
+        }
+      } else if (
+        field.type === "url" &&
+        typeof value === "string" &&
+        value !== "" &&
+        !isAllowedLinkUrl(value)
+      ) {
+        return fail(
+          "unsafe-url",
+          `Unsafe custom block link URL "${value}". Links must start with http:, https:, mailto:, tel:, or a Merge Tag.`,
+          true,
+          { url: value }
+        );
+      } else if (field.type === "list" && Array.isArray(value)) {
+        const failure = checkCustomListFieldUrls(value, field.itemFields);
+        if (failure) {
+          return failure;
+        }
+      }
+    }
+  }
+  if (!checkedImageKeys.has("imageUrl") && typeof data.imageUrl === "string") {
+    return checkImageUrl(data.imageUrl, allowedImageUrls, "custom block image");
+  }
+  return undefined;
+};
+
 const checkNestedImageUrls = (
   props: Record<string, unknown>,
-  allowedImageUrls: ReadonlySet<string>
+  allowedImageUrls: ReadonlySet<string>,
+  customBlockMap?: ReadonlyMap<string, CustomBlockDefinition>,
+  customTypeHint?: string
 ): AiFailure | undefined => {
   if (
     isRecord(props.backgroundImage) &&
@@ -665,11 +747,14 @@ const checkNestedImageUrls = (
       return failure;
     }
   }
-  if (isRecord(props.data) && typeof props.data.imageUrl === "string") {
-    return checkImageUrl(
-      props.data.imageUrl,
+  if (isRecord(props.data)) {
+    const customType =
+      typeof props.customType === "string" ? props.customType : customTypeHint;
+    return checkCustomBlockDataUrls(
+      props.data,
+      customType,
       allowedImageUrls,
-      "custom block image"
+      customBlockMap
     );
   }
   return undefined;
@@ -677,7 +762,9 @@ const checkNestedImageUrls = (
 
 const checkBlockMediaUrls = (
   props: Record<string, unknown>,
-  allowedImageUrls: ReadonlySet<string>
+  allowedImageUrls: ReadonlySet<string>,
+  customBlockMap?: ReadonlyMap<string, CustomBlockDefinition>,
+  customTypeHint?: string
 ): AiFailure | undefined => {
   const mediaFields: readonly [string, string][] = [
     ["src", "image"],
@@ -701,12 +788,19 @@ const checkBlockMediaUrls = (
       }
     }
   }
-  return checkNestedImageUrls(props, allowedImageUrls);
+  return checkNestedImageUrls(
+    props,
+    allowedImageUrls,
+    customBlockMap,
+    customTypeHint
+  );
 };
 
 const checkUrlSafetyInBlockProps = (
   props: Record<string, unknown>,
-  allowedImageUrls: ReadonlySet<string>
+  allowedImageUrls: ReadonlySet<string>,
+  customBlockMap?: ReadonlyMap<string, CustomBlockDefinition>,
+  customTypeHint?: string
 ): AiFailure | undefined => {
   if (typeof props.href === "string" && !isAllowedLinkUrl(props.href)) {
     return fail(
@@ -724,7 +818,12 @@ const checkUrlSafetyInBlockProps = (
       { url: props.url }
     );
   }
-  const mediaFailure = checkBlockMediaUrls(props, allowedImageUrls);
+  const mediaFailure = checkBlockMediaUrls(
+    props,
+    allowedImageUrls,
+    customBlockMap,
+    customTypeHint
+  );
   if (mediaFailure) {
     return mediaFailure;
   }
@@ -752,7 +851,8 @@ const checkUrlSafetyInBlockProps = (
 
 const checkUrlSafetyInDocument = (
   input: unknown,
-  allowedImageUrls: ReadonlySet<string>
+  allowedImageUrls: ReadonlySet<string>,
+  customBlockMap?: ReadonlyMap<string, CustomBlockDefinition>
 ): AiFailure | undefined => {
   if (!isRecord(input) || !Array.isArray(input.rows)) {
     return undefined;
@@ -762,7 +862,11 @@ const checkUrlSafetyInDocument = (
       continue;
     }
     if (isRecord(row.props)) {
-      const rowFailure = checkNestedImageUrls(row.props, allowedImageUrls);
+      const rowFailure = checkNestedImageUrls(
+        row.props,
+        allowedImageUrls,
+        customBlockMap
+      );
       if (rowFailure) {
         return rowFailure;
       }
@@ -775,7 +879,11 @@ const checkUrlSafetyInDocument = (
         continue;
       }
       if (isRecord(column.props)) {
-        const colFailure = checkNestedImageUrls(column.props, allowedImageUrls);
+        const colFailure = checkNestedImageUrls(
+          column.props,
+          allowedImageUrls,
+          customBlockMap
+        );
         if (colFailure) {
           return colFailure;
         }
@@ -787,7 +895,8 @@ const checkUrlSafetyInDocument = (
         if (isRecord(block) && isRecord(block.props)) {
           const failure = checkUrlSafetyInBlockProps(
             block.props,
-            allowedImageUrls
+            allowedImageUrls,
+            customBlockMap
           );
           if (failure) {
             return failure;
@@ -799,9 +908,26 @@ const checkUrlSafetyInDocument = (
   return undefined;
 };
 
+const resolveCommandCustomType = (
+  command: Record<string, unknown>,
+  document?: BlocksDocument
+): string | undefined => {
+  if (
+    command.type !== "updateBlockProps" ||
+    typeof command.blockId !== "string" ||
+    !document
+  ) {
+    return undefined;
+  }
+  const existing = locateBlock(document, command.blockId)?.block;
+  return existing?.type === "custom" ? existing.props.customType : undefined;
+};
+
 const checkUrlSafetyInCommands = (
   commands: readonly unknown[],
-  allowedImageUrls: ReadonlySet<string>
+  allowedImageUrls: ReadonlySet<string>,
+  customBlockMap?: ReadonlyMap<string, CustomBlockDefinition>,
+  document?: BlocksDocument
 ): AiFailure | undefined => {
   for (const command of commands) {
     if (!isRecord(command)) {
@@ -810,7 +936,9 @@ const checkUrlSafetyInCommands = (
     if (isRecord(command.props)) {
       const failure = checkUrlSafetyInBlockProps(
         command.props,
-        allowedImageUrls
+        allowedImageUrls,
+        customBlockMap,
+        resolveCommandCustomType(command, document)
       );
       if (failure) {
         return failure;
@@ -824,7 +952,8 @@ const checkUrlSafetyInCommands = (
         if (isRecord(column.props)) {
           const colFailure = checkNestedImageUrls(
             column.props,
-            allowedImageUrls
+            allowedImageUrls,
+            customBlockMap
           );
           if (colFailure) {
             return colFailure;
@@ -837,12 +966,49 @@ const checkUrlSafetyInCommands = (
           if (isRecord(block) && isRecord(block.props)) {
             const failure = checkUrlSafetyInBlockProps(
               block.props,
-              allowedImageUrls
+              allowedImageUrls,
+              customBlockMap
             );
             if (failure) {
               return failure;
             }
           }
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
+const validateDocumentCustomBlocks = (
+  document: BlocksDocument,
+  customBlockMap: ReadonlyMap<string, CustomBlockDefinition>
+): AiFailure | undefined => {
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (block.type !== "custom") {
+          continue;
+        }
+        const definition = customBlockMap.get(block.props.customType);
+        if (!definition?.validate) {
+          continue;
+        }
+        const checked = definition.validate(block.props.data);
+        if (!checked.ok) {
+          return fail(
+            "validation-failed",
+            `Generated custom block "${block.props.customType}" failed validation: ${checked.reason}`,
+            true,
+            {
+              blockId: block.id,
+              customType: block.props.customType,
+              reason: checked.reason,
+            }
+          );
+        }
+        if (isRecord(checked.value)) {
+          block.props.data = { ...checked.value };
         }
       }
     }
@@ -867,11 +1033,12 @@ const promptRequestsTagRemoval = (
 const buildAllowedImageUrlSet = (
   promptText: string,
   document?: BlocksDocument,
-  extraAllowed?: readonly string[]
+  extraAllowed?: readonly string[],
+  customBlockMap?: ReadonlyMap<string, CustomBlockDefinition>
 ): Set<string> => {
   const allowed = extractHttpUrlsFromText(promptText);
   if (document) {
-    for (const url of extractDocumentImageUrls(document)) {
+    for (const url of extractDocumentImageUrls(document, customBlockMap)) {
       allowed.add(url);
     }
   }
@@ -1036,6 +1203,10 @@ export const createAiClient = (
 ): MailquiltAiClient => {
   const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 1));
   const { customBlocks } = options;
+  const customBlockMap = resolveCustomBlockMap(
+    customBlocks,
+    BUILTIN_CUSTOM_BLOCKS
+  );
 
   const invokeAdapter = async (
     request: Parameters<AiAdapter["complete"]>[0],
@@ -1192,10 +1363,19 @@ export const createAiClient = (
           const rawSettings = isRecord(payload.settings)
             ? payload.settings
             : undefined;
-          if (rawSettings && Object.keys(rawSettings).length > 0) {
+          const filteredSettings: Record<string, unknown> = {};
+          if (rawSettings) {
+            if ("backgroundColor" in rawSettings) {
+              filteredSettings.backgroundColor = rawSettings.backgroundColor;
+            }
+            if ("fontFamily" in rawSettings) {
+              filteredSettings.fontFamily = rawSettings.fontFamily;
+            }
+          }
+          if (Object.keys(filteredSettings).length > 0) {
             const candidate: Extract<Command, { type: "updateEmailSettings" }> =
               {
-                settings: rawSettings,
+                settings: filteredSettings,
                 type: "updateEmailSettings",
               };
             const settingsResult = dryRun.apply(candidate);
@@ -1215,7 +1395,7 @@ export const createAiClient = (
             typeof payload.summary === "string" &&
             payload.summary.trim().length > 0
               ? payload.summary.trim()
-              : summarizeExtractedStyle(validatedStyle, rawSettings);
+              : summarizeExtractedStyle(validatedStyle, filteredSettings);
 
           return {
             attempts,
@@ -1263,7 +1443,9 @@ export const createAiClient = (
       });
       const allowedImageUrls = buildAllowedImageUrlSet(
         problem.message,
-        loadedBefore.document
+        loadedBefore.document,
+        undefined,
+        customBlockMap
       );
 
       return await runWithValidation<Extract<FixProblemResult, { ok: true }>>(
@@ -1291,7 +1473,9 @@ export const createAiClient = (
           );
           const urlFailure = checkUrlSafetyInCommands(
             normalizedCommands,
-            allowedImageUrls
+            allowedImageUrls,
+            customBlockMap,
+            loadedBefore.document
           );
           if (urlFailure) {
             return urlFailure;
@@ -1360,7 +1544,8 @@ export const createAiClient = (
       const allowedImageUrls = buildAllowedImageUrlSet(
         prompt,
         undefined,
-        extraAllowedUrls
+        extraAllowedUrls,
+        customBlockMap
       );
 
       return await runWithValidation<
@@ -1378,7 +1563,8 @@ export const createAiClient = (
           const normalized = normalizeDocumentPlaceholders(candidate);
           const urlFailure = checkUrlSafetyInDocument(
             normalized,
-            allowedImageUrls
+            allowedImageUrls,
+            customBlockMap
           );
           if (urlFailure) {
             return urlFailure;
@@ -1392,6 +1578,14 @@ export const createAiClient = (
               true,
               { reason: loaded.reason }
             );
+          }
+
+          const customFailure = validateDocumentCustomBlocks(
+            loaded.document,
+            customBlockMap
+          );
+          if (customFailure) {
+            return customFailure;
           }
 
           return {
@@ -1435,7 +1629,8 @@ export const createAiClient = (
       const allowedImageUrls = buildAllowedImageUrlSet(
         prompt,
         loadedBefore.document,
-        extraAllowedUrls
+        extraAllowedUrls,
+        customBlockMap
       );
 
       return await runWithValidation<Extract<ProposeEditsResult, { ok: true }>>(
@@ -1456,7 +1651,9 @@ export const createAiClient = (
           const normalizedCommands = normalizeCommandsPlaceholders(rawCommands);
           const urlFailure = checkUrlSafetyInCommands(
             normalizedCommands,
-            allowedImageUrls
+            allowedImageUrls,
+            customBlockMap,
+            loadedBefore.document
           );
           if (urlFailure) {
             return urlFailure;

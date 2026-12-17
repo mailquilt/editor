@@ -62,7 +62,7 @@ MAILQUILT_DEV_URL = "http://127.0.0.1:4173"
 | `apply_commands` | Applies an array of Commands atomically via `createEditor()`, rolling back completely if any Command is refused (including lock violations) and returning `{ code, error, reason, hint, index, rolledBack }`. Refuses `HtmlDocument` (`kind: "html"`). |
 | `render_html` | Renders a file or inline document (`BlocksDocument` or `HtmlDocument`) via `renderEmail()` (accepting `locale`, `mergeTagSyntax`, `persona` as full object or plain key/value map, `socialIconsUrl`), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status. |
 | `render_text` | Renders a file or inline document (`BlocksDocument` or `HtmlDocument`) to plain text via `renderText()` (accepting `locale`, `mergeTagSyntax`, `persona`). |
-| `check_email` | Runs `checkEmail()` (accepting `mergeTags` as strings or `{ name, unsubscribe? }` objects, `brand`, `compatibility`, `locale`, `mergeTagSyntax`, `persona`, `requireMergeTagFallbacks`), returning structured findings and pass/fail status. |
+| `check_email` | Runs `checkEmail()` (accepting `mergeTags` as strings or `{ name, unsubscribe? }` objects, `brand`, `compatibility`, `locale`, `mergeTagSyntax`, `persona`, `requireMergeTagFallbacks`, `socialIconsUrl`, `subject`), returning structured findings and pass/fail status. |
 | `import_email` | Imports Unlayer JSON, Beefree JSON, MJML, or raw HTML via `@mailquilt/importers` into a validated Format `v7` `BlocksDocument` with structured warnings, optionally writing inside `--root`. |
 | `get_preview_url` | Returns the active `mailquilt dev` preview URL when `MAILQUILT_DEV_URL` (or `--dev-url`) is set, or instructions to start it. |
 

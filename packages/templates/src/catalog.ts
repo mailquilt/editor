@@ -1,3 +1,4 @@
+import { deepFreeze } from "./freeze.js";
 import type {
   SavedRowFilterCriteria,
   SavedRowMeta,
@@ -28,7 +29,7 @@ export type {
  * Import from `@mailquilt/templates/catalog` to render pickers or search UIs
  * without bundling document payloads.
  */
-export const STARTER_EMAIL_CATALOG: readonly StarterEmailMeta[] = [
+export const STARTER_EMAIL_CATALOG: readonly StarterEmailMeta[] = deepFreeze([
   {
     category: "wireframes",
     description: "Narrow left-aligned letter with signature and plain footer",
@@ -369,14 +370,14 @@ export const STARTER_EMAIL_CATALOG: readonly StarterEmailMeta[] = [
       "Collect fast post-onboarding or post-purchase sentiment with a single click inside the email.",
     verticals: ["general", "saas", "ecommerce", "b2b"],
   },
-];
+]);
 
 /**
  * Lightweight metadata-only index of all 20 Saved Rows.
  * Import from `@mailquilt/templates/catalog` to render row pickers without
  * bundling row payloads.
  */
-export const SAVED_ROW_CATALOG: readonly SavedRowMeta[] = [
+export const SAVED_ROW_CATALOG: readonly SavedRowMeta[] = deepFreeze([
   {
     category: "headers",
     description: "Single-row brand wordmark with a crisp bottom divider.",
@@ -549,7 +550,7 @@ export const SAVED_ROW_CATALOG: readonly SavedRowMeta[] = [
     inheritsEmailStyle: true,
     name: "Personal sign-off",
   },
-];
+]);
 
 /** Filters any Starter email list (`STARTER_EMAILS` or `STARTER_EMAIL_CATALOG`) by facet and search query. */
 export const filterStarters = <T extends StarterEmailMeta>(

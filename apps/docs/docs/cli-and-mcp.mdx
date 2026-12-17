@@ -53,11 +53,15 @@ npx @mailquilt/cli check emails/welcome.json --merge-tags merge-tags.json --requ
 | --- | --- |
 | `--merge-tags <json-or-file>` | Inline JSON array or path to a JSON file listing Merge Tags (`string` or `{ name, unsubscribe? }`). |
 | `--brand <json-or-file>` | `BrandCheckOptions` JSON string or file path for Brand Check guardrails. |
+| `--subject <text>` | Email subject line checked for unknown/malformed Merge Tags and Brand disallowed words. |
 | `--compatibility` | Include offline Can I email client advisories (`severity: "advisory"`). |
+| `--compatibility-clients <csv>` | Filter compatibility advisories to a comma-separated list of email clients (enables compatibility checks). |
+| `--compatibility-features <csv>` | Filter compatibility advisories to a comma-separated list of compatibility features (enables compatibility checks). |
 | `--locale <code>` | Check a specific translation variant (flags `missing-translation` when incomplete). |
 | `--syntax <preset>` | Target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`). |
 | `--persona <json-or-file>` | Evaluate a `TestPersona` before checking. |
 | `--require-fallbacks` | Flag Merge Tags missing fallback text (`missing-merge-tag-fallback`). |
+| `--social-icons-url <url>` | Base URL of a folder hosting Social Block icons when measuring rendered HTML. |
 | `--strict` | Fail if the JSON file was saved in an older format version and required migration. |
 | `--json` | Print machine-readable JSON: `{ file, passed, problemCount, advisoryCount?, migratedFrom?, strictFailure?, problems, error? }`. |
 
@@ -77,9 +81,9 @@ npx @mailquilt/cli import legacy.html --no-html-fallback --language en --json
 | --- | --- |
 | `--from <format>` | Source format: `auto` (default), `html`, `mjml`, `unlayer`, or `beefree`. |
 | `-o, --out <path>` | Write the resulting JSON file instead of printing to `stdout`. |
-| `--no-html-fallback` | Refuse lossy HTML fallback blocks rather than wrapping unrecognized fragments in sanitized HTML Blocks. |
+| `--no-html-fallback` | Downgrade unrecognized HTML widgets to plain text instead of wrapping them in sanitized HTML Blocks. |
 | `--language <code>` | Set `settings.language` on the imported document. |
-| `--json` | Output `{ format, warnings, document }` as JSON. |
+| `--json` | Output `{ ok: true, format, warnings, document }` (or `{ ok: true, format, warnings, out }` when `-o` / `--out` is set) as JSON. |
 
 ### `mailquilt dev`
 
@@ -143,7 +147,7 @@ MAILQUILT_DEV_URL = "http://127.0.0.1:4173"
 | `apply_commands` | Applies an array of `Command` objects atomically via `createEditor()`, rolling back completely if any Command is refused (including lock violations) and returning `{ code, reason, index }`. Refuses `HtmlDocument` (`kind: "html"`). |
 | `render_html` | Renders a file or inline document via `renderEmail()` (accepting `locale`, `mergeTagSyntax`, `persona`, `socialIconsUrl`), returning HTML, UTF-8 byte size, and Gmail 102 KB clipping status. |
 | `render_text` | Renders a file or inline document to plain text via `renderText()` (accepting `locale`, `mergeTagSyntax`, `persona`). |
-| `check_email` | Runs `checkEmail()` (accepting `mergeTags`, `brand`, `compatibility`, `locale`, `mergeTagSyntax`, `persona`, `requireMergeTagFallbacks`), returning structured findings and pass/fail status. |
+| `check_email` | Runs `checkEmail()` (accepting `mergeTags`, `brand`, `compatibility`, `locale`, `mergeTagSyntax`, `persona`, `requireMergeTagFallbacks`, `socialIconsUrl`, `subject`), returning structured findings and pass/fail status. |
 | `import_email` | Imports Unlayer JSON, Beefree JSON, MJML, or raw HTML via `@mailquilt/importers` into a validated `BlocksDocument` with structured warnings, optionally writing inside `--root`. |
 | `get_preview_url` | Returns the active `mailquilt dev` URL from `--dev-url` / `MAILQUILT_DEV_URL`, or instructions to start it. |
 

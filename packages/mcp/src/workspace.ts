@@ -156,6 +156,20 @@ export const resolveWorkspaceReadPath = async (
   try {
     realTarget = await realpath(candidate);
   } catch (error) {
+    if (isErrnoException(error) && error.code === "ELOOP") {
+      throw new WorkspacePathError(
+        "outside_root",
+        `Symlink "${inputPath}" cannot be resolved inside the workspace root.`,
+        { inputPath }
+      );
+    }
+    if (isErrnoException(error) && error.code === "ENOTDIR") {
+      throw new WorkspacePathError(
+        "not_found",
+        `File "${inputPath}" was not found.`,
+        { inputPath }
+      );
+    }
     if (isErrnoException(error) && error.code === "ENOENT") {
       // Distinguish a broken symlink escaping root from a missing file.
       try {
@@ -204,6 +218,47 @@ export const resolveWorkspaceReadPath = async (
   };
 };
 
+const handleMissingWriteSegment = (
+  error: unknown,
+  canonicalRoot: string,
+  inputPath: string,
+  current: string,
+  segments: readonly string[],
+  index: number
+): ResolvedWorkspacePath => {
+  if (isErrnoException(error) && error.code === "ELOOP") {
+    throw new WorkspacePathError(
+      "outside_root",
+      `Symlink "${inputPath}" cannot be resolved inside the workspace root.`,
+      { inputPath }
+    );
+  }
+  if (isErrnoException(error) && error.code === "ENOTDIR") {
+    throw new WorkspacePathError(
+      "invalid_path",
+      `Parent of "${inputPath}" is not a directory.`,
+      { inputPath }
+    );
+  }
+  if (isErrnoException(error) && error.code === "ENOENT") {
+    // From this component onward nothing exists on disk yet, so no
+    // symlink can redirect outside `current`.
+    const finalPath = path.join(current, ...segments.slice(index));
+    if (!isStrictlyInsideRoot(canonicalRoot, finalPath)) {
+      throw new WorkspacePathError(
+        "outside_root",
+        `Path "${inputPath}" escapes the workspace root.`,
+        { inputPath }
+      );
+    }
+    return {
+      absolutePath: finalPath,
+      relativePath: toPosixRelative(canonicalRoot, finalPath),
+    };
+  }
+  throw error;
+};
+
 const resolveWriteSegment = async (
   canonicalRoot: string,
   inputPath: string,
@@ -243,23 +298,14 @@ const resolveWriteSegment = async (
   try {
     entryStat = await lstat(next);
   } catch (error) {
-    if (isErrnoException(error) && error.code === "ENOENT") {
-      // From this component onward nothing exists on disk yet, so no
-      // symlink can redirect outside `current`.
-      const finalPath = path.join(current, ...segments.slice(index));
-      if (!isStrictlyInsideRoot(canonicalRoot, finalPath)) {
-        throw new WorkspacePathError(
-          "outside_root",
-          `Path "${inputPath}" escapes the workspace root.`,
-          { inputPath }
-        );
-      }
-      return {
-        absolutePath: finalPath,
-        relativePath: toPosixRelative(canonicalRoot, finalPath),
-      };
-    }
-    throw error;
+    return handleMissingWriteSegment(
+      error,
+      canonicalRoot,
+      inputPath,
+      current,
+      segments,
+      index
+    );
   }
 
   if (entryStat.isSymbolicLink()) {

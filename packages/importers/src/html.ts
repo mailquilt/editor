@@ -38,6 +38,16 @@ import type { PaddingProps } from "./helpers.js";
 import { ImportError } from "./types.js";
 import type { ImportOptions, ImportResult, ImportWarning } from "./types.js";
 
+export { ImportError } from "./types.js";
+export type {
+  ImportErrorCode,
+  ImportFormat,
+  ImportOptions,
+  ImportResult,
+  ImportWarning,
+  ImportWarningCode,
+} from "./types.js";
+
 const SKIP_TAGS = new Set([
   "head",
   "link",
@@ -287,6 +297,40 @@ const anchorToButtonBlock = (
   };
 };
 
+const hasAnyStyleKey = (
+  styles: Readonly<Record<string, string>>,
+  keys: readonly string[]
+): boolean => keys.some((key) => styles[key] !== undefined);
+
+const BORDER_STYLE_KEYS = [
+  "border",
+  "border-width",
+  "border-color",
+  "border-radius",
+] as const;
+
+const PADDING_STYLE_KEYS = ["padding", "padding-top", "padding-left"] as const;
+
+const hasWhiteCellButtonCue = (
+  cellStyles: Readonly<Record<string, string>>,
+  anchorStyles: Readonly<Record<string, string>>
+): boolean => {
+  if (
+    hasAnyStyleKey(cellStyles, BORDER_STYLE_KEYS) ||
+    hasAnyStyleKey(anchorStyles, BORDER_STYLE_KEYS)
+  ) {
+    return true;
+  }
+  const hasPadding =
+    hasAnyStyleKey(cellStyles, PADDING_STYLE_KEYS) ||
+    hasAnyStyleKey(anchorStyles, PADDING_STYLE_KEYS);
+  if (!hasPadding) {
+    return false;
+  }
+  const anchorColor = normalizeColor(anchorStyles.color);
+  return anchorColor !== undefined && anchorColor.toLowerCase() !== "#ffffff";
+};
+
 const tryButtonTable = (
   table: Element,
   warnings: ImportWarning[],
@@ -315,12 +359,24 @@ const tryButtonTable = (
     return undefined;
   }
   const cellStyles = parseInlineStyle(cell.attribs.style);
-  const cellBg =
-    cellStyles["background-color"] ?? cell.attribs.bgcolor ?? undefined;
+  const cellBg = normalizeColor(
+    cellStyles["background-color"] ?? cell.attribs.bgcolor,
+    { solidOnly: true }
+  );
   const anchorStyles = parseInlineStyle(only.attribs.style);
-  const anchorBg =
-    anchorStyles["background-color"] ?? anchorStyles.background ?? undefined;
-  if (!cellBg && !anchorBg) {
+  const anchorBg = normalizeColor(
+    anchorStyles["background-color"] ?? anchorStyles.background,
+    { solidOnly: true }
+  );
+  const effectiveBg = anchorBg ?? cellBg;
+  if (!effectiveBg) {
+    return undefined;
+  }
+  if (
+    effectiveBg.toLowerCase() === "#ffffff" &&
+    !isStyledButtonAnchor(only) &&
+    !hasWhiteCellButtonCue(cellStyles, anchorStyles)
+  ) {
     return undefined;
   }
   return anchorToButtonBlock(
@@ -580,6 +636,20 @@ const mapAnchorElement = (
   ];
 };
 
+const isUnwrappableTextChild = (el: Element): boolean => {
+  const onlyTag = el.name.toLowerCase();
+  if (onlyTag === "img") {
+    return true;
+  }
+  if (onlyTag === "a") {
+    return isStyledButtonAnchor(el) || Boolean(findFirstTag(el, "img"));
+  }
+  return (
+    INLINE_FORMATTING_TAGS.has(onlyTag) &&
+    !isPureInlineOrSimpleTextContainer(el)
+  );
+};
+
 const mapTextBlockElement = (
   el: Element,
   tag: string,
@@ -591,30 +661,23 @@ const mapTextBlockElement = (
   const sig = significantChildren(el);
   const [only] = sig;
   const align = parseAlign(styles["text-align"] ?? el.attribs.align);
-  if (sig.length === 1 && only && isTag(only)) {
-    const onlyTag = only.name.toLowerCase();
-    if (
-      onlyTag === "img" ||
-      (onlyTag === "a" &&
-        (isStyledButtonAnchor(only) || Boolean(findFirstTag(only, "img"))))
-    ) {
-      const unwrapped = extractBlocksFromElement(
-        only,
-        state,
-        `${path}.${onlyTag}`
-      );
-      if (align !== undefined && unwrapped.length === 1) {
-        const [first] = unwrapped;
-        if (
-          first &&
-          (first.type === "image" || first.type === "button") &&
-          first.props.align === undefined
-        ) {
-          first.props.align = align;
-        }
+  if (sig.length === 1 && only && isTag(only) && isUnwrappableTextChild(only)) {
+    const unwrapped = extractBlocksFromElement(
+      only,
+      state,
+      `${path}.${only.name.toLowerCase()}`
+    );
+    if (align !== undefined && unwrapped.length === 1) {
+      const [first] = unwrapped;
+      if (
+        first &&
+        (first.type === "image" || first.type === "button") &&
+        first.props.align === undefined
+      ) {
+        first.props.align = align;
       }
-      return unwrapped;
     }
+    return unwrapped;
   }
   const color = normalizeColor(styles.color);
   const fontSize = parseFontSize(styles["font-size"]);
@@ -843,7 +906,8 @@ const extractBlocksFromChildren = (
       !(
         tag === "a" &&
         (isStyledButtonAnchor(node) || findFirstTag(node, "img"))
-      )
+      ) &&
+      isPureInlineOrSimpleTextContainer(node)
     ) {
       inlineHtml += serializeNode(node);
       continue;

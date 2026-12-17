@@ -39,6 +39,8 @@ export interface AiDiffEntry {
   readonly after?: unknown;
   readonly textDiff?: readonly TextDiffSegment[];
   readonly commands: readonly Command[];
+  /** Original 0-based indices of `commands` in the source batch so `applyAcceptedDiffs` preserves execution order across merged entries. */
+  readonly commandIndices?: readonly number[];
 }
 
 /** Validated diff plan returned by `computeDiffPlan` and `proposeEdits`. */
@@ -274,6 +276,7 @@ interface MutableEntry {
   after?: unknown;
   textDiff?: readonly TextDiffSegment[];
   commands: Command[];
+  commandIndices: number[];
 }
 
 interface PlanBuilderState {
@@ -409,6 +412,7 @@ const summarizeEmailCommands = (commands: readonly Command[]): string => {
 const recordEmailEntry = (
   state: PlanBuilderState,
   command: Command,
+  commandIndex: number,
   stepAfter: BlocksDocument
 ): void => {
   upsertEntry(
@@ -417,6 +421,7 @@ const recordEmailEntry = (
     () => ({
       after: emailSnapshot(stepAfter),
       before: emailSnapshot(state.initialDoc),
+      commandIndices: [commandIndex],
       commands: [command],
       id: "email",
       kind: "modified",
@@ -425,6 +430,7 @@ const recordEmailEntry = (
     }),
     (entry) => {
       entry.commands.push(command);
+      entry.commandIndices.push(commandIndex);
       entry.after = emailSnapshot(stepAfter);
       entry.summary = summarizeEmailCommands(entry.commands);
     }
@@ -434,6 +440,7 @@ const recordEmailEntry = (
 const recordBlockUpdate = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "updateBlockProps" }>,
+  commandIndex: number,
   stepBefore: BlocksDocument,
   stepAfter: BlocksDocument
 ): void => {
@@ -458,6 +465,7 @@ const recordBlockUpdate = (
         before: beforeBlock ? structuredClone(beforeBlock) : undefined,
         blockId: command.blockId,
         blockType,
+        commandIndices: [commandIndex],
         commands: [command],
         id: key,
         kind: "modified",
@@ -471,6 +479,7 @@ const recordBlockUpdate = (
     },
     (entry) => {
       entry.commands.push(command);
+      entry.commandIndices.push(commandIndex);
       entry.after = afterLocation
         ? structuredClone(afterLocation.block)
         : entry.after;
@@ -486,6 +495,7 @@ const recordBlockUpdate = (
 const recordBlockMove = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "moveBlock" | "moveBlockToNewRow" }>,
+  commandIndex: number,
   stepBefore: BlocksDocument,
   stepAfter: BlocksDocument
 ): void => {
@@ -505,6 +515,7 @@ const recordBlockMove = (
       before: originalBlock ? structuredClone(originalBlock) : undefined,
       blockId: command.blockId,
       blockType,
+      commandIndices: [commandIndex],
       commands: [command],
       id: key,
       kind: "modified",
@@ -516,6 +527,7 @@ const recordBlockMove = (
     }),
     (entry) => {
       entry.commands.push(command);
+      entry.commandIndices.push(commandIndex);
       entry.rowId = rowId ?? entry.rowId;
       if (afterLocation) {
         entry.after = structuredClone(afterLocation.block);
@@ -527,6 +539,7 @@ const recordBlockMove = (
 const recordBlockRemove = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "removeBlock" }>,
+  commandIndex: number,
   stepBefore: BlocksDocument
 ): void => {
   const beforeLocation = locateBlock(stepBefore, command.blockId);
@@ -546,6 +559,7 @@ const recordBlockRemove = (
       before: originalBlock ? structuredClone(originalBlock) : undefined,
       blockId: command.blockId,
       blockType,
+      commandIndices: [commandIndex],
       commands: [command],
       id: key,
       kind: "removed",
@@ -558,6 +572,7 @@ const recordBlockRemove = (
       entry.after = undefined;
       entry.textDiff = undefined;
       entry.commands = [command];
+      entry.commandIndices = [commandIndex];
       entry.summary = summary;
     }
   );
@@ -566,6 +581,7 @@ const recordBlockRemove = (
 const recordBlockInsert = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "insertBlock" }>,
+  commandIndex: number,
   createdId: string | undefined,
   stepBefore: BlocksDocument,
   stepAfter: BlocksDocument
@@ -580,6 +596,7 @@ const recordBlockInsert = (
     after: afterLocation ? structuredClone(afterLocation.block) : undefined,
     blockId: createdId,
     blockType: command.blockType,
+    commandIndices: [commandIndex],
     commands: [command],
     id: `add-block-${state.addCounter}`,
     kind: "added",
@@ -592,6 +609,7 @@ const recordBlockInsert = (
 const recordBlockInNewRowInsert = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "insertBlockInNewRow" }>,
+  commandIndex: number,
   createdId: string | undefined,
   stepAfter: BlocksDocument
 ): void => {
@@ -606,6 +624,7 @@ const recordBlockInNewRowInsert = (
     after: createdRow ? structuredClone(createdRow) : undefined,
     blockId: createdId,
     blockType: command.blockType,
+    commandIndices: [commandIndex],
     commands: [command],
     id: `add-row-${state.addCounter}`,
     kind: "added",
@@ -618,6 +637,7 @@ const recordBlockInNewRowInsert = (
 const recordRowInsert = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "insertRow" }>,
+  commandIndex: number,
   createdId: string | undefined,
   stepAfter: BlocksDocument
 ): void => {
@@ -627,6 +647,7 @@ const recordRowInsert = (
     : stepAfter.rows[command.index];
   state.orderedEntries.push({
     after: createdRow ? structuredClone(createdRow) : undefined,
+    commandIndices: [commandIndex],
     commands: [command],
     id: `add-row-${state.addCounter}`,
     kind: "added",
@@ -649,6 +670,7 @@ const recordRowUpdate = (
         | "syncRowFromInstance";
     }
   >,
+  commandIndex: number,
   stepBefore: BlocksDocument,
   stepAfter: BlocksDocument
 ): void => {
@@ -664,6 +686,7 @@ const recordRowUpdate = (
     () => ({
       after: afterRow ? structuredClone(afterRow) : undefined,
       before: beforeRow ? structuredClone(beforeRow) : undefined,
+      commandIndices: [commandIndex],
       commands: [command],
       id: key,
       kind: "modified",
@@ -673,6 +696,7 @@ const recordRowUpdate = (
     }),
     (entry) => {
       entry.commands.push(command);
+      entry.commandIndices.push(commandIndex);
       entry.after = afterRow ? structuredClone(afterRow) : entry.after;
     }
   );
@@ -681,6 +705,7 @@ const recordRowUpdate = (
 const recordColumnUpdate = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "updateColumnProps" }>,
+  commandIndex: number,
   stepBefore: BlocksDocument,
   stepAfter: BlocksDocument
 ): void => {
@@ -697,6 +722,7 @@ const recordColumnUpdate = (
     () => ({
       after: afterRow ? structuredClone(afterRow) : undefined,
       before: beforeRow ? structuredClone(beforeRow) : undefined,
+      commandIndices: [commandIndex],
       commands: [command],
       id: key,
       kind: "modified",
@@ -706,6 +732,7 @@ const recordColumnUpdate = (
     }),
     (entry) => {
       entry.commands.push(command);
+      entry.commandIndices.push(commandIndex);
       entry.after = afterRow ? structuredClone(afterRow) : entry.after;
     }
   );
@@ -714,6 +741,7 @@ const recordColumnUpdate = (
 const recordRowRemove = (
   state: PlanBuilderState,
   command: Extract<Command, { type: "removeRow" }>,
+  commandIndex: number,
   stepBefore: BlocksDocument
 ): void => {
   const originalRow =
@@ -726,6 +754,7 @@ const recordRowRemove = (
     key,
     () => ({
       before: originalRow ? structuredClone(originalRow) : undefined,
+      commandIndices: [commandIndex],
       commands: [command],
       id: key,
       kind: "removed",
@@ -737,6 +766,7 @@ const recordRowRemove = (
       entry.kind = "removed";
       entry.after = undefined;
       entry.commands = [command];
+      entry.commandIndices = [commandIndex];
       entry.summary = "Remove Row";
     }
   );
@@ -745,6 +775,7 @@ const recordRowRemove = (
 const recordCommandEffect = (
   state: PlanBuilderState,
   command: Command,
+  commandIndex: number,
   createdId: string | undefined,
   stepBefore: BlocksDocument,
   stepAfter: BlocksDocument
@@ -754,32 +785,45 @@ const recordCommandEffect = (
     case "updateEmailStyle":
     case "setTranslation":
     case "removeTranslation": {
-      recordEmailEntry(state, command, stepAfter);
+      recordEmailEntry(state, command, commandIndex, stepAfter);
       break;
     }
     case "updateBlockProps": {
-      recordBlockUpdate(state, command, stepBefore, stepAfter);
+      recordBlockUpdate(state, command, commandIndex, stepBefore, stepAfter);
       break;
     }
     case "moveBlock":
     case "moveBlockToNewRow": {
-      recordBlockMove(state, command, stepBefore, stepAfter);
+      recordBlockMove(state, command, commandIndex, stepBefore, stepAfter);
       break;
     }
     case "removeBlock": {
-      recordBlockRemove(state, command, stepBefore);
+      recordBlockRemove(state, command, commandIndex, stepBefore);
       break;
     }
     case "insertBlock": {
-      recordBlockInsert(state, command, createdId, stepBefore, stepAfter);
+      recordBlockInsert(
+        state,
+        command,
+        commandIndex,
+        createdId,
+        stepBefore,
+        stepAfter
+      );
       break;
     }
     case "insertBlockInNewRow": {
-      recordBlockInNewRowInsert(state, command, createdId, stepAfter);
+      recordBlockInNewRowInsert(
+        state,
+        command,
+        commandIndex,
+        createdId,
+        stepAfter
+      );
       break;
     }
     case "insertRow": {
-      recordRowInsert(state, command, createdId, stepAfter);
+      recordRowInsert(state, command, commandIndex, createdId, stepAfter);
       break;
     }
     case "updateRowProps":
@@ -787,15 +831,15 @@ const recordCommandEffect = (
     case "moveRow":
     case "detachSyncedRow":
     case "syncRowFromInstance": {
-      recordRowUpdate(state, command, stepBefore, stepAfter);
+      recordRowUpdate(state, command, commandIndex, stepBefore, stepAfter);
       break;
     }
     case "updateColumnProps": {
-      recordColumnUpdate(state, command, stepBefore, stepAfter);
+      recordColumnUpdate(state, command, commandIndex, stepBefore, stepAfter);
       break;
     }
     case "removeRow": {
-      recordRowRemove(state, command, stepBefore);
+      recordRowRemove(state, command, commandIndex, stepBefore);
       break;
     }
     default: {
@@ -809,6 +853,7 @@ const toPublicEntry = (entry: MutableEntry): AiDiffEntry => ({
   ...(entry.before === undefined ? {} : { before: entry.before }),
   ...(entry.blockId === undefined ? {} : { blockId: entry.blockId }),
   ...(entry.blockType === undefined ? {} : { blockType: entry.blockType }),
+  commandIndices: entry.commandIndices,
   commands: entry.commands,
   id: entry.id,
   kind: entry.kind,
@@ -851,7 +896,7 @@ export const computeDiffPlan = (
     orderedEntries: [],
   };
 
-  for (const command of commands) {
+  for (const [commandIndex, command] of commands.entries()) {
     const stepBefore = dryRun.getDocument();
     const applied = dryRun.apply(command);
     if (!applied.ok) {
@@ -868,6 +913,7 @@ export const computeDiffPlan = (
     recordCommandEffect(
       state,
       command,
+      commandIndex,
       createdId,
       stepBefore,
       dryRun.getDocument()
@@ -954,13 +1000,43 @@ const clampCommandForDocument = (
 
 let diffMergeKeyCounter = 0;
 
+const orderSelectedCommands = (
+  selectedEntries: readonly AiDiffEntry[]
+): Command[] => {
+  const ordered: { command: Command; fallback: number; order: number }[] = [];
+  let fallback = 0;
+  for (const entry of selectedEntries) {
+    for (const [idx, command] of entry.commands.entries()) {
+      const recorded = entry.commandIndices?.[idx];
+      ordered.push({
+        command,
+        fallback,
+        order:
+          typeof recorded === "number" && Number.isFinite(recorded)
+            ? recorded
+            : Number.POSITIVE_INFINITY,
+      });
+      fallback += 1;
+    }
+  }
+  ordered.sort((a, b) =>
+    a.order === b.order ? a.fallback - b.fallback : a.order - b.order
+  );
+  return ordered.map((item) => item.command);
+};
+
 /**
- * Replays only the Commands belonging to accepted diff entries inside a single
- * undo step (using a unique `mergeKey` on `editor.apply()`). Pre-validates on
- * a dry-run editor so a refused partial selection leaves `editor` untouched.
+ * Replays only the Commands belonging to accepted diff entries in their
+ * original execution order inside a single atomic undo step (using
+ * `editor.applyAll()` when available, or a shared `mergeKey` on
+ * `editor.apply()`). Pre-validates against a dry-run editor (including any
+ * registered `customBlocks`) so a refused partial selection leaves `editor`
+ * untouched.
  */
 export const applyAcceptedDiffs = (
-  editor: Pick<Editor, "apply" | "getDocument">,
+  editor: Pick<Editor, "apply" | "getDocument"> & {
+    readonly applyAll?: Editor["applyAll"];
+  },
   plan: AiDiffPlan,
   acceptedIds: ReadonlySet<string> | readonly string[],
   customBlocks?: readonly CustomBlockDefinition[]
@@ -975,7 +1051,7 @@ export const applyAcceptedDiffs = (
     return { ok: true };
   }
 
-  const candidateCommands = selectedEntries.flatMap((entry) => entry.commands);
+  const candidateCommands = orderSelectedCommands(selectedEntries);
   const dryRun = createEditor({
     ...(customBlocks === undefined ? {} : { customBlocks }),
     document: editor.getDocument(),
@@ -1009,6 +1085,10 @@ export const applyAcceptedDiffs = (
 
   if (resolvedCommands.length === 0) {
     return { ok: true };
+  }
+
+  if (typeof editor.applyAll === "function") {
+    return editor.applyAll(resolvedCommands);
   }
 
   diffMergeKeyCounter += 1;

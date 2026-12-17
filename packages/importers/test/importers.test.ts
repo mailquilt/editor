@@ -2,16 +2,21 @@ import { loadDocument } from "@mailquilt/core";
 import { renderEmail } from "@mailquilt/renderer";
 import { describe, expect, it } from "vitest";
 
+import { ImportError as BeefreeImportError } from "../src/beefree.js";
+import { ImportError as HtmlImportError } from "../src/html.js";
 import {
   detectImportFormat,
   htmlToRichText,
   importBeefree,
   importEmail,
+  ImportError,
   importHtml,
   importMjml,
   importUnlayer,
   safeImportEmail,
 } from "../src/index.js";
+import { ImportError as MjmlImportError } from "../src/mjml.js";
+import { ImportError as UnlayerImportError } from "../src/unlayer.js";
 
 const SAMPLE_UNLAYER = {
   body: {
@@ -660,6 +665,104 @@ describe("importHtml & importEmail", () => {
       anchorFontSize: 18,
       imgAlign: "center",
       mjmlStrippedScript: true,
+    });
+  });
+
+  it("avoids O(N^2) comment ReDoS and avoids white/transparent button false positives", () => {
+    const startMs = performance.now();
+    const unclosedComment = detectImportFormat(
+      `${"<!--".repeat(40_000)}<p>hi</p>`
+    );
+    const elapsedMs = performance.now() - startMs;
+
+    const whiteCellLink = importHtml(
+      '<html><body><table><tr><td bgcolor="#ffffff"><a href="https://example.com/view">View online</a></td></tr></table></body></html>'
+    );
+    const transparentCellLink = importHtml(
+      '<html><body><table><tr><td style="background-color: transparent"><a href="https://example.com/unsub">Unsubscribe</a></td></tr></table></body></html>'
+    );
+
+    expect({
+      fastCommentScan: elapsedMs < 200,
+      transparentCellType:
+        transparentCellLink.document.rows[0]?.columns[0]?.blocks[0]?.type,
+      unclosedComment,
+      whiteCellType:
+        whiteCellLink.document.rows[0]?.columns[0]?.blocks[0]?.type,
+    }).toStrictEqual({
+      fastCommentScan: true,
+      transparentCellType: "text",
+      unclosedComment: null,
+      whiteCellType: "text",
+    });
+  });
+
+  it("preserves inline-wrapped images and styled buttons", () => {
+    const spanWrappedImg = importHtml(
+      '<html><body><span><img src="https://example.com/logo.png" alt="Logo" /></span></body></html>'
+    );
+    const cellSpanWrappedImg = importHtml(
+      '<html><body><table><tr><td><p>Intro</p><span><img src="https://example.com/cell-logo.png" alt="Cell Logo" /></span></td></tr></table></body></html>'
+    );
+    const paraSpanWrappedImg = importHtml(
+      '<html><body><p style="text-align:center"><span><img src="https://example.com/p-logo.png" alt="Para Logo" /></span></p></body></html>'
+    );
+    const spanWrappedBtn = importHtml(
+      '<html><body><span><a href="https://example.com/buy" style="background-color:#2563eb;color:#ffffff;padding:10px 20px;display:inline-block">Buy now</a></span></body></html>'
+    );
+    const cellBlocks =
+      cellSpanWrappedImg.document.rows[0]?.columns[0]?.blocks ?? [];
+    const paraBlock =
+      paraSpanWrappedImg.document.rows[0]?.columns[0]?.blocks[0];
+
+    expect({
+      cellSpanTypes: cellBlocks.map((b) => b.type),
+      paraSpanAlign:
+        paraBlock?.type === "image" ? paraBlock.props.align : undefined,
+      paraSpanType: paraBlock?.type,
+      spanBtnType: spanWrappedBtn.document.rows[0]?.columns[0]?.blocks[0]?.type,
+      spanImgType: spanWrappedImg.document.rows[0]?.columns[0]?.blocks[0]?.type,
+    }).toStrictEqual({
+      cellSpanTypes: ["text", "image"],
+      paraSpanAlign: "center",
+      paraSpanType: "image",
+      spanBtnType: "button",
+      spanImgType: "image",
+    });
+  });
+
+  it("separates multi-paragraph and nested list items with hardBreak and exports ImportError from subpaths", () => {
+    const listDoc = htmlToRichText(
+      "<ul><li><p>First</p><p>Second</p></li><li>Parent<ul><li>Child</li></ul></li><li>\n  <p>Indented</p>Tail</li></ul>"
+    );
+    const [listNode] = listDoc.content;
+    const item0Nodes =
+      listNode?.type === "bulletList"
+        ? (listNode.content[0]?.content[0]?.content ?? [])
+        : [];
+    const item1Nodes =
+      listNode?.type === "bulletList"
+        ? (listNode.content[1]?.content[0]?.content ?? [])
+        : [];
+    const item2Nodes =
+      listNode?.type === "bulletList"
+        ? (listNode.content[2]?.content[0]?.content ?? [])
+        : [];
+
+    expect({
+      item0Types: item0Nodes.map((n) => (n.type === "text" ? n.text : n.type)),
+      item1Types: item1Nodes.map((n) => (n.type === "text" ? n.text : n.type)),
+      item2Types: item2Nodes.map((n) => (n.type === "text" ? n.text : n.type)),
+      subpathErrorsSame:
+        HtmlImportError === ImportError &&
+        MjmlImportError === ImportError &&
+        UnlayerImportError === ImportError &&
+        BeefreeImportError === ImportError,
+    }).toStrictEqual({
+      item0Types: ["First", "hardBreak", "Second"],
+      item1Types: ["Parent", "hardBreak", "Child"],
+      item2Types: ["Indented", "hardBreak", "Tail"],
+      subpathErrorsSame: true,
     });
   });
 });

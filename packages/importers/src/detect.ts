@@ -16,6 +16,25 @@ const MJML_TAG_PATTERN =
 const HTML_TAG_PATTERN =
   /<!doctype\s+html|<html[\s>]|<body[\s>]|<table[\s>]|<div[\s>]|<p[\s>]|<h[1-6][\s>]|<img[\s>]|<a[\s>]|<section[\s>]|<header[\s>]|<footer[\s>]|<article[\s>]|<ul[\s>]|<ol[\s>]|<span[\s>]|<hr[\s/>]|<blockquote[\s>]/iu;
 
+const stripHtmlComments = (input: string): string => {
+  let out = "";
+  let pos = 0;
+  while (pos < input.length) {
+    const open = input.indexOf("<!--", pos);
+    if (open === -1) {
+      out += input.slice(pos);
+      break;
+    }
+    out += input.slice(pos, open);
+    const close = input.indexOf("-->", open + 4);
+    if (close === -1) {
+      break;
+    }
+    pos = close + 3;
+  }
+  return out;
+};
+
 const detectFromObject = (
   record: Record<string, unknown>
 ): ImportFormat | null => {
@@ -61,8 +80,8 @@ export const detectImportFormat = (input: unknown): ImportFormat | null => {
     }
     return null;
   }
-  // Strip HTML comments so comments mentioning `<mjml>` do not misclassify HTML.
-  const uncommented = trimmed.replaceAll(/<!--[\s\S]*?-->/gu, "");
+  // Strip HTML comments linearly so comments mentioning `<mjml>` do not misclassify HTML.
+  const uncommented = stripHtmlComments(trimmed);
   if (MJML_TAG_PATTERN.test(uncommented)) {
     return "mjml";
   }
