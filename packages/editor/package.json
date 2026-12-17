@@ -3,27 +3,55 @@
   "version": "0.11.0",
   "description": "Drag-and-drop email editor as Web Components: <mailquilt-editor> for your own page, and the <mailquilt-shell> editor page. Works in any framework.",
   "keywords": [
+    "accessibility",
+    "angular",
+    "beefree",
     "custom-elements",
+    "dark-mode",
     "drag-and-drop",
     "email",
     "email-builder",
     "email-designer",
     "email-editor",
+    "email-marketing",
     "email-template",
+    "grapesjs",
     "html-email",
     "lit",
+    "mailquilt",
+    "mit",
+    "mjml",
+    "newsletter",
+    "open-source",
+    "prosemirror",
+    "react",
+    "rich-text",
+    "rtl",
+    "svelte",
+    "unlayer",
+    "vue",
+    "wcag",
     "web-component",
-    "web-components"
+    "web-components",
+    "wysiwyg"
   ],
-  "homepage": "https://editor.mailquilt.com",
+  "homepage": "https://editor.mailquilt.com/docs/quick-start",
   "bugs": {
     "url": "https://github.com/mailquilt/editor/issues"
   },
   "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mailquilt/editor.git",
     "directory": "packages/editor"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "files": [
     "dist",

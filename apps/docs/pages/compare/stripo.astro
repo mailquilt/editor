@@ -1,0 +1,109 @@
+---
+// Mailquilt beside Stripo Plugin. Every line about Stripo was read from its
+// own site or docs on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED, REASONS } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "A commercial drag-and-drop email editor plugin you embed into a web app.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs:
+      "Free up to 100 unique emails a month (with Stripo branding), then Startup at $100 a month (400 emails) and Business at $550 (15,000 emails), with per-email overages.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs:
+      "Loaded from Stripo's servers by default, with an option to host the static plugin files on your own CDN on paid plans.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs:
+      "A Stripo Plugin ID and Secret Key, authenticated from your server.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs: "JavaScript embed that mounts into any framework.",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs: "Stripo's HTML and CSS template pair, with optional AMP HTML.",
+  },
+  {
+    label: "Blocks, images and teams",
+    ours: "blocks",
+    theirs:
+      "Built-in modules, AMP blocks, real-time co-editing, and custom blocks on higher tiers.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs: "A company, with support plans and onboarding on paid tiers.",
+  },
+];
+
+const theirs = [
+  "You need AMP HTML email authoring or interactive Stripo modules out of the box.",
+  "You want a commercial vendor with managed onboarding and support.",
+  "Your team prefers Stripo's HTML/CSS template storage over a typed JSON document format.",
+];
+
+const ours = [
+  REASONS.noFee,
+  "You want zero per-email metering, zero branding watermarks, and no server token exchange.",
+  REASONS.saved,
+  REASONS.keyboard,
+  REASONS.fewBlocks,
+];
+
+const sources = [
+  { href: "https://stripo.email/plugin/", label: "plugin" },
+  { href: "https://stripo.email/plugin/#pricing", label: "pricing" },
+  { href: "https://plugin.stripo.email/", label: "docs" },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/stripo", label: "Stripo Plugin" },
+  ]}
+  description="Mailquilt vs Stripo Plugin side by side: cost, per-email metering, self-hosting, saved format, and when Stripo is the better choice."
+  title="Stripo Plugin open-source alternative: Mailquilt vs Stripo"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">An open-source alternative to Stripo Plugin</h1>
+      <p class="site-lead">
+        Both embed a drag-and-drop email editor in your app. Stripo Plugin is a
+        commercial editor metered by unique emails per month. Mailquilt is a set
+        of free, MIT-licensed packages that run in your app with no metering or
+        server account.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    migrationNote="Already have exported HTML emails from Stripo? @mailquilt/importers includes importHtml() to convert HTML templates into editable Mailquilt Format v7 blocks."
+    ours={ours}
+    rows={rows}
+    slug="stripo"
+    sources={sources}
+    theirs={theirs}
+    them="Stripo Plugin"
+  />
+</SitePage>

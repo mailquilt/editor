@@ -22,9 +22,14 @@ const roomToEdit = `
 ---
 
 <SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/playground", label: "Playground" },
+  ]}
   description="Try the Mailquilt email editor in your browser with nothing to install. Your email saves in this browser, and you can export it as JSON or HTML."
   frame={false}
   hideCta
+  structuredDataType="WebApplication"
   title="Email editor playground: try it in your browser - Mailquilt"
 >
   <div class="intro">

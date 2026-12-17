@@ -74,7 +74,7 @@ The editor designs emails. It works alongside whatever sends them, so it doesn't
 ```text
 Drag and drop ─┐
 Keyboard ──────┤
-AI ────────────┼─> Commands ──> Operations ──> "blocks" document ──> renderer ──> MJML ──> HTML
+AI ────────────┼─> Commands ──> Operations ──> "blocks" document ──> renderer ──> HTML
 MCP / CLI ─────┤                                    │
 Importers ─────┘                                    └──> email checker
 
@@ -164,7 +164,7 @@ The [document format reference](apps/docs/docs/document-format.mdx) lists every 
 - **Links are limited** to `http:`, `https:`, `mailto:`, `tel:` and Merge Tags such as `{{cta_url}}`, so a link can't run code. Image URLs are limited to `http:`, `https:` and Merge Tags.
 - **An Image without a URL** shows a placeholder on the canvas and is left out of the export. An Image needs alt text before it can have a link, because alt text is all that can name that link.
 - **Documents that can't be trusted are refused, never repaired:** malformed ones, unknown Block types and versions newer than the package supports. Nothing changes them, so a host's auto-save can't overwrite the original.
-- **Whatever loads also exports,** so values follow what MJML accepts. Colors are `#rgb`, `#rrggbb`, `rgb()` or `rgba()`—except Button `backgroundColor` and Email style `buttonBackgroundColor`, which use `solidColorSchema` and refuse `rgba()` because MJML paints buttons in two layers—the email width is a whole number of pixels up to 1200, and a Column is at least 1% wide. A language set by a Command must be a code such as `en` or `pt-BR`, or one Merge Tag as its whole value, such as `{{language}}`. A saved one loads whatever it is, so the email can still be opened and fixed, and the renderer escapes it.
+- **Whatever loads also exports,** so values follow what `@mailquilt/renderer` accepts. Colors are `#rgb`, `#rrggbb`, `rgb()` or `rgba()`—except Button `backgroundColor` and Email style `buttonBackgroundColor`, which use `solidColorSchema` and refuse `rgba()` because email buttons paint solid fills across table and VML layers—the email width is a whole number of pixels up to 1200, and a Column is at least 1% wide. A language set by a Command must be a code such as `en` or `pt-BR`, or one Merge Tag as its whole value, such as `{{language}}`. A saved one loads whatever it is, so the email can still be opened and fixed, and the renderer escapes it.
 
 ## 5. Blocks and settings
 
@@ -223,7 +223,7 @@ With a bundler, import `@mailquilt/editor`. Without one, such as in Rails, Larav
 - **Only pass back the latest document.** An earlier one counts as different, and loads. A host that saves to a server shouldn't set `value` from each response, because a late response would replace newer typing.
 - **`mq-change`** fires after each change, with the new document. The `mq-` prefix keeps it apart from the native `change` event of inputs.
 - **`mq-error`** fires when a document is refused, and nothing changes. `event.detail.reason` says why. It fires just after the code that set `value` finishes, so add the listener before setting `value`.
-- **`exportHtml()`** returns the email's HTML, and loads MJML the first time it's called.
+- **`exportHtml()`** returns the email's HTML, loading the built-in direct email HTML compiler lazily the first time it's called.
 - **`uploadImage`, `mergeTags` and `socialIconsUrl`** are optional properties for what the Host app supplies: a function that uploads an image to its own storage, its list of Merge Tags, and where the Social Block's icons are served from.
 
 ### The Shell
@@ -261,7 +261,7 @@ mailquilt/
 │   └── docs/                # The website: landing page, docs and Playground
 └── packages/
     ├── core/                # The document, Commands, Operations, undo and migrations
-    ├── renderer/            # Document → MJML → HTML
+    ├── renderer/            # Document → email-client HTML & plain text (zero third-party deps)
     ├── editor/              # <mailquilt-editor> and <mailquilt-shell>, plus a CDN build and React/Vue/Svelte types
     ├── importers/           # Pure TS importers for Unlayer, Beefree, MJML, and raw HTML
     ├── templates/           # Optional MIT starter emails and Saved Rows (zero runtime deps)
@@ -277,10 +277,9 @@ Framework wrapper packages are intentionally omitted: `<mailquilt-editor>` and `
 ### Dependency rules
 
 - `core` has no DOM, UI framework or app dependencies.
-- `renderer` depends on `core` and MJML.
-- `editor` depends on `core` and `renderer`, and loads MJML only when it's needed.
-- Framework wrappers depend only on `editor`, and take their framework as a peer dependency.
-- `packages/*` runtime code never imports from `apps/*`. Test-only exceptions (`packages/editor/test/keyboard-page.test.ts`, `packages/install-checks/prepare.ts`, and `packages/install-checks/tests/` specs for CDN, Next.js, plain JS, save, and starter-email) read files from `apps/docs` to copy and verify docs and examples against the code, with matching `inputs` in `packages/editor/turbo.json` and `packages/install-checks/turbo.json`.
+- `renderer` depends only on `core` (zero third-party runtime dependencies).
+- `editor` depends on `core` and `renderer`, and loads the direct HTML compiler lazily only when Check or export needs it.
+- `packages/*` runtime code never imports from `apps/*`. Test-only exceptions (`packages/editor/test/keyboard-page.test.ts`, `packages/install-checks/prepare.ts`, and `packages/install-checks/tests/` specs for CDN, plain JS, save, React, Vue, Angular, Svelte, and starter-email) read files from `apps/docs` to copy and verify docs and examples against the code, with matching `inputs` in `packages/editor/turbo.json` and `packages/install-checks/turbo.json`.
 - `ai` and `importers` depend on `core`; `ai` holds no API keys and requires no AI provider.
 
 ### Technology

@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 
 import { starterEmail as fromJavaScript } from "../docs/_quick-start/starter-email.js";
 import { starterEmail as fromTypeScript } from "../docs/_quick-start/starter-email.ts";
-import { pageLastModified } from "../site/last-modified.ts";
+import { pageLastModified, pagePublished } from "../site/last-modified.ts";
 import { paintHtml, paintJson } from "../site/paint.ts";
 import { syncStarterEmails } from "../site/starter-emails.ts";
 
@@ -26,7 +26,7 @@ describe("docs site Node checks", () => {
     assert.equal(paintedHtml.includes('<span class="t">'), false);
   });
 
-  it("pageLastModified returns undefined in a git repository with no commits", async () => {
+  it("pageLastModified and pagePublished return undefined in a git repository with no commits", async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), "mailquilt-empty-repo-"));
     const previous = process.cwd();
     try {
@@ -38,6 +38,7 @@ describe("docs site Node checks", () => {
       );
       process.chdir(dir);
       assert.equal(pageLastModified("/"), undefined);
+      assert.equal(pagePublished("/"), undefined);
     } finally {
       process.chdir(previous);
       await rm(dir, { force: true, recursive: true });

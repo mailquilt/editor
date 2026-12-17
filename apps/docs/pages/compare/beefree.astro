@@ -41,6 +41,12 @@ const rows: CompareRow[] = [
     theirs: "Beefree's JSON, with HTML, and AMP HTML, from the same save.",
   },
   {
+    label: "Migration",
+    ours: "migration",
+    theirs:
+      "Uses Beefree's JSON schema; HTML import is metered on lower tiers.",
+  },
+  {
     label: "Outlook",
     ours: "outlook",
     theirs:
@@ -67,6 +73,7 @@ const theirs = [
 
 const ours = [
   REASONS.noFee,
+  REASONS.importers,
   "You'd rather not run a sign-in step on your server before the editor can open.",
   REASONS.saved,
   REASONS.keyboard,
@@ -88,25 +95,32 @@ const sources = [
 ---
 
 <SitePage
-  description="Mailquilt and Beefree SDK side by side: cost, sign-in, where the editor loads from, frameworks and saved format, and when Beefree is the better choice."
-  title="An open-source Beefree SDK alternative: Mailquilt compared with Beefree"
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/beefree", label: "Beefree SDK" },
+  ]}
+  description="Mailquilt vs Beefree SDK side by side: cost, sign-in, self-hosting, frameworks, direct Beefree JSON import, and when Beefree is the better choice."
+  title="Beefree SDK open-source alternative: Mailquilt vs Beefree"
 >
   <header class="site-intro">
     <div class="site-wrap">
       <h1 class="site-h1">An open-source alternative to Beefree SDK</h1>
       <p class="site-lead">
         Both put a drag-and-drop email editor in your app. Beefree SDK is a
-        hosted, commercial editor with many more features. Mailquilt is a set of
-        free, MIT-licensed packages that run in your app. This page sets them
-        side by side, and says when Beefree is the better choice.
+        hosted, commercial suite with email, page, and pop-up builders.
+        Mailquilt is a set of free, MIT-licensed packages that run in your app
+        and can import existing Beefree JSON directly.
       </p>
     </div>
   </header>
 
   <Versus
     checked={COMPARED}
+    migrationNote="Already have templates in Beefree? @mailquilt/importers includes importBeefree() (and npx @mailquilt/cli import --from beefree) to convert Beefree JSON into editable Mailquilt Format v7 blocks."
     ours={ours}
     rows={rows}
+    slug="beefree"
     sources={sources}
     theirs={theirs}
     them="Beefree SDK"

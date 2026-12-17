@@ -131,3 +131,35 @@ export const pageLastModified = (route: string) => {
     // Missing commits or git errors leave the page undated.
   }
 };
+
+/**
+ * The date of the git commit that first added the page served at `route`,
+ * following renames. Undefined outside a git checkout, in a shallow one, or
+ * for an uncommitted file.
+ */
+export const pagePublished = (route: string) => {
+  const name = route.replace(/\/$/u, "") || "/index";
+  const file = path.join(SITE_IN_REPO, "pages", `${name}.astro`);
+  let root: string;
+  try {
+    root = git(["rev-parse", "--show-toplevel"], process.cwd());
+  } catch {
+    return;
+  }
+  if (!existsSync(path.join(root, file))) {
+    return;
+  }
+  try {
+    if (git(["rev-parse", "--is-shallow-repository"], root) === "true") {
+      return;
+    }
+    const output = git(
+      ["log", "--diff-filter=A", "--follow", "--format=%cI", "--", file],
+      root
+    );
+    const lines = output.split("\n").filter(Boolean);
+    return lines.at(-1) || undefined;
+  } catch {
+    // Missing commits or git errors leave the page undated.
+  }
+};

@@ -2,7 +2,7 @@
 title: Packages
 description: All 8 published Mailquilt packages, what each one is for, runtime prerequisites, and which one to install.
 seo:
-  title: "Packages: all 8 Mailquilt packages for email editing, rendering, AI, MCP and CLI"
+  title: "All 8 packages: editor, renderer & add-ons"
 ---
 
 Most apps install one package, and `@mailquilt/core` too if they create emails in code. Which one depends on whether you want the editor, the HTML, or the email as data.
@@ -15,13 +15,13 @@ Each package is on npm, linked below, and the code for all of them is in [one re
 | [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) | `renderEmail()`, `renderPreview()`, synchronous `createRenderer()`, `renderText()`, `checkEmail()`, `richTextToHtml()`, `headingToHtml()`, and `socialIconUrl()` for both `BlocksDocument` and `HtmlDocument`, with multi-ESP syntax emission, Test Personas, RTL & translations, Brand Check, Can I email advisories, broken links, and custom rules. | You want server-side HTML/plain text, pre-flight checks, or synchronous preview rendering for a custom editor. |
 | [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) | Format `v7` document types (`EmailDocument`, `BlocksDocument`, `HtmlDocument`), `createEmail()`, `createHtmlEmail()`, `loadDocument()`, `createEditor()`, `createHtmlEditor()`, `@mailquilt/core/controller` (`createEditorController()`), tree/clipboard/color/validator helpers, collaboration primitives (`applyRemote()`, `loadOperations()`), condition/loop evaluation, lock enforcement, translation resolution, and Commands. | You create, check, or mutate emails in code, or build a custom editor UI on top of Mailquilt's document engine. |
 
-### Optional ecosystem packages
+## Optional ecosystem packages
 
 Add any of these alongside the three core packages when you need importers, templates, AI, an MCP server or a CLI:
 
 | Package | What it gives you | Install it when |
 | --- | --- | --- |
-| [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) | Pure TypeScript importers for Unlayer JSON, Beefree JSON, MJML, and raw HTML (`importEmail()`, `detectImportFormat()`, `importUnlayer()`, `importBeefree()`, `importMjml()`, `importHtml()`), plus inline rich-text converters (`htmlToRichText()`, `htmlToHeadingText()`). | You migrate existing templates into Mailquilt, wire `importHtml` into Full HTML mode, or convert inline HTML in a custom editor. |
+| [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) | Pure TypeScript importers for Unlayer JSON, Beefree JSON, MJML, and raw HTML (`importEmail()`, `detectImportFormat()`, `importUnlayer()`, `importBeefree()`, `importMjml()`, `importHtml()`), plus inline rich-text converters (`htmlToRichText()`, `htmlToHeadingText()`). See [Import emails](./importers). | You migrate existing templates into Mailquilt, wire `importHtml` into Full HTML mode, or convert inline HTML in a custom editor. |
 | [`@mailquilt/templates`](https://www.npmjs.com/package/@mailquilt/templates) | 24 Starter emails, 20 composable Saved Rows, brand hydration (`applyBrand()`), and a lightweight metadata catalog in Format `v7`, tree-shakeable with zero runtime dependencies. See [Starter emails & Saved Rows](./templates). | You want ready-made MIT Starter emails and Saved Rows for `starterEmails` and `savedRows`. |
 | [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) | Provider-agnostic BYO AI engine (`createAiClient`) for prompt-to-email, lock-aware validated Command diffs, inline rewrite, brand style extraction, 1-click Check auto-fix, and `translateEmail()`. See [AI assistant](./ai-assistant). | You want to power the editor's opt-in `ai` property or translate emails with your own model or server proxy. |
 | [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) | Standalone stdio MCP server (`mailquilt-mcp`) backed by `core`, `renderer` and `importers` with 9 tools (including `import_email`) supporting `locale`, `mergeTagSyntax`, `persona`, Brand Check, and compatibility. See [CLI & MCP server](./cli-and-mcp). | You want Claude Code, Cursor, Codex or another MCP client to create, import, edit, render and check emails directly. |
@@ -52,7 +52,7 @@ Add any of these alongside the three core packages when you need importers, temp
 | `@mailquilt/renderer` | Node 22 or later, and Chrome and Edge 110, Firefox 115 and Safari 16.4, or later. |
 | `@mailquilt/core` and `@mailquilt/importers` | Node 22 or later, and Chrome and Edge 110, Firefox 115 and Safari 16, or later. |
 | `@mailquilt/templates` | Node 22 or later, and any modern browser. |
-| `@mailquilt/ai` | Node 22 or later, and Chrome and Edge 110, Firefox 115 and Safari 16, or later. |
+| `@mailquilt/ai` | Node 22 or later, and Chrome/Edge 123, Firefox 138, Safari 17.2 (or earlier when bundled). |
 | `@mailquilt/mcp` and `@mailquilt/cli` | Node 22 or later. |
 
 The packages are ES modules, with no CommonJS build. They are built for ES2023, which sets the lowest versions for `core`. The renderer's text patterns need Safari 16.4, and the editor's styles need Chrome 111 and Firefox 121. The editor's tests run in the current Chromium, Firefox and WebKit, so the lowest versions come from what the code uses, not from a test.

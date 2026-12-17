@@ -1,8 +1,8 @@
 ---
 title: Programmatic editor API
-description: Apply Commands, control undo/redo, selection, and view state, and subscribe to Operations and view events on a live <mailquilt-editor> or <mailquilt-shell> instance.
+description: Apply Commands, control undo/redo, selection, and view state, and subscribe to Operations and events on a live editor or Shell element.
 seo:
-  title: "Programmatic email editor API: apply Commands, selection & Operations"
+  title: "Programmatic API: Commands, selection & Operations"
 ---
 
 Replacing `editor.value` with a modified document treats it as a new email load, which clears local undo history and moves focus. When your app needs to drive changes into a **live** `<mailquilt-editor>` or `<mailquilt-shell>` — for example from a custom sidebar, a toolbar button, an AI workflow, or a keyboard shortcut — use the imperative methods directly on the element (or React `ref`).

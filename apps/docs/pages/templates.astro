@@ -7,6 +7,7 @@ import { withBase } from "blume/components/islands/base-path.ts";
 
 import PlaygroundNote from "../components/playground-note.astro";
 import SitePage from "../components/site-page.astro";
+import { SITE_URL } from "../site/project.ts";
 import { getTemplateGalleryData } from "../site/rendered-templates.ts";
 import type { BenchItemData } from "../site/templates-bench.ts";
 
@@ -71,11 +72,29 @@ const [firstCollection] = collections;
 if (!first || !firstCollection) {
   throw new Error("@mailquilt/templates exported no Starter emails.");
 }
+const templateListSchema = {
+  "@type": "ItemList",
+  itemListElement: allBenchItems.map((item, index) => ({
+    "@type": "ListItem",
+    description: item.description,
+    name: item.name,
+    position: index + 1,
+    url: `${SITE_URL}/templates#${item.id}`,
+  })),
+  name: "Mailquilt MIT Starter emails and Saved Rows",
+  numberOfItems: allBenchItems.length,
+};
 ---
 
 <SitePage
-  description={`Proof ${starters.length} MIT Starter emails and ${rows.length} Saved Rows from @mailquilt/templates at true desktop and phone widths, inspect their Row structure and Merge Tags, and download JSON or HTML.`}
-  title={`MIT email templates & Saved Rows (${starters.length} Starter emails, ${rows.length} Saved Rows) - Mailquilt`}
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/templates", label: "Templates" },
+  ]}
+  description={`Browse ${starters.length} MIT Starter emails and ${rows.length} Saved Rows from @mailquilt/templates, preview desktop and phone layouts, and download JSON or HTML.`}
+  extraJsonLd={[templateListSchema]}
+  structuredDataType="CollectionPage"
+  title="MIT email templates & Saved Rows - Mailquilt"
 >
   <header class="site-intro bench-intro">
     <div class="site-wrap bench-intro-grid">

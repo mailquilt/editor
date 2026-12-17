@@ -1,6 +1,7 @@
 import { appendFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
+import editorPkg from "@mailquilt/editor/package.json" with { type: "json" };
 import type { AstroIntegration } from "astro";
 import { defineConfig } from "blume";
 import { filesystem } from "blume/sources";
@@ -8,7 +9,8 @@ import { filesystem } from "blume/sources";
 import { codeDark, codeLight } from "./site/code-themes";
 import { EDITOR_MIN_HEIGHT, EDITOR_PHONE_WIDTH } from "./site/editor-facts";
 import { BLOCK_NAMES, COUNTS, EMAIL_WIDTH } from "./site/package-facts";
-import { DESCRIPTION, NPM, REPO, SITE_URL, SOCIAL_IMAGE } from "./site/project";
+import { AUTHOR, DESCRIPTION, NPM, REPO, SITE_URL } from "./site/project";
+import { writeExampleAssets } from "./site/rendered-examples";
 import { writeTemplateAssets } from "./site/rendered-templates";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
 import schemaV5 from "./site/schemas/v5.json" with { type: "json" };
@@ -21,18 +23,45 @@ import schemaV6 from "./site/schemas/v6.json" with { type: "json" };
  * only by the site itself for clickjacking protection (example previews use
  * inline `srcdoc` iframes, which are not governed by `frame-ancestors`).
  */
-const SECURITY_HEADERS = `
+const SECURITY_AND_CACHE_HEADERS = `
 /*
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Content-Security-Policy: frame-ancestors 'self'
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/og/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/template-assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/example-assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/schema/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.webp
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.png
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.ico
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 `;
 
 const securityHeaders: AstroIntegration = {
   hooks: {
     "astro:build:done": async ({ dir }) => {
-      await appendFile(new URL("_headers", dir), SECURITY_HEADERS);
+      await appendFile(new URL("_headers", dir), SECURITY_AND_CACHE_HEADERS);
     },
   },
   name: "mailquilt-security-headers",
@@ -125,22 +154,50 @@ const templateAssets: AstroIntegration = {
   name: "mailquilt-template-assets",
 };
 
+/**
+ * Emits static JSON and HTML download files for the example emails so
+ * /examples and Markdown mirrors stay lightweight without inline data: URIs.
+ */
+const exampleAssets: AstroIntegration = {
+  hooks: {
+    "astro:config:setup": async ({ config }) => {
+      await writeExampleAssets(config.publicDir);
+    },
+  },
+  name: "mailquilt-example-assets",
+};
+
 export default defineConfig({
   agents: {
-    // Blume lists only the docs pages, so the site's own pages and schemas are named here.
+    catalog: {
+      queries: {
+        "api:docs": [
+          "list Mailquilt documentation pages as JSON",
+          "fetch a Mailquilt guide or API reference in Markdown",
+          "get the Mailquilt documentation navigation tree",
+        ],
+        "docs:llms-txt": [
+          "what is Mailquilt",
+          "open-source MIT drag-and-drop email editor for any web framework",
+          "open-source alternative to Unlayer or Beefree SDK",
+          "render email HTML from JSON in Node.js without a DOM",
+        ],
+        "skill:mailquilt": [
+          "add an open-source drag-and-drop email editor to a React, Vue, Svelte, Angular or HTML app",
+          "import Unlayer, Beefree, MJML or HTML email templates into Mailquilt Format v7 JSON",
+          "configure Mailquilt MCP server, CLI check, Custom Blocks or theme tokens",
+        ],
+      },
+    },
+    // Keep details concise and non-duplicative; Blume lists site pages and skills below.
     llmsTxt: {
       details: [
-        "Mailquilt ships 8 MIT-licensed ES-module packages (Format v7 JSON, 12 built-in Blocks + Custom Blocks, 8 UI locales, Node 22+).",
+        "Mailquilt ships 8 MIT-licensed ES-module packages (Web Components `<mailquilt-editor>` and `<mailquilt-shell>`, zero-dependency direct email HTML compiler, Format v7 JSON, 12 built-in Blocks + Custom Blocks, Unlayer/Beefree/MJML/HTML importers, 24 Starter emails, 8 UI locales, BYO AI, MCP, CLI; Node 22+).",
         "",
-        "Beyond the docs, the site publishes these pages and machine-readable artifacts:",
+        "Install: `npm install @mailquilt/editor` · Agent skill: `npx skills add mailquilt/editor --skill mailquilt`",
         "",
-        `- [Agent Skill](${SITE_URL}/skill.md): concise setup, package chooser, and pitfalls for coding agents.`,
+        `- [Agent Skill](${SITE_URL}/skill.md): setup order, package chooser, and pitfalls for coding agents.`,
         `- [Format v7 JSON Schema](${SITE_URL}/schema/v7.json): authoritative schema for BlocksDocument and HtmlDocument.`,
-        `- [Playground](${SITE_URL}/playground): the Shell, to try the editor with nothing to install.`,
-        `- [Templates](${SITE_URL}/templates): live visual previews of all 24 MIT Starter emails and 20 Saved Rows from @mailquilt/templates.`,
-        `- [Examples](${SITE_URL}/examples): example emails, with their JSON and HTML to download.`,
-        `- [Compare](${SITE_URL}/compare): Mailquilt beside [Unlayer](${SITE_URL}/compare/unlayer), [Beefree](${SITE_URL}/compare/beefree), [GrapesJS](${SITE_URL}/compare/grapesjs), and [Easy Email](${SITE_URL}/compare/easy-email).`,
-        `- [Why Mailquilt](${SITE_URL}/why): why it exists, and what the editor will never do.`,
       ].join("\n"),
     },
     // The hand-written skill, at the repo root so `npx skills add` finds it
@@ -161,7 +218,7 @@ export default defineConfig({
     repo: "editor",
   },
   // Blume runs its own first, so `_headers` is there to add to.
-  integrations: [securityHeaders, jsonSchema, templateAssets],
+  integrations: [securityHeaders, jsonSchema, templateAssets, exampleAssets],
   // Each docs page's date comes from the last commit that changed it, for
   // the page and the sitemap.
   lastModified: "git",
@@ -261,18 +318,56 @@ export default defineConfig({
       { label: "Why Mailquilt", path: "/why" },
     ],
   },
+  redirects: [
+    { from: "/docs/nextjs", status: 301, to: "/docs/react" },
+    { from: "/roadmap", status: 301, to: "/why" },
+  ],
   seo: {
-    og: { image: SOCIAL_IMAGE.path },
+    datePublished: "git",
+    og: {
+      description:
+        "Free, MIT-licensed drag-and-drop email editor Web Component.",
+      enabled: true,
+      logo: "/favicon.svg",
+      titles: {
+        "/": "Mailquilt — Open-source drag-and-drop email editor",
+        "/compare": "Mailquilt vs Unlayer, Beefree, Stripo, GrapesJS & others",
+        "/compare/beefree": "An open-source alternative to Beefree SDK",
+        "/compare/easy-email": "Mailquilt vs Easy Email (React 19 & Safari)",
+        "/compare/emailbuilder-js": "Mailquilt vs EmailBuilder.js",
+        "/compare/grapesjs": "Mailquilt vs GrapesJS for email",
+        "/compare/maily": "Mailquilt vs Maily",
+        "/compare/stripo": "An open-source alternative to Stripo Plugin",
+        "/compare/templatical": "Mailquilt vs Templatical",
+        "/compare/unlayer": "An open-source alternative to Unlayer",
+        "/examples": "Example emails — free HTML & Format v7 JSON",
+        "/examples/product-update": "Product update email template",
+        "/examples/receipt": "Receipt email template",
+        "/examples/welcome": "Welcome email template",
+        "/playground": "Mailquilt Playground — try the editor in your browser",
+        "/templates": "24 MIT Starter emails & 20 Saved Rows",
+        "/why": "Why Mailquilt — an email editor you own, not rent",
+      },
+    },
     // Who publishes the site, cited as publisher on every page.
     organization: {
       logo: "/logo.svg",
-      sameAs: ["https://github.com/mailquilt"],
+      sameAs: ["https://github.com/mailquilt", NPM, AUTHOR.url],
     },
     // What Mailquilt is, on the home page: a free, MIT-licensed library.
     software: {
+      downloadUrl: "https://www.npmjs.com/package/@mailquilt/editor",
+      installUrl: `${SITE_URL}/docs/quick-start`,
       license: `${REPO}/blob/main/LICENSE`,
+      operatingSystem: "Web, macOS, Linux, Windows",
       price: 0,
       sameAs: [REPO, NPM],
+      softwareRequirements:
+        "Node.js 22+, Chrome 111+, Firefox 121+, Safari 16.4+",
+      softwareVersion: editorPkg.version,
+    },
+    x: {
+      creator: "@yourcodebuddy",
     },
   },
   theme: {

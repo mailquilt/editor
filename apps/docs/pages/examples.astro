@@ -7,6 +7,7 @@ import ExampleEmail from "../components/example-email.astro";
 import PlaygroundNote from "../components/playground-note.astro";
 import SitePage from "../components/site-page.astro";
 import { capitalized, COUNTS } from "../site/package-facts.ts";
+import { SITE_URL } from "../site/project.ts";
 import { renderedExamples } from "../site/rendered-examples.ts";
 
 // Each example's page is a file under pages/examples/, as Blume's sitemap
@@ -23,10 +24,28 @@ if (withoutPage.length > 0) {
       .join(", ")}, rendering components/example-page.astro.`
   );
 }
+const exampleListSchema = {
+  "@type": "ItemList",
+  itemListElement: renderedExamples.map((example, index) => ({
+    "@type": "ListItem",
+    description: example.summary,
+    name: `${example.name} email template`,
+    position: index + 1,
+    url: `${SITE_URL}/examples/${example.slug}`,
+  })),
+  name: "Mailquilt example emails",
+  numberOfItems: renderedExamples.length,
+};
 ---
 
 <SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/examples", label: "Examples" },
+  ]}
   description="Example emails made with Mailquilt: a welcome email, a receipt and a product update, each with the JSON document to open in the Playground."
+  extraJsonLd={[exampleListSchema]}
+  structuredDataType="CollectionPage"
   title="Example emails: welcome, receipt and product update - Mailquilt"
 >
   <header class="site-intro">

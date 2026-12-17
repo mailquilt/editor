@@ -1,0 +1,111 @@
+---
+// Mailquilt beside EmailBuilder.js. Every line about EmailBuilder.js was read
+// from its own site or repository on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED, REASONS } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "An open-source block-based email builder and static HTML renderer from Waypoint.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs:
+      "MIT and free. Waypoint also offers a commercial hosted email API and template builder.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs:
+      "The renderer (@usewaypoint/email-builder) is on npm; the visual editor is an example app you fork and maintain yourself.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs: "React 16–18 with Material UI (MUI).",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs:
+      "EmailBuilder.js JSON, rendered to static HTML with renderToStaticMarkup.",
+  },
+  {
+    label: "What you build",
+    ours: "build",
+    theirs:
+      "You fork the Vite/MUI example app and wire your own rich-text toolbar, undo/redo, image upload flow, and drag-and-drop palette.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs: "Community issue tracker; paid plans on Waypoint's hosted service.",
+  },
+];
+
+const theirs = [
+  "Your app already uses React 18 and MUI and you specifically want to fork and own the editor source directly.",
+  "You only need a small, static transactional block renderer with no drag-and-drop canvas.",
+];
+
+const ours = [
+  "You want an installable npm package (or CDN build) instead of forking and maintaining an example app.",
+  "Your app uses React 19, Vue, Svelte, Angular, or plain HTML, or you want built-in drag-and-drop, rich-text formatting, undo/redo, Check Studio, and image uploads.",
+  REASONS.importers,
+  REASONS.keyboard,
+];
+
+const sources = [
+  {
+    href: "https://github.com/usewaypoint/email-builder-js",
+    label: "repository",
+  },
+  {
+    href: "https://www.usewaypoint.com/open-source/emailbuilderjs",
+    label: "website",
+  },
+  {
+    href: "https://www.npmjs.com/package/@usewaypoint/email-builder",
+    label: "npm package",
+  },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/emailbuilder-js", label: "EmailBuilder.js" },
+  ]}
+  description="Mailquilt vs EmailBuilder.js side by side: installable package vs forked MUI app, React 19 and multi-framework support, drag-and-drop, undo, and importers."
+  title="EmailBuilder.js alternative: Mailquilt vs EmailBuilder.js"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">An alternative to EmailBuilder.js</h1>
+      <p class="site-lead">
+        Both are MIT-licensed email builders that save structured JSON.
+        EmailBuilder.js ships its renderer on npm and expects you to fork its
+        React/MUI editor app. Mailquilt ships a ready-to-embed Web Component
+        from npm or a CDN for any framework.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    migrationNote="Moving exported HTML emails from EmailBuilder.js? @mailquilt/importers includes importHtml() to bring them into Mailquilt Format v7."
+    ours={ours}
+    rows={rows}
+    slug="emailbuilder-js"
+    sources={sources}
+    theirs={theirs}
+    them="EmailBuilder.js"
+  />
+</SitePage>

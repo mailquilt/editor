@@ -2,6 +2,7 @@
 // One example email: what it is, its shape, size and Merge Tags, downloads of
 // its JSON and HTML, and a preview with sample values in place of the tags.
 import type { BlocksDocument } from "@mailquilt/core";
+import { withBase } from "blume/components/islands/base-path.ts";
 
 import { emailShape, htmlSize } from "../site/measure.ts";
 
@@ -108,7 +109,7 @@ const Heading = level;
         class="site-button"
         data-tone="quiet"
         download={`${slug}.json`}
-        href={download}
+        href={withBase(download)}
       >
         Download the JSON
       </a>
@@ -116,7 +117,7 @@ const Heading = level;
         class="site-button"
         data-tone="quiet"
         download={`${slug}.html`}
-        href={htmlDownload}
+        href={withBase(htmlDownload)}
       >
         Download the HTML
       </a>

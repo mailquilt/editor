@@ -25,6 +25,11 @@ const kind = example.name.toLowerCase();
 ---
 
 <SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/examples", label: "Examples" },
+    { href: `/examples/${slug}`, label: example.name },
+  ]}
   description={`A free ${kind} email template, ${example.summary}. Download its HTML, or its JSON to change it in the Mailquilt editor.`}
   title={`${example.name} email template: free HTML and JSON - Mailquilt`}
 >

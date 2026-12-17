@@ -2,6 +2,8 @@
 // One other editor beside Mailquilt, row by row, with when to choose each.
 // The page that uses it holds the other editor's facts, and the date they were
 // read on. Mailquilt's own come from MAILQUILT in site/project.ts.
+import { withBase } from "blume/components/islands/base-path.ts";
+
 import { MAILQUILT } from "../site/project.ts";
 import type { CompareRow } from "../site/project.ts";
 import ChooseMailquilt from "./choose-mailquilt.astro";
@@ -10,10 +12,14 @@ import CompareTable from "./compare-table.astro";
 interface Props {
   /** The day each line about the other editor was read from its own pages. */
   checked: string;
+  /** Optional migration hint linking to /docs/importers. */
+  migrationNote?: string;
   /** Reasons to choose Mailquilt instead. */
   ours: string[];
   /** One fact per row, for both editors. */
   rows: CompareRow[];
+  /** Current page slug under /compare/, used to filter sibling links. */
+  slug?: string;
   /** The other editor's own pages each line was read from. */
   sources: { href: string; label: string }[];
   /** Reasons to choose the other editor. */
@@ -22,7 +28,24 @@ interface Props {
   them: string;
 }
 
-const { checked, ours, rows, sources, theirs, them } = Astro.props;
+const ALL_COMPARISONS = [
+  { href: "/compare/unlayer", label: "Unlayer", slug: "unlayer" },
+  { href: "/compare/beefree", label: "Beefree SDK", slug: "beefree" },
+  { href: "/compare/stripo", label: "Stripo", slug: "stripo" },
+  { href: "/compare/grapesjs", label: "GrapesJS", slug: "grapesjs" },
+  { href: "/compare/easy-email", label: "Easy Email", slug: "easy-email" },
+  { href: "/compare/templatical", label: "Templatical", slug: "templatical" },
+  { href: "/compare/maily", label: "Maily", slug: "maily" },
+  {
+    href: "/compare/emailbuilder-js",
+    label: "EmailBuilder.js",
+    slug: "emailbuilder-js",
+  },
+];
+
+const { checked, migrationNote, ours, rows, slug, sources, theirs, them } =
+  Astro.props;
+const others = ALL_COMPARISONS.filter((entry) => entry.slug !== slug);
 ---
 
 <CompareTable
@@ -51,6 +74,28 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
       ))}
     </tbody>
   </table>
+  <div class="site-measure versus-after" slot="after">
+    {migrationNote && (
+      <p>
+        {migrationNote}{" "}
+        <a class="site-link" href={withBase("/docs/importers")}>
+          Read the import guide
+        </a>
+        .
+      </p>
+    )}
+    <p class="site-small site-muted">
+      Other comparisons:{" "}
+      {others.map((other, index) => (
+        <>
+          <a class="site-link" href={withBase(other.href)}>
+            {other.label}
+          </a>
+          {index < others.length - 1 ? ", " : "."}
+        </>
+      ))}
+    </p>
+  </div>
 </CompareTable>
 
 <section class="site-section">
@@ -70,3 +115,12 @@ const { checked, ours, rows, sources, theirs, them } = Astro.props;
   next={{ href: "/compare", label: "Compare it with others" }}
   reasons={ours}
 />
+
+<style>
+  .versus-after {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+</style>

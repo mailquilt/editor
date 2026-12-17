@@ -79,8 +79,13 @@ const sources = [
 ---
 
 <SitePage
-  description="Mailquilt and Easy Email side by side: license and cost, React versions, browsers, what you save and what's included, and when Easy Email is the better choice."
-  title="An open-source Easy Email alternative: Mailquilt compared with Easy Email"
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/easy-email", label: "Easy Email" },
+  ]}
+  description="Mailquilt vs Easy Email: license and cost, React 19 and cross-browser support, saved format, MJML import, and when Easy Email is the better choice."
+  title="Easy Email alternative for React 19: Mailquilt vs Easy Email"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -95,8 +100,10 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    migrationNote="Moving MJML templates out of Easy Email? @mailquilt/importers includes importMjml() to bring them into Mailquilt Format v7."
     ours={ours}
     rows={rows}
+    slug="easy-email"
     sources={sources}
     theirs={theirs}
     them="Easy Email"

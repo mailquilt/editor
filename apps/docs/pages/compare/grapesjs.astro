@@ -79,8 +79,13 @@ const sources = [
 ---
 
 <SitePage
-  description="Mailquilt and GrapesJS side by side: what each one is, license and cost, frameworks, what you save and what you build, and when GrapesJS is the better choice."
-  title="An open-source GrapesJS alternative for email: Mailquilt compared with GrapesJS"
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/grapesjs", label: "GrapesJS" },
+  ]}
+  description="Mailquilt vs GrapesJS for email: what each one is, license and cost, frameworks, saved format, MJML import, and when GrapesJS is the better choice."
+  title="GrapesJS alternative for email: Mailquilt vs GrapesJS"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -96,8 +101,10 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    migrationNote="Moving from GrapesJS MJML or newsletter HTML? @mailquilt/importers includes importMjml() and importHtml() to convert templates into editable Format v7 blocks."
     ours={ours}
     rows={rows}
+    slug="grapesjs"
     sources={sources}
     theirs={theirs}
     them="GrapesJS"

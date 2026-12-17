@@ -1,0 +1,101 @@
+---
+// Mailquilt beside Maily. Every line about Maily was read from its own site
+// or repository on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED, REASONS } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "An open-source, Notion-style email document editor built on React, Tiptap, and Tailwind CSS.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs: "MIT and free.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs: "Installed from npm (@maily-to/core and @maily-to/render).",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs: "React (requires Tailwind CSS styling in the host app).",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs: "Tiptap / ProseMirror JSON rendered to HTML with @maily-to/render.",
+  },
+  {
+    label: "Blocks, images and teams",
+    ours: "blocks",
+    theirs:
+      "Slash-command blocks (text, buttons, images, variables, repeat loops, show-if conditions, columns) focused on single-flow writing.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs: "Open-source community and GitHub issue tracker.",
+  },
+];
+
+const theirs = [
+  "Your app uses React and Tailwind CSS and you want a pure Tiptap document-writing flow.",
+  "Your emails are mostly text-first transactional or personal updates rather than multi-column marketing layouts.",
+];
+
+const ours = [
+  "Your app isn't built with React and Tailwind, or you want Shadow DOM CSS isolation.",
+  "You want both a full drag-and-drop Studio canvas and a distraction-free Simple preset with / slash commands in one package.",
+  REASONS.importers,
+  REASONS.keyboard,
+];
+
+const sources = [
+  { href: "https://github.com/arikchakma/maily.to", label: "repository" },
+  { href: "https://maily.to", label: "website" },
+  {
+    href: "https://www.npmjs.com/package/@maily-to/core",
+    label: "npm package",
+  },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/maily", label: "Maily" },
+  ]}
+  description="Mailquilt vs Maily side by side: drag-and-drop Studio and Simple modes, framework support, CSS isolation, saved format, and when Maily is the better choice."
+  title="Mailquilt vs Maily: drag-and-drop vs document email editor"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Mailquilt and Maily</h1>
+      <p class="site-lead">
+        Both are MIT-licensed email editors that run in your app. Maily focuses
+        on a Notion-style Tiptap document flow for React and Tailwind. Mailquilt
+        is a framework-agnostic Web Component with both a drag-and-drop Studio
+        canvas and a Simple writing preset.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    ours={ours}
+    rows={rows}
+    slug="maily"
+    sources={sources}
+    theirs={theirs}
+    them="Maily"
+  />
+</SitePage>

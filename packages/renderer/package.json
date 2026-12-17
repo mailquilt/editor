@@ -3,22 +3,45 @@
   "version": "0.11.0",
   "description": "Turns a Mailquilt email into HTML for Gmail, Outlook, Apple Mail and other email clients. Runs without a DOM.",
   "keywords": [
+    "accessibility",
+    "caniemail",
     "email",
     "email-builder",
     "email-html",
+    "email-linter",
     "email-renderer",
     "email-template",
-    "html-email"
+    "gmail",
+    "handlebars",
+    "html-email",
+    "jinja",
+    "liquid",
+    "mailchimp",
+    "mailquilt",
+    "mit",
+    "outlook",
+    "plain-text",
+    "rtl",
+    "vml",
+    "zero-dependency"
   ],
-  "homepage": "https://editor.mailquilt.com",
+  "homepage": "https://editor.mailquilt.com/docs/render-on-a-server",
   "bugs": {
     "url": "https://github.com/mailquilt/editor/issues"
   },
   "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mailquilt/editor.git",
     "directory": "packages/renderer"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "files": [
     "dist",
