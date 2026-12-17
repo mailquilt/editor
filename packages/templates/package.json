@@ -7,20 +7,35 @@
     "email-builder",
     "email-editor",
     "email-template",
+    "email-templates",
+    "html-email",
     "json",
     "mailquilt",
+    "mit",
+    "newsletter",
     "saved-rows",
-    "starter-emails"
+    "starter-emails",
+    "transactional-email",
+    "white-label",
+    "zero-dependency"
   ],
-  "homepage": "https://editor.mailquilt.com",
+  "homepage": "https://editor.mailquilt.com/templates",
   "bugs": {
     "url": "https://github.com/mailquilt/editor/issues"
   },
   "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mailquilt/editor.git",
     "directory": "packages/templates"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "files": [
     "brand",

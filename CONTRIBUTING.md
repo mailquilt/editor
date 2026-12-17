@@ -16,6 +16,7 @@ Before you suggest a change to how something works, read [`docs/adr/`](docs/adr)
 The README's [Working on it](README.md#working-on-it) section has the setup and commands. A pull request needs:
 
 - **One change.** A pull request changes one behaviour, so its diff can be read against what it says it does. A second fix is a second pull request.
+- **Understood and verified by you.** AI-assisted changes are fine, but you must read every line of your diff, run the checks locally, and be able to explain why the change works. Drive-by generated PRs that have not been verified or do not match an agreed issue will be closed.
 - **Tests** for what it changes, written as [`docs/agents/testing.md`](docs/agents/testing.md) says. Each is seen failing without the change.
 - **Every check passing:** `pnpm lint`, `pnpm check-types` and `pnpm test`. CI runs them too, in Chromium, Firefox and WebKit.
 - **A changeset** if it changes a published package. Run `pnpm changeset` and describe the change for people who use the package. CI fails without one. If the change needs no release, such as a test, run `pnpm changeset add --empty`.

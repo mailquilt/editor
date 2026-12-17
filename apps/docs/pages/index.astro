@@ -25,6 +25,14 @@ const size = editorSize();
   description={`Mailquilt is ${DESCRIPTION.charAt(0).toLowerCase()}${DESCRIPTION.slice(1)}`}
   title="Mailquilt: an open-source drag-and-drop email editor for your app"
 >
+  <link
+    as="image"
+    fetchpriority="high"
+    imagesizes="(min-width: 81rem) 71rem, 100vw"
+    imagesrcset={`${withBase("/editor-small.webp")} 1136w, ${withBase("/editor.webp")} 2272w`}
+    rel="preload"
+    slot="head"
+  />
   <Hero />
   <Packages />
   <Document />

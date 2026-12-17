@@ -1,0 +1,115 @@
+---
+// Mailquilt beside Templatical. Every line about Templatical was read from its
+// own site or repository on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED, REASONS } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "An open-source drag-and-drop email editor SDK you embed in any web app.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs:
+      "MIT and free (relicensed from FSL to pure MIT in November 2026). Backend storage, comments, media, AI and collaboration are bring-your-own.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs: "Installed from npm and bundled with your app.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs: "None.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs:
+      "Any framework, via an imperative init() mount in Shadow DOM (built with Vue 3 and TipTap).",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs:
+      "A typed JSON document compiled to MJML and HTML by @templatical/renderer.",
+  },
+  {
+    label: "Migration",
+    ours: "migration",
+    theirs:
+      "Dedicated MIT importer packages for Beefree, Unlayer, Stripo, Topol, Chamaileon, Easy Email Pro, MJML, and HTML.",
+  },
+  {
+    label: "Blocks, images and teams",
+    ours: "blocks",
+    theirs:
+      "Built-in blocks, Liquid custom blocks, quality checker, BYO media/AI/collab contracts; no built-in starter template library.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs: "One maintainer, a public issue tracker, and GitHub Sponsors.",
+  },
+];
+
+const theirs = [
+  "You need dedicated importers for Stripo, Topol, Chamaileon, or Easy Email Pro templates.",
+  "You want an MJML compilation pipeline and Liquid-based custom block authoring.",
+  "You prefer an imperative init() SDK over a custom HTML Web Component element.",
+];
+
+const ours = [
+  "You want a standard Web Component (<mailquilt-editor>) with a zero-dependency direct HTML compiler (no MJML runtime dependency) and a pinned CDN build for non-npm apps.",
+  "You want 24 MIT Starter emails, 20 Saved Rows, Full HTML mode, Simple writing mode, and a 9-tool MCP server out of the box.",
+  REASONS.keyboard,
+  REASONS.importers,
+];
+
+const sources = [
+  { href: "https://github.com/templatical/sdk", label: "repository" },
+  { href: "https://templatical.com", label: "website" },
+  {
+    href: "https://www.npmjs.com/package/@templatical/editor",
+    label: "npm package",
+  },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/templatical", label: "Templatical" },
+  ]}
+  description="Mailquilt vs Templatical side by side: architecture, zero-dependency HTML compiler vs MJML, starter templates, importers, MCP, and when to choose each."
+  title="Mailquilt vs Templatical: MIT email editors compared"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Mailquilt and Templatical</h1>
+      <p class="site-lead">
+        Both are MIT-licensed, framework-agnostic drag-and-drop email editors
+        that run in your app with no paid tier. They differ in internals, output
+        compiler, starter templates, and developer tooling.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    ours={ours}
+    rows={rows}
+    slug="templatical"
+    sources={sources}
+    theirs={theirs}
+    them="Templatical"
+  />
+</SitePage>

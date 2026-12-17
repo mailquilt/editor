@@ -3,9 +3,8 @@ import type { Page } from "@playwright/test";
 
 /**
  * Puts the cursor at the start of the Text Block, so a lost cursor scrambles
- * what's typed next. It waits as `afterAFrame` in the React package's browser
- * tests and `settle` in the editor's do, as each package's tests stay
- * independent: change the wait in all three.
+ * what's typed next. It waits as `settle` in the editor's browser tests does,
+ * as each package's tests stay independent: keep both waits in step.
  */
 export const focusStartOfTextBlock = async (page: Page) => {
   const block = page.getByRole("textbox", { name: "Text Block" });

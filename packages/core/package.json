@@ -3,12 +3,19 @@
   "version": "0.11.0",
   "description": "The email document model behind the Mailquilt email editor: the JSON format, the Commands that change it, and undo. Runs without a DOM.",
   "keywords": [
+    "crdt",
     "document-model",
     "email",
     "email-builder",
     "email-editor",
+    "email-schema",
     "email-template",
+    "headless",
     "json",
+    "json-schema",
+    "mailquilt",
+    "mit",
+    "open-source",
     "undo"
   ],
   "homepage": "https://editor.mailquilt.com",
@@ -16,10 +23,18 @@
     "url": "https://github.com/mailquilt/editor/issues"
   },
   "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mailquilt/editor.git",
     "directory": "packages/core"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "files": [
     "controller",

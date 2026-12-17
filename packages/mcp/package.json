@@ -3,23 +3,40 @@
   "version": "0.11.0",
   "description": "Model Context Protocol (MCP) server for Mailquilt: create, import, edit, check, and render emails over stdio without a DOM.",
   "keywords": [
+    "ai-agent",
+    "claude",
+    "codex",
+    "coding-agent",
+    "cursor",
     "email",
     "email-builder",
     "email-editor",
     "email-template",
+    "json-rpc",
+    "mailquilt",
     "mcp",
+    "mcp-server",
+    "mit",
     "model-context-protocol",
     "stdio"
   ],
-  "homepage": "https://editor.mailquilt.com",
+  "homepage": "https://editor.mailquilt.com/docs/cli-and-mcp",
   "bugs": {
     "url": "https://github.com/mailquilt/editor/issues"
   },
   "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mailquilt/editor.git",
     "directory": "packages/mcp"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "bin": {
     "mailquilt-mcp": "./dist/bin.js"

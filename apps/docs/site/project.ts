@@ -20,7 +20,7 @@ export const AUTHOR = {
 export const NPM = "https://www.npmjs.com/org/mailquilt";
 
 /** The day the compare page's lines about other editors were read from their own pages. */
-export const COMPARED = "16 November 2026";
+export const COMPARED = "17 December 2026";
 
 /** The logo kit's card, for links shared on social sites. */
 export const SOCIAL_IMAGE = {
@@ -42,6 +42,8 @@ export const MAILQUILT = {
   cost: "MIT. Free, with no paid plan.",
   frameworks:
     "Any framework, as a Web Component, with TypeScript bindings for React, Vue and Svelte.",
+  migration:
+    "Built-in MIT importers (@mailquilt/importers) convert Unlayer JSON, Beefree JSON, MJML, and raw HTML into Format v7 Blocks.",
   outlook:
     "Works in classic Outlook for Windows, with limits: emoji are black and white, and dark mode inverts the colors.",
   saved:
@@ -61,6 +63,8 @@ export interface CompareRow {
 
 export const REASONS = {
   fewBlocks: `${capitalized(COUNTS.blocks)} built-in Blocks plus 1-file Custom Blocks cover the emails you send.`,
+  importers:
+    "You have existing Unlayer, Beefree, MJML, or HTML templates and want to migrate them into editable Format v7 JSON with @mailquilt/importers.",
   keyboard:
     "You want everything that can be dragged to work from the keyboard too.",
   noFee:

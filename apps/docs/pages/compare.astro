@@ -35,6 +35,14 @@ const tools = [
     works: "React, Angular and Vue.",
   },
   {
+    cost: "Commercial. Free up to 100 emails a month (branded), then Startup at $100 a month and Business at $550.",
+    href: "https://stripo.email/plugin",
+    kind: "A drag-and-drop email editor plugin you embed.",
+    name: "Stripo Plugin",
+    runs: "Loaded from Stripo's servers (self-hosted static files on paid plans).",
+    works: "JavaScript embed for any framework.",
+  },
+  {
     cost: "Commercial. Paid plans from $70 a month, with an API key from Topol.",
     href: "https://topol.io/plugin",
     kind: "A drag-and-drop editor you embed.",
@@ -51,7 +59,7 @@ const tools = [
     works: "Plain JavaScript, with a React wrapper.",
   },
   {
-    cost: "An MIT version, which doesn't support React 19, and a Pro version from $99 a month.",
+    cost: "An MIT version (maintenance mode, no React 19 or Safari support), and a Pro version from $99 a month.",
     href: "https://easyemail.pro",
     kind: "A drag-and-drop editor you embed.",
     name: "Easy Email",
@@ -59,12 +67,12 @@ const tools = [
     works: "React.",
   },
   {
-    cost: "MIT. Free, with an optional paid Cloud tier for managed co-editing, comments and snapshots.",
+    cost: "MIT. Free (relicensed to pure MIT in November 2026; backend features are bring-your-own).",
     href: "https://github.com/templatical/sdk",
-    kind: "A drag-and-drop editor you embed. It saves JSON and writes MJML.",
+    kind: "A drag-and-drop editor you embed. It saves JSON and compiles MJML.",
     name: "Templatical",
     runs: "In your app, from npm.",
-    works: "Any framework. It's built with Vue.",
+    works: "Any framework (Shadow DOM element built with Vue 3 and TipTap).",
   },
   {
     cost: "MIT. Free.",
@@ -88,7 +96,7 @@ const tools = [
     kind: "A block editor that saves JSON or HTML.",
     name: "EmailBuilder.js",
     runs: "In your app. You fork its editor, and its renderer is on npm.",
-    works: "React.",
+    works: "React 16–18 (MUI).",
   },
 ];
 
@@ -129,8 +137,13 @@ const reasons = [
 ---
 
 <SitePage
-  description="How Mailquilt compares with Unlayer, Beefree, Topol, GrapesJS, Easy Email, Templatical, Maily, React Email and EmailBuilder.js, and when to choose them."
-  title="Mailquilt compared with Unlayer, Beefree, GrapesJS and others"
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+  ]}
+  description="How Mailquilt compares with Unlayer, Beefree, Stripo, Topol, GrapesJS, Easy Email, Templatical, Maily, React Email and EmailBuilder.js."
+  structuredDataType="CollectionPage"
+  title="Mailquilt vs Unlayer, Beefree, Stripo, GrapesJS and others"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -182,19 +195,39 @@ const reasons = [
     <p class="site-measure row-by-row" slot="after">
       Row by row:{" "}
       <a class="site-link" href={withBase("/compare/unlayer")}>
-        Mailquilt and Unlayer
+        Unlayer
       </a>
       ,{" "}
       <a class="site-link" href={withBase("/compare/beefree")}>
-        Mailquilt and Beefree SDK
+        Beefree SDK
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/stripo")}>
+        Stripo Plugin
       </a>
       ,{" "}
       <a class="site-link" href={withBase("/compare/grapesjs")}>
-        Mailquilt and GrapesJS
+        GrapesJS
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/easy-email")}>
+        Easy Email
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/templatical")}>
+        Templatical
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/maily")}>
+        Maily
       </a>
       , and{" "}
-      <a class="site-link" href={withBase("/compare/easy-email")}>
-        Mailquilt and Easy Email
+      <a class="site-link" href={withBase("/compare/emailbuilder-js")}>
+        EmailBuilder.js
+      </a>
+      . Migrating existing Unlayer, Beefree, MJML, or HTML templates? See{" "}
+      <a class="site-link" href={withBase("/docs/importers")}>
+        Import emails
       </a>
       .
     </p>

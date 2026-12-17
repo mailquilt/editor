@@ -42,7 +42,12 @@ const never = [
 ---
 
 <SitePage
-  description="Why Mailquilt exists, the ideas it's built on, what the editor will never do and who maintains it."
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/why", label: "Why Mailquilt" },
+  ]}
+  description="Why Mailquilt exists: an MIT-licensed Web Component email editor with a documented JSON format and zero-dependency HTML renderer you own, not rent."
+  structuredDataType="AboutPage"
   title="Why Mailquilt: an email editor you own, not rent"
 >
   <header class="site-intro">
@@ -142,6 +147,18 @@ const never = [
           Bug reports, questions and requests all go to{" "}
           <a class="site-link" href={ISSUES} rel="noopener noreferrer">
             GitHub Issues
+          </a>
+          . Try the editor in the{" "}
+          <a class="site-link" href={withBase("/playground")}>
+            Playground
+          </a>
+          , browse the{" "}
+          <a class="site-link" href={withBase("/templates")}>
+            24 MIT templates
+          </a>
+          , or read the{" "}
+          <a class="site-link" href={withBase("/docs/packages")}>
+            package overview
           </a>
           .
         </p>

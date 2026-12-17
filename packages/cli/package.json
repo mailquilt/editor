@@ -3,23 +3,37 @@
   "version": "0.11.0",
   "description": "Command-line interface for Mailquilt: import templates, render HTML and plain text, check emails in CI, launch MCP, and run a local live editor.",
   "keywords": [
+    "ci",
     "cli",
     "email",
     "email-builder",
     "email-editor",
+    "email-linter",
     "email-template",
     "html-email",
-    "mcp"
+    "mailquilt",
+    "mcp",
+    "mit",
+    "mjml",
+    "unlayer"
   ],
-  "homepage": "https://editor.mailquilt.com",
+  "homepage": "https://editor.mailquilt.com/docs/cli-and-mcp",
   "bugs": {
     "url": "https://github.com/mailquilt/editor/issues"
   },
   "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mailquilt/editor.git",
     "directory": "packages/cli"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "bin": {
     "mailquilt": "./dist/bin.js"

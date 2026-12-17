@@ -1,8 +1,8 @@
 ---
 title: Send an email
-description: Fill a Mailquilt email's Merge Tags on your server and send it with Resend, Amazon SES, Postmark, SendGrid, Mailgun or Nodemailer, or let a service's templates fill them.
+description: Fill Merge Tags on your server and send Mailquilt HTML with Resend, Amazon SES, Postmark, SendGrid, Mailgun, or Nodemailer.
 seo:
-  title: "Send an email with Resend, Amazon SES, Postmark, SendGrid, Mailgun or Nodemailer"
+  title: "Send email HTML with Resend, SES & Postmark"
 ---
 
 `renderEmail()` gives you an email's HTML with its Merge Tags, such as `{{first_name}}`, still in it, and `renderText()` gives you its plain text the same way. Before the email goes to someone, each tag needs that person's value. Your server can fill them in and send the finished email with any sending service, or a service whose templates read `{{ }}` can fill them for you.

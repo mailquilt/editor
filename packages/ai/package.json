@@ -4,21 +4,36 @@
   "description": "Provider-agnostic BYO AI engine for Mailquilt: dynamic core schemas, validated Command diffs, inline text rewrite, Email style extraction, Check auto-fix, and multi-language translation.",
   "keywords": [
     "ai",
+    "anthropic",
+    "byo-ai",
     "email",
     "email-builder",
     "email-editor",
+    "email-generation",
     "json",
-    "mailquilt"
+    "llm",
+    "mailquilt",
+    "mit",
+    "openai",
+    "translation"
   ],
-  "homepage": "https://editor.mailquilt.com",
+  "homepage": "https://editor.mailquilt.com/docs/ai-assistant",
   "bugs": {
     "url": "https://github.com/mailquilt/editor/issues"
   },
   "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mailquilt/editor.git",
     "directory": "packages/ai"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "files": [
     "dist"

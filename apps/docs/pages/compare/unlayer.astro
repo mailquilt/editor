@@ -41,6 +41,12 @@ const rows: CompareRow[] = [
     theirs: "Unlayer's JSON design, which it exports as HTML.",
   },
   {
+    label: "Migration",
+    ours: "migration",
+    theirs:
+      "Uses Unlayer's JSON format; external HTML import is not built into the visual JSON model.",
+  },
+  {
     label: "Outlook",
     ours: "outlook",
     theirs:
@@ -67,6 +73,7 @@ const theirs = [
 
 const ours = [
   REASONS.noFee,
+  REASONS.importers,
   REASONS.saved,
   REASONS.keyboard,
   REASONS.fewBlocks,
@@ -83,25 +90,32 @@ const sources = [
 ---
 
 <SitePage
-  description="Mailquilt and Unlayer side by side: cost, where the editor loads from, frameworks, saved format and classic Outlook, and when Unlayer is the better choice."
-  title="An open-source Unlayer alternative: Mailquilt compared with Unlayer"
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/unlayer", label: "Unlayer" },
+  ]}
+  description="Mailquilt vs Unlayer side by side: cost, self-hosting, frameworks, saved JSON, direct Unlayer JSON import, and when Unlayer is the better choice."
+  title="Unlayer open-source alternative: Mailquilt vs Unlayer"
 >
   <header class="site-intro">
     <div class="site-wrap">
       <h1 class="site-h1">An open-source alternative to Unlayer</h1>
       <p class="site-lead">
         Both put a drag-and-drop email editor in your app. Unlayer is a hosted,
-        commercial editor with many more features. Mailquilt is a set of free,
-        MIT-licensed packages that run in your app. This page sets them side by
-        side, and says when Unlayer is the better choice.
+        commercial editor with builders for emails, pages, and popups. Mailquilt
+        is a set of free, MIT-licensed packages that run in your app and can
+        import existing Unlayer JSON directly.
       </p>
     </div>
   </header>
 
   <Versus
     checked={COMPARED}
+    migrationNote="Already have templates in Unlayer? @mailquilt/importers includes importUnlayer() (and npx @mailquilt/cli import --from unlayer) to convert Unlayer JSON into editable Mailquilt Format v7 blocks."
     ours={ours}
     rows={rows}
+    slug="unlayer"
     sources={sources}
     theirs={theirs}
     them="Unlayer"

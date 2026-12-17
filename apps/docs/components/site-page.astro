@@ -3,33 +3,71 @@
 import PageLayout from "blume/components/layout/PageLayout.astro";
 import data from "blume:data";
 
-import { pageLastModified } from "../site/last-modified.ts";
-import { SOCIAL_IMAGE } from "../site/project.ts";
+import { pageLastModified, pagePublished } from "../site/last-modified.ts";
+import { SITE_URL } from "../site/project.ts";
 import Footer from "./footer.astro";
 
 import "../styles/site.css";
 
+interface Breadcrumb {
+  href: string;
+  label: string;
+}
+
 interface Props {
+  /** Breadcrumb trail for structured data on custom pages. */
+  breadcrumbs?: Breadcrumb[];
   description: string;
+  /** Additional schema.org JSON-LD nodes for this page. */
+  extraJsonLd?: Record<string, unknown>[];
   /** False for a page that fills the window, without the grid's rails. */
   frame?: boolean;
   /** Leaves "Try the Playground" out of the header, as on the Playground itself. */
   hideCta?: boolean;
   noindex?: boolean;
+  /** Schema.org `@type` override (e.g. `WebApplication`, `CollectionPage`, `AboutPage`). */
+  structuredDataType?: string;
   /** The whole document title, as Blume adds nothing to it. */
   title: string;
 }
 
 const {
+  breadcrumbs,
   description,
+  extraJsonLd = [],
   frame = true,
   hideCta = false,
   noindex = false,
+  structuredDataType,
   title,
 } = Astro.props;
 // Read by search engines from the page's structured data.
 const lastModified = pageLastModified(Astro.url.pathname);
+const published = pagePublished(Astro.url.pathname);
 const { config, navigation } = data;
+
+const jsonLdNodes: Record<string, unknown>[] = [];
+if (!noindex && config.structuredData) {
+  if (breadcrumbs && breadcrumbs.length > 0) {
+    jsonLdNodes.push({
+      "@type": "BreadcrumbList",
+      itemListElement: breadcrumbs.map(({ href, label }, index) => ({
+        "@type": "ListItem",
+        item: new URL(href, SITE_URL).toString(),
+        name: label,
+        position: index + 1,
+      })),
+    });
+  }
+  jsonLdNodes.push(...extraJsonLd);
+}
+const extraGraph =
+  jsonLdNodes.length > 0
+    ? JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": jsonLdNodes,
+      }).replaceAll("<", "\\u003c")
+    : undefined;
 ---
 
 <PageLayout
@@ -43,16 +81,22 @@ const { config, navigation } = data;
   navigation={hideCta ? { ...navigation, cta: undefined } : navigation}
   noindex={noindex}
   ogEnabled={config.og.enabled}
-  ogImage={SOCIAL_IMAGE.path}
-  ogImageAlt={SOCIAL_IMAGE.alt}
-  ogImageSize={SOCIAL_IMAGE.size}
   page={{ description, title }}
+  published={published}
   searchEnabled={config.search.enabled}
   site={{ description: config.description, title: config.title }}
   siteUrl={config.site}
   structuredDataEnabled={config.structuredData}
+  structuredDataType={structuredDataType}
   themeMode={config.theme.mode}
+  x={config.x}
 >
+  <Fragment slot="head">
+    <slot name="head" />
+    {extraGraph && (
+      <script is:inline set:html={extraGraph} type="application/ld+json" />
+    )}
+  </Fragment>
   <div class="site-page" data-testid="site-page">
     <div class={frame ? "site-frame" : undefined}>
       <slot />
