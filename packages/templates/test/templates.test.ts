@@ -17,6 +17,7 @@ import {
   heroMinimal,
   mergeTagsForStream,
   oneTimeCode,
+  planCard,
   SAVED_ROW_CATALOG,
   SAVED_ROW_CATEGORIES,
   SAVED_ROWS,
@@ -24,6 +25,7 @@ import {
   STARTER_EMAIL_CATALOG,
   STARTER_EMAIL_CATEGORIES,
   STARTER_EMAILS,
+  SUBSCRIPTION_MERGE_TAGS,
   TEMPLATE_MERGE_TAGS,
   TRANSACTIONAL_MERGE_TAGS,
   welcomeEmail,
@@ -631,16 +633,203 @@ describe("brand hydration", () => {
       );
 
     expect({
+      frozenCatalogs:
+        Object.isFrozen(STARTER_EMAIL_CATALOG) &&
+        Object.isFrozen(STARTER_EMAIL_CATALOG[0]) &&
+        Object.isFrozen(STARTER_EMAIL_CATALOG[0]?.verticals) &&
+        Object.isFrozen(SAVED_ROW_CATALOG) &&
+        Object.isFrozen(SAVED_ROW_CATALOG[0]),
+      frozenCategories:
+        Object.isFrozen(STARTER_EMAIL_CATEGORIES) &&
+        Object.isFrozen(STARTER_EMAIL_CATEGORIES[0]) &&
+        Object.isFrozen(SAVED_ROW_CATEGORIES) &&
+        Object.isFrozen(SAVED_ROW_CATEGORIES[0]),
       frozenList:
         Object.isFrozen(STARTER_EMAILS) && Object.isFrozen(SAVED_ROWS),
+      frozenMergeTags:
+        Object.isFrozen(TRANSACTIONAL_MERGE_TAGS) &&
+        Object.isFrozen(TRANSACTIONAL_MERGE_TAGS[0]) &&
+        Object.isFrozen(SUBSCRIPTION_MERGE_TAGS) &&
+        Object.isFrozen(TEMPLATE_MERGE_TAGS),
       frozenNested:
         Object.isFrozen(welcomeEmail.email.settings) &&
         Object.isFrozen(headerWordmark.row),
       hasAtomicOfferExpires,
     }).toStrictEqual({
+      frozenCatalogs: true,
+      frozenCategories: true,
       frozenList: true,
+      frozenMergeTags: true,
       frozenNested: true,
       hasAtomicOfferExpires: true,
+    });
+  });
+
+  it("maintains WCAG AA text contrast on dark paper (hex and rgba, with or without textColor) across all Starters and tinted columns", async () => {
+    const brands = [
+      ["dark-only", { emailBackgroundColor: "#111113" }],
+      ["dark+text", { emailBackgroundColor: "#111113", textColor: "#f4f4f5" }],
+      [
+        "dark-rgba",
+        { emailBackgroundColor: "rgba(17, 17, 19, 1)", textColor: "#f4f4f5" },
+      ],
+    ] as const;
+
+    const checked = await Promise.all(
+      STARTER_EMAILS.flatMap((starter) =>
+        brands.map(async ([label, brand]) => {
+          const branded = applyBrand(starter, brand);
+          const problems = await checkEmail(branded.email, {
+            mergeTags: TEMPLATE_MERGE_TAGS,
+          });
+          return problems
+            .filter((p) => p.code === "low-text-contrast")
+            .map((p) => `${label}:${starter.id}:${p.blockId ?? ""}`);
+        })
+      )
+    );
+    const failures = checked.flat();
+
+    const darkPlan = applyBrandToRow(planCard, {
+      emailBackgroundColor: "#111113",
+      textColor: "#f4f4f5",
+    });
+    const planWrapped = applyBrandToDocument(wrapSavedRow(darkPlan, false), {
+      emailBackgroundColor: "#111113",
+      textColor: "#f4f4f5",
+    });
+    const planProblems = await checkEmail(planWrapped, {
+      mergeTags: TEMPLATE_MERGE_TAGS,
+    });
+    const planContrastProblems = planProblems.filter(
+      (p) => p.code === "low-text-contrast"
+    );
+
+    expect({
+      planContrastFailures: planContrastProblems.length,
+      starterContrastFailures: failures,
+    }).toStrictEqual({
+      planContrastFailures: 0,
+      starterContrastFailures: [],
+    });
+  });
+
+  it("handles default Table headers, light-column Table headers, and translucent rgba surfaces on dark paper", async () => {
+    const doc = {
+      kind: "blocks" as const,
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "tbl-default",
+                  props: {
+                    headerRow: true,
+                    rows: [
+                      [{ text: "Plan" }, { text: "Price" }],
+                      [{ text: "Pro" }, { text: "$29" }],
+                    ],
+                  },
+                  type: "table" as const,
+                },
+              ],
+              id: "c-default",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r-default",
+          props: {},
+        },
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "tbl-light-col",
+                  props: {
+                    headerBackgroundColor: "#f4f4f5",
+                    headerRow: true,
+                    rows: [
+                      [{ text: "Item" }, { text: "Qty" }],
+                      [{ text: "Seat" }, { text: "3" }],
+                    ],
+                  },
+                  type: "table" as const,
+                },
+              ],
+              id: "c-light",
+              props: { backgroundColor: "#ffffff" },
+              width: 100,
+            },
+          ],
+          id: "r-light-col",
+          props: {},
+        },
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "txt-translucent",
+                  props: {
+                    content: {
+                      content: [
+                        {
+                          content: [
+                            { text: "Translucent tint", type: "text" as const },
+                          ],
+                          type: "paragraph" as const,
+                        },
+                      ],
+                      type: "doc" as const,
+                    },
+                  },
+                  type: "text" as const,
+                },
+              ],
+              id: "c-tint",
+              props: { backgroundColor: "rgba(255, 255, 255, 0.1)" },
+              width: 100,
+            },
+          ],
+          id: "r-tint",
+          props: {},
+        },
+      ],
+      settings: {
+        backgroundColor: "#f4f4f5",
+        fontFamily: "Arial, sans-serif",
+        language: "en",
+        preheader: "Contrast edge cases",
+        width: 600,
+      },
+      version: 7 as const,
+    };
+
+    const [darkOnlyProblems, darkWithTextProblems] = await Promise.all([
+      checkEmail(
+        applyBrandToDocument(doc, { emailBackgroundColor: "#111113" })
+      ),
+      checkEmail(
+        applyBrandToDocument(doc, {
+          emailBackgroundColor: "#111113",
+          textColor: "#f4f4f5",
+        })
+      ),
+    ]);
+
+    expect({
+      darkOnlyContrast: darkOnlyProblems
+        .filter((p) => p.code === "low-text-contrast")
+        .map((p) => `${p.blockId}:${p.field}`),
+      darkWithTextContrast: darkWithTextProblems
+        .filter((p) => p.code === "low-text-contrast")
+        .map((p) => `${p.blockId}:${p.field}`),
+    }).toStrictEqual({
+      darkOnlyContrast: [],
+      darkWithTextContrast: [],
     });
   });
 });

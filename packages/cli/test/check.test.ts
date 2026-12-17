@@ -236,4 +236,94 @@ describe("mailquilt check", () => {
       stderr: expect.stringContaining("invalid --brand"),
     });
   });
+
+  it("rejects unknown --brand keys and supports --subject and compatibility filter flags", async () => {
+    const dir = createTempDir();
+    const email = createEmail();
+    email.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "b1",
+                props: {
+                  borderRadius: 12,
+                  href: "https://example.com",
+                  label: "Open",
+                },
+                type: "button",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    email.settings.language = "en";
+    email.settings.preheader = "Ready";
+    writeFileSync(
+      path.join(dir, "btn.json"),
+      JSON.stringify(email, null, 2),
+      "utf-8"
+    );
+
+    const unknownBrand = createBufferIo(dir);
+    const unknownBrandExit = await runCheck(
+      ["btn.json", "--brand", '{"unknownRule": true}'],
+      unknownBrand.io
+    );
+
+    const subjectRun = createBufferIo(dir);
+    const subjectExit = await runCheck(
+      ["btn.json", "--subject", "Hello {{broken", "--json"],
+      subjectRun.io
+    );
+    const subjectPayload = JSON.parse(subjectRun.getStdout()) as {
+      passed: boolean;
+      problems: { code: string }[];
+    };
+
+    const compatRun = createBufferIo(dir);
+    const compatExit = await runCheck(
+      [
+        "btn.json",
+        "--compatibility-features",
+        "border-radius",
+        "--compatibility-clients",
+        "Classic Outlook",
+        "--json",
+      ],
+      compatRun.io
+    );
+    const compatPayload = JSON.parse(compatRun.getStdout()) as {
+      advisoryCount?: number;
+      passed: boolean;
+      problems: { compatibility?: { feature: string } }[];
+    };
+
+    expect({
+      compatAdvisories: compatPayload.advisoryCount,
+      compatExit,
+      compatFeatures: compatPayload.problems.map(
+        (p) => p.compatibility?.feature
+      ),
+      subjectExit,
+      subjectHasMalformed: subjectPayload.problems.some(
+        (p) => p.code === "malformed-merge-tag"
+      ),
+      unknownBrandExit,
+    }).toStrictEqual({
+      compatAdvisories: 1,
+      compatExit: 0,
+      compatFeatures: ["border-radius"],
+      subjectExit: 1,
+      subjectHasMalformed: true,
+      unknownBrandExit: 1,
+    });
+  });
 });

@@ -388,4 +388,43 @@ describe(applyAcceptedDiffs, () => {
       summary: "Update email translations",
     });
   });
+
+  it("preserves original command order when a merged entry is removed after an intervening insert", () => {
+    const sample = createSampleEmail();
+    const diffRes = computeDiffPlan(sample.document, [
+      {
+        props: { backgroundColor: "#f8fafc" },
+        rowId: sample.rowId,
+        type: "updateRowProps",
+      },
+      {
+        blockType: "divider",
+        columnId: sample.columnId,
+        index: 0,
+        type: "insertBlock",
+      },
+      {
+        rowId: sample.rowId,
+        type: "removeRow",
+      },
+    ]);
+    expect(diffRes.ok).toBe(true);
+    if (!diffRes.ok) {
+      return;
+    }
+
+    const editor = createEditor({ document: sample.document });
+    const applied = applyAcceptedDiffs(
+      editor,
+      diffRes.plan,
+      new Set(diffRes.plan.entries.map((entry) => entry.id))
+    );
+    expect({
+      appliedOk: applied.ok,
+      rowCount: editor.getDocument().rows.length,
+    }).toStrictEqual({
+      appliedOk: true,
+      rowCount: 0,
+    });
+  });
 });

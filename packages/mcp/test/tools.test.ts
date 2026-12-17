@@ -862,4 +862,33 @@ describe("@mailquilt/mcp tools", () => {
       trimmedUnsubInMessage: true,
     });
   });
+
+  it("rejects unknown argument keys on MCP tools (honoring additionalProperties: false)", async () => {
+    const root = createTempDir();
+    const server = createMcpServer({ root });
+    await server.callTool("create_email", { path: "strict.json" });
+
+    const [badRead, badCheck] = await Promise.all([
+      server.callTool("read_email", {
+        path: "strict.json",
+        unexpectedFlag: true,
+      }),
+      server.callTool("check_email", {
+        path: "strict.json",
+        unknownOpt: 42,
+      }),
+    ]);
+
+    expect({
+      badCheckError: badCheck.isError === true,
+      badCheckMentionsKey: badCheck.content[0].text.includes("unknownOpt"),
+      badReadError: badRead.isError === true,
+      badReadMentionsKey: badRead.content[0].text.includes("unexpectedFlag"),
+    }).toStrictEqual({
+      badCheckError: true,
+      badCheckMentionsKey: true,
+      badReadError: true,
+      badReadMentionsKey: true,
+    });
+  });
 });

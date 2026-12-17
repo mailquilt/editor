@@ -844,65 +844,6 @@ export const assertMaxDomDepth = (
   }
 };
 
-const collectInlinesFromNodes = (
-  nodes: readonly ChildNode[],
-  inheritedMarks: readonly RichTextMark[],
-  target: RichInline[],
-  warnings: ImportWarning[],
-  path?: string,
-  depth = 0
-) => {
-  for (const node of nodes) {
-    if (isText(node)) {
-      const collapsed = collapseInlineWhitespace(node.data);
-      if (collapsed !== "") {
-        pushTextWithMergeTags(target, collapsed, inheritedMarks);
-      }
-      continue;
-    }
-    if (!isTag(node)) {
-      continue;
-    }
-    const tag = node.name.toLowerCase();
-    if (tag === "script") {
-      warnings.push({
-        code: "stripped-script",
-        message: "Removed <script> element from imported rich text.",
-        ...(path === undefined ? {} : { path }),
-      });
-      continue;
-    }
-    if (tag === "style" || tag === "head") {
-      continue;
-    }
-    if (tag === "br") {
-      const cleanMarks =
-        inheritedMarks.length > 0 ? dedupeMarks(inheritedMarks) : undefined;
-      target.push({
-        ...(cleanMarks ? { marks: cleanMarks } : {}),
-        type: "hardBreak",
-      });
-      continue;
-    }
-    const nextMarks = marksFromElement(node, inheritedMarks, warnings, path);
-    if (depth >= MAX_IMPORT_DEPTH) {
-      const collapsed = collapseInlineWhitespace(nodeTextContent(node));
-      if (collapsed !== "") {
-        pushTextWithMergeTags(target, collapsed, nextMarks);
-      }
-      continue;
-    }
-    collectInlinesFromNodes(
-      node.children,
-      nextMarks,
-      target,
-      warnings,
-      path,
-      depth + 1
-    );
-  }
-};
-
 const BLOCK_LEVEL_TEXT_TAGS = new Set([
   "address",
   "article",
@@ -921,6 +862,118 @@ const BLOCK_LEVEL_TEXT_TAGS = new Set([
   "section",
   "ul",
 ]);
+
+interface InlineCollectState {
+  emitted: number;
+  pendingBreak: boolean;
+}
+
+const flushPendingBreak = (
+  target: RichInline[],
+  state: InlineCollectState
+): void => {
+  if (!state.pendingBreak) {
+    return;
+  }
+  state.pendingBreak = false;
+  const previous = target.at(-1);
+  if (previous?.type === "text") {
+    const trimmed = previous.text.trimEnd();
+    if (trimmed === "") {
+      target.pop();
+    } else {
+      previous.text = trimmed;
+    }
+  }
+  if (target.length > 0 && target.at(-1)?.type !== "hardBreak") {
+    target.push({ type: "hardBreak" });
+  }
+};
+
+const appendInlineText = (
+  rawText: string,
+  marks: readonly RichTextMark[],
+  target: RichInline[],
+  state: InlineCollectState
+): void => {
+  const collapsed = collapseInlineWhitespace(rawText);
+  if (collapsed === "" || (state.pendingBreak && collapsed.trim() === "")) {
+    return;
+  }
+  const hadPending = state.pendingBreak;
+  flushPendingBreak(target, state);
+  const text = hadPending ? collapsed.trimStart() : collapsed;
+  if (text !== "") {
+    pushTextWithMergeTags(target, text, marks);
+    state.emitted += 1;
+  }
+};
+
+const collectInlinesFromNodes = (
+  nodes: readonly ChildNode[],
+  inheritedMarks: readonly RichTextMark[],
+  target: RichInline[],
+  warnings: ImportWarning[],
+  path?: string,
+  depth = 0,
+  state?: InlineCollectState
+) => {
+  const activeState = state ?? { emitted: 0, pendingBreak: false };
+  for (const node of nodes) {
+    if (isText(node)) {
+      appendInlineText(node.data, inheritedMarks, target, activeState);
+      continue;
+    }
+    if (!isTag(node)) {
+      continue;
+    }
+    const tag = node.name.toLowerCase();
+    if (tag === "script") {
+      warnings.push({
+        code: "stripped-script",
+        message: "Removed <script> element from imported rich text.",
+        ...(path === undefined ? {} : { path }),
+      });
+      continue;
+    }
+    if (tag === "style" || tag === "head") {
+      continue;
+    }
+    if (tag === "br") {
+      activeState.pendingBreak = false;
+      const cleanMarks =
+        inheritedMarks.length > 0 ? dedupeMarks(inheritedMarks) : undefined;
+      target.push({
+        ...(cleanMarks ? { marks: cleanMarks } : {}),
+        type: "hardBreak",
+      });
+      activeState.emitted += 1;
+      continue;
+    }
+    const isBlock = BLOCK_LEVEL_TEXT_TAGS.has(tag);
+    if (isBlock && target.length > 0) {
+      activeState.pendingBreak = true;
+    }
+    const nextMarks = marksFromElement(node, inheritedMarks, warnings, path);
+    if (depth >= MAX_IMPORT_DEPTH) {
+      appendInlineText(nodeTextContent(node), nextMarks, target, activeState);
+      continue;
+    }
+    const beforeEmitted = activeState.emitted;
+    collectInlinesFromNodes(
+      node.children,
+      nextMarks,
+      target,
+      warnings,
+      path,
+      depth + 1,
+      activeState
+    );
+    if (isBlock && activeState.emitted > beforeEmitted) {
+      activeState.pendingBreak = true;
+    }
+  }
+};
 
 const extractListBlock = (
   node: Element,

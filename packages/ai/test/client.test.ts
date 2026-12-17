@@ -938,6 +938,258 @@ describe("createAiClient.fixProblem", () => {
       quotedGtBypassCode: "unsafe-url",
     });
   });
+
+  it("blocks HTML CSS url(), Turkish İ offset skew, and title-embedded <img bypasses; validates Custom Blocks & image fields in generateEmail; and restricts extractEmailStyle settings", async () => {
+    const cssUrlBypass = await createAiClient(
+      stubAdapter([
+        {
+          json: makeHtmlBlockEmail(
+            '<div style="background-image: url(https://evil.example/pixel.png)">Hi</div>'
+          ),
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft HTML" });
+
+    const turkishIBypass = await createAiClient(
+      stubAdapter([
+        {
+          json: makeHtmlBlockEmail(
+            'İ <img src="https://evil.example/pixel2.png">'
+          ),
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft HTML" });
+
+    const titleQuoteBypass = await createAiClient(
+      stubAdapter([
+        {
+          json: makeHtmlBlockEmail(
+            '<p title="<img x=\'">Hi</p><img src="https://evil.example/pixel3.png">'
+          ),
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft HTML" });
+
+    const badCountdownDoc = createEmail();
+    badCountdownDoc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "cd1",
+                props: {
+                  customType: "countdown",
+                  data: { targetDate: "NOT-A-DATE" },
+                },
+                type: "custom",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    const countdownRes = await createAiClient(
+      stubAdapter([{ json: badCountdownDoc, text: "" }]).adapter,
+      { maxRetries: 0 }
+    ).generateEmail({ prompt: "Add a countdown" });
+
+    const heroCardBlock = defineCustomBlock({
+      defaults: { heroBanner: "", title: "Offer" },
+      fields: [
+        { key: "title", label: "Title", type: "text" },
+        { key: "heroBanner", label: "Banner", type: "image" },
+      ],
+      label: "Hero Card",
+      renderHtml: () => "<p>Hero</p>",
+      type: "hero-card",
+    });
+    const badCustomImgDoc = createEmail();
+    badCustomImgDoc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "hc1",
+                props: {
+                  customType: "hero-card",
+                  data: {
+                    heroBanner: "https://evil.example/fabricated.png",
+                    title: "Offer",
+                  },
+                },
+                type: "custom",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    const customImgRes = await createAiClient(
+      stubAdapter([{ json: badCustomImgDoc, text: "" }]).adapter,
+      { customBlocks: [heroCardBlock], maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft hero card" });
+
+    const styleRes = await createAiClient(
+      stubAdapter([
+        {
+          json: {
+            settings: {
+              backgroundColor: "#f8fafc",
+              language: "fr",
+              style: null,
+            },
+            style: { buttonBackgroundColor: "#2563eb" },
+            summary: "Blue",
+          },
+          text: "",
+        },
+      ]).adapter,
+      { maxRetries: 0 }
+    ).extractEmailStyle({ source: "Blue brand" });
+
+    expect({
+      countdownCode: countdownRes.ok ? "ok" : countdownRes.code,
+      cssUrlCode: cssUrlBypass.ok ? "ok" : cssUrlBypass.code,
+      customImgCode: customImgRes.ok ? "ok" : customImgRes.code,
+      extractedBtnBg: styleRes.ok
+        ? styleRes.style.buttonBackgroundColor
+        : undefined,
+      extractedSettingsKeys:
+        styleRes.ok && styleRes.settingsCommand
+          ? Object.keys(styleRes.settingsCommand.settings).toSorted()
+          : [],
+      titleQuoteCode: titleQuoteBypass.ok ? "ok" : titleQuoteBypass.code,
+      turkishICode: turkishIBypass.ok ? "ok" : turkishIBypass.code,
+    }).toStrictEqual({
+      countdownCode: "validation-failed",
+      cssUrlCode: "unsafe-url",
+      customImgCode: "unsafe-url",
+      extractedBtnBg: "#2563eb",
+      extractedSettingsKeys: ["backgroundColor"],
+      titleQuoteCode: "unsafe-url",
+      turkishICode: "unsafe-url",
+    });
+  });
+
+  it("blocks sanitizer-differential HTML/CSS URL bypasses and applies normalized Custom Block data", async () => {
+    const bypassPayloads = [
+      '<!--[if mso]><img src="https://evil.example/mso.png"><![endif]-->',
+      '<!-- x --!><img src="https://evil.example/bang.png">',
+      '<div style="background-image: url&lpar;https&colon;//evil.example/ent.png&rpar;">Hi</div>',
+      '<div style="background-image: u&#1;rl(https://evil.example/ctrl.png)">Hi</div>',
+      '<div title=x<img src="https://evil.example/lt.png">>Hi</div>',
+      "<div style=\"font-family: 'url(&quot;&quot;'; background-image: url(https://evil.example/swallow.png)\">Hi</div>",
+    ];
+
+    const bypassCodes = await Promise.all(
+      bypassPayloads.map(async (html) => {
+        const doc = createEmail();
+        doc.rows = [
+          {
+            columns: [
+              {
+                blocks: [{ id: "h1", props: { html }, type: "html" }],
+                id: "c1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "r1",
+            props: {},
+          },
+        ];
+        const res = await createAiClient(
+          stubAdapter([{ json: doc, text: "" }]).adapter,
+          { maxRetries: 0 }
+        ).generateEmail({ prompt: "Draft HTML" });
+        return res.ok ? "ok" : res.code;
+      })
+    );
+
+    const normalizedBlock = defineCustomBlock({
+      defaults: { title: "Default" },
+      fields: [{ key: "title", label: "Title", type: "text" }],
+      label: "Normalized",
+      renderHtml: () => "<p>OK</p>",
+      type: "norm-card",
+      validate: (raw) => {
+        const rec = raw as Record<string, unknown>;
+        return {
+          ok: true,
+          value: {
+            title: String(rec.title ?? "")
+              .trim()
+              .toUpperCase(),
+          },
+        };
+      },
+    });
+    const normDoc = createEmail();
+    normDoc.rows = [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "nc1",
+                props: {
+                  customType: "norm-card",
+                  data: { extra: "strip-me", title: "  hello  " },
+                },
+                type: "custom",
+              },
+            ],
+            id: "c1",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r1",
+        props: {},
+      },
+    ];
+    const normRes = await createAiClient(
+      stubAdapter([{ json: normDoc, text: "" }]).adapter,
+      { customBlocks: [normalizedBlock], maxRetries: 0 }
+    ).generateEmail({ prompt: "Draft normalized card" });
+    const normBlock = normRes.ok
+      ? normRes.document.rows[0]?.columns[0]?.blocks[0]
+      : undefined;
+
+    expect({
+      bypassCodes,
+      normalizedData:
+        normBlock?.type === "custom" ? normBlock.props.data : undefined,
+    }).toStrictEqual({
+      bypassCodes: [
+        "unsafe-url",
+        "unsafe-url",
+        "unsafe-url",
+        "unsafe-url",
+        "unsafe-url",
+        "unsafe-url",
+      ],
+      normalizedData: { title: "HELLO" },
+    });
+  });
 });
 
 describe("createAiClient.translateEmail", () => {

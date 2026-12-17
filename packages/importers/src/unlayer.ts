@@ -35,6 +35,16 @@ import type { PaddingProps, SocialNetworkKey } from "./helpers.js";
 import { ImportError } from "./types.js";
 import type { ImportOptions, ImportResult, ImportWarning } from "./types.js";
 
+export { ImportError } from "./types.js";
+export type {
+  ImportErrorCode,
+  ImportFormat,
+  ImportOptions,
+  ImportResult,
+  ImportWarning,
+  ImportWarningCode,
+} from "./types.js";
+
 const extractUnlayerHref = (value: unknown): string | undefined => {
   if (typeof value === "string") {
     return value;

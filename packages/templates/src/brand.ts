@@ -22,6 +22,8 @@ const HEX_6 = /^#(?<r>[0-9a-f]{2})(?<g>[0-9a-f]{2})(?<b>[0-9a-f]{2})$/iu;
 const HEX_3 = /^#(?<r>[0-9a-f])(?<g>[0-9a-f])(?<b>[0-9a-f])$/iu;
 const RGB_CHANNELS =
   /^rgb\(\s*(?<r>\d{1,3})\s*,\s*(?<g>\d{1,3})\s*,\s*(?<b>\d{1,3})\s*\)$/iu;
+const RGBA_CHANNELS =
+  /^rgba\(\s*(?<r>\d{1,3})\s*,\s*(?<g>\d{1,3})\s*,\s*(?<b>\d{1,3})\s*,\s*(?<a>\d(?:\.\d{1,3})?)\s*\)$/iu;
 const SOLID_COLOR_RE =
   /^(?:#[\dA-Fa-f]{3}(?:[\dA-Fa-f]{3})?|[Rr][Gg][Bb]\(\d{1,3}, ?\d{1,3}, ?\d{1,3}\))$/u;
 const COLOR_RE =
@@ -49,7 +51,49 @@ const PURE_MERGE_TAG_RE = /^\{\{\s*[a-zA-Z0-9_.-]+\s*\}\}$/u;
 // oxlint-disable-next-line no-control-regex -- Reject ASCII control characters and whitespace inside URLs.
 const CONTROL_OR_SPACE_RE = /[\s\u0000-\u001F\u007F]/u;
 
-const parseColorRgb = (color: string): [number, number, number] | null => {
+const WHITE_RGB: readonly [number, number, number] = [255, 255, 255];
+const DEFAULT_TABLE_HEADER_BG = "#f4f5f7";
+
+const rgbToHex = ([r, g, b]: readonly [number, number, number]): string =>
+  `#${[r, g, b]
+    .map((ch) =>
+      Math.max(0, Math.min(255, Math.round(ch)))
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("")}`;
+
+const parseRgbOrRgba = (
+  trimmed: string,
+  backdropRgb: readonly [number, number, number] = WHITE_RGB
+): [number, number, number] | null => {
+  const mRgb = RGB_CHANNELS.exec(trimmed)?.groups;
+  if (mRgb?.r && mRgb.g && mRgb.b) {
+    return [
+      Math.min(255, Number(mRgb.r)),
+      Math.min(255, Number(mRgb.g)),
+      Math.min(255, Number(mRgb.b)),
+    ];
+  }
+  const mRgba = RGBA_CHANNELS.exec(trimmed)?.groups;
+  if (mRgba?.r && mRgba.g && mRgba.b && mRgba.a) {
+    const r = Math.min(255, Number(mRgba.r));
+    const g = Math.min(255, Number(mRgba.g));
+    const b = Math.min(255, Number(mRgba.b));
+    const a = Math.max(0, Math.min(1, Number(mRgba.a)));
+    return [
+      Math.round(r * a + backdropRgb[0] * (1 - a)),
+      Math.round(g * a + backdropRgb[1] * (1 - a)),
+      Math.round(b * a + backdropRgb[2] * (1 - a)),
+    ];
+  }
+  return null;
+};
+
+const parseColorRgb = (
+  color: string,
+  backdropRgb: readonly [number, number, number] = WHITE_RGB
+): [number, number, number] | null => {
   const trimmed = color.trim();
   const m6 = HEX_6.exec(trimmed)?.groups;
   if (m6?.r && m6.g && m6.b) {
@@ -67,15 +111,17 @@ const parseColorRgb = (color: string): [number, number, number] | null => {
       Number.parseInt(m3.b.repeat(2), 16),
     ];
   }
-  const mRgb = RGB_CHANNELS.exec(trimmed)?.groups;
-  if (mRgb?.r && mRgb.g && mRgb.b) {
-    return [
-      Math.min(255, Number(mRgb.r)),
-      Math.min(255, Number(mRgb.g)),
-      Math.min(255, Number(mRgb.b)),
-    ];
+  return parseRgbOrRgba(trimmed, backdropRgb);
+};
+
+const compositeSurfaceRgb = (
+  surface: string | undefined,
+  backdropRgb: readonly [number, number, number]
+): readonly [number, number, number] => {
+  if (!surface) {
+    return backdropRgb;
   }
-  return null;
+  return parseColorRgb(surface, backdropRgb) ?? backdropRgb;
 };
 
 const linearize = (channel: number): number => {
@@ -112,8 +158,8 @@ const hexContrast = (a: string, b: string): number | null => {
 
 /**
  * Returns `"#ffffff"` or `"#111113"` — whichever achieves higher WCAG contrast
- * against `backgroundHex` (3-/6-digit hex or `rgb(r, g, b)`). Falls back to
- * `"#ffffff"` for unrecognized color values.
+ * against `backgroundHex` (3-/6-digit hex, `rgb(r, g, b)`, or `rgba(r, g, b, a)`).
+ * Falls back to `"#ffffff"` for unrecognized color values.
  */
 export const contrastTextColor = (backgroundHex: string): string => {
   const lum = relativeLuminance(backgroundHex);
@@ -347,6 +393,7 @@ const replaceHeadingDoc = (
 
 interface BlockBrandContext {
   readonly brand: BrandTokens;
+  readonly inheritedTextColor: string;
   readonly mode: "document" | "row";
   readonly onDarkRow: boolean;
   readonly paperSwitchedToDark: boolean;
@@ -354,6 +401,7 @@ interface BlockBrandContext {
   readonly previousTextColor?: string | undefined;
   readonly radius: number | undefined;
   readonly surfaceBg: string;
+  readonly surfaceRgb: readonly [number, number, number];
 }
 
 const matchesColor = (
@@ -364,21 +412,37 @@ const matchesColor = (
   expected !== undefined &&
   actual.toLowerCase() === expected.toLowerCase();
 
+const resolveEffectiveSurface = (
+  boxBackgroundColor: string | undefined,
+  context: BlockBrandContext
+): { hex: string; rgb: readonly [number, number, number] } => {
+  if (!boxBackgroundColor) {
+    return { hex: context.surfaceBg, rgb: context.surfaceRgb };
+  }
+  const rgb = compositeSurfaceRgb(boxBackgroundColor, context.surfaceRgb);
+  return { hex: rgbToHex(rgb), rgb };
+};
+
 const brandTextColor = (
   currentColor: string | undefined,
   boxBackgroundColor: string | undefined,
   context: BlockBrandContext
 ): string | undefined => {
-  const surface = boxBackgroundColor ?? context.surfaceBg;
-  if (
-    context.paperSwitchedToDark &&
-    !boxBackgroundColor &&
-    currentColor !== undefined
-  ) {
-    const ratio = hexContrast(currentColor, surface);
-    if (ratio !== null && ratio < 4.5) {
-      return readableColorOn(context.brand.textColor, surface);
+  const { hex: surface } = resolveEffectiveSurface(boxBackgroundColor, context);
+  const surfaceChanged =
+    context.paperSwitchedToDark ||
+    context.brand.emailBackgroundColor !== undefined ||
+    context.brand.darkSurfaceColor !== undefined ||
+    context.brand.textColor !== undefined;
+
+  if (currentColor === undefined) {
+    if (surfaceChanged) {
+      const inheritedRatio = hexContrast(context.inheritedTextColor, surface);
+      if (inheritedRatio !== null && inheritedRatio < 4.5) {
+        return contrastTextColor(surface);
+      }
     }
+    return undefined;
   }
   if (
     context.brand.accentColor &&
@@ -388,6 +452,12 @@ const brandTextColor = (
     const accentRatio = hexContrast(context.brand.accentColor, surface);
     if (accentRatio === null || accentRatio >= 4.5) {
       return context.brand.accentColor;
+    }
+  }
+  if (surfaceChanged) {
+    const ratio = hexContrast(currentColor, surface);
+    if (ratio !== null && ratio < 4.5) {
+      return readableColorOn(context.inheritedTextColor, surface);
     }
   }
   return currentColor;
@@ -474,7 +544,10 @@ const brandVideoProps = (
     }
   }
   if (context.brand.accentColor && next.color !== undefined) {
-    const surface = next.boxBackgroundColor ?? context.surfaceBg;
+    const { hex: surface } = resolveEffectiveSurface(
+      next.boxBackgroundColor,
+      context
+    );
     next.color = readableColorOn(context.brand.accentColor, surface);
   }
   return next;
@@ -507,6 +580,57 @@ const brandSocialLinks = <T extends { url?: string }>(
           : { url: replaceSafeUrl(item.url, values, "link") }),
       }))
     : [...links];
+
+const brandTableProps = (
+  props: Extract<TemplateBlock, { type: "table" }>["props"],
+  context: BlockBrandContext
+): Extract<TemplateBlock, { type: "table" }>["props"] => {
+  const nextProps = { ...props };
+  const { values } = context.brand;
+  if (values) {
+    nextProps.rows = nextProps.rows.map((cells) =>
+      cells.map((c) => ({
+        ...c,
+        text: replaceTagsInString(c.text, values),
+      }))
+    );
+  }
+  const { hex: surface, rgb: surfaceRgb } = resolveEffectiveSurface(
+    nextProps.boxBackgroundColor,
+    context
+  );
+  if (nextProps.striped && isDarkHex(surface)) {
+    nextProps.striped = false;
+  }
+  const nextColor = brandTextColor(
+    nextProps.color,
+    nextProps.boxBackgroundColor,
+    context
+  );
+  if (nextColor !== undefined) {
+    nextProps.color = nextColor;
+  }
+  const surfaceChanged =
+    context.paperSwitchedToDark ||
+    context.brand.emailBackgroundColor !== undefined ||
+    context.brand.darkSurfaceColor !== undefined ||
+    context.brand.textColor !== undefined;
+  if (surfaceChanged && nextProps.headerRow !== false) {
+    const headerBg = rgbToHex(
+      compositeSurfaceRgb(
+        nextProps.headerBackgroundColor ?? DEFAULT_TABLE_HEADER_BG,
+        surfaceRgb
+      )
+    );
+    const effectiveHeaderColor =
+      nextProps.headerTextColor ?? context.inheritedTextColor;
+    const headerRatio = hexContrast(effectiveHeaderColor, headerBg);
+    if (headerRatio !== null && headerRatio < 4.5) {
+      nextProps.headerTextColor = contrastTextColor(headerBg);
+    }
+  }
+  return nextProps;
+};
 
 const applyBrandToBlock = (
   block: TemplateBlock,
@@ -587,24 +711,7 @@ const applyBrandToBlock = (
       return { ...block, props: brandVideoProps(block.props, context) };
     }
     case "table": {
-      const nextProps = { ...block.props };
-      if (values) {
-        nextProps.rows = nextProps.rows.map((cells) =>
-          cells.map((c) => ({
-            ...c,
-            text: replaceTagsInString(c.text, values),
-          }))
-        );
-      }
-      const nextColor = brandTextColor(
-        nextProps.color,
-        nextProps.boxBackgroundColor,
-        context
-      );
-      if (nextColor !== undefined) {
-        nextProps.color = nextColor;
-      }
-      return { ...block, props: nextProps };
+      return { ...block, props: brandTableProps(block.props, context) };
     }
     default: {
       return block;
@@ -613,6 +720,7 @@ const applyBrandToBlock = (
 };
 
 interface RowHydrationOptions {
+  readonly inheritedTextColor: string;
   readonly mode: "document" | "row";
   readonly paperBg: string;
   readonly previousAccent?: string | undefined;
@@ -641,24 +749,37 @@ const hydrateRowInternal = (
     paperSwitchedToDark = isDarkHex(brand.emailBackgroundColor);
   }
 
-  const surfaceBg = cloned.props.backgroundColor ?? options.paperBg;
+  const paperRgb = compositeSurfaceRgb(options.paperBg, WHITE_RGB);
+  const rowSurfaceRgb = compositeSurfaceRgb(
+    cloned.props.backgroundColor,
+    paperRgb
+  );
   const radius = sanitizeRadius(brand.buttonBorderRadius);
 
-  cloned.columns = cloned.columns.map((column) => ({
-    ...column,
-    blocks: column.blocks.map((block) =>
-      applyBrandToBlock(block, {
-        brand,
-        mode: options.mode,
-        onDarkRow: wasDark,
-        paperSwitchedToDark,
-        previousAccent: options.previousAccent,
-        previousTextColor: options.previousTextColor,
-        radius,
-        surfaceBg,
-      })
-    ),
-  }));
+  cloned.columns = cloned.columns.map((column) => {
+    const columnSurfaceRgb = compositeSurfaceRgb(
+      column.props.backgroundColor,
+      rowSurfaceRgb
+    );
+    return {
+      ...column,
+      blocks: column.blocks.map((block) =>
+        applyBrandToBlock(block, {
+          brand,
+          inheritedTextColor: options.inheritedTextColor,
+          mode: options.mode,
+          onDarkRow: wasDark,
+          paperSwitchedToDark:
+            paperSwitchedToDark && column.props.backgroundColor === undefined,
+          previousAccent: options.previousAccent,
+          previousTextColor: options.previousTextColor,
+          radius,
+          surfaceBg: rgbToHex(columnSurfaceRgb),
+          surfaceRgb: columnSurfaceRgb,
+        })
+      ),
+    };
+  });
   return cloned;
 };
 
@@ -675,6 +796,15 @@ const buildBrandedStyle = (
   }
 
   const paperBg = nextStyle.emailBackgroundColor ?? "#ffffff";
+  if (brand.emailBackgroundColor && !brand.textColor) {
+    const currentText = nextStyle.textColor ?? "#1a1a1a";
+    const textRatio = hexContrast(currentText, paperBg);
+    if (textRatio !== null && textRatio < 4.5) {
+      nextStyle.textColor = contrastTextColor(paperBg);
+    }
+  }
+  const inheritedTextColor = nextStyle.textColor ?? "#1a1a1a";
+
   if (brand.accentColor) {
     nextStyle.buttonBackgroundColor = brand.accentColor;
     nextStyle.linkColor =
@@ -695,7 +825,7 @@ const buildBrandedStyle = (
   if (radius !== undefined) {
     nextStyle.buttonBorderRadius = radius;
   }
-  return { nextStyle, paperBg };
+  return { inheritedTextColor, nextStyle, paperBg };
 };
 
 /**
@@ -733,7 +863,7 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
     );
   }
 
-  const { nextStyle, paperBg } = buildBrandedStyle(
+  const { inheritedTextColor, nextStyle, paperBg } = buildBrandedStyle(
     cloned.settings.style,
     cleanBrand
   );
@@ -741,6 +871,7 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
 
   cloned.rows = sourceRows.map((r) =>
     hydrateRowInternal(r, cleanBrand, {
+      inheritedTextColor,
       mode: "document",
       paperBg,
       previousAccent,
@@ -778,12 +909,19 @@ export const applyBrandToRow = (
   const bakesButtonStyle = Boolean(
     cleanBrand.accentColor || cleanBrand.buttonBorderRadius !== undefined
   );
+  const paperBg = cleanBrand.emailBackgroundColor ?? "#ffffff";
+  const inheritedTextColor =
+    cleanBrand.textColor ??
+    (cleanBrand.emailBackgroundColor
+      ? readableColorOn("#1a1a1a", paperBg)
+      : "#1a1a1a");
   return {
     ...savedRow,
     inheritsEmailStyle: bakesButtonStyle ? false : savedRow.inheritsEmailStyle,
     row: hydrateRowInternal(savedRow.row, cleanBrand, {
+      inheritedTextColor,
       mode: "row",
-      paperBg: cleanBrand.emailBackgroundColor ?? "#ffffff",
+      paperBg,
     }),
   };
 };

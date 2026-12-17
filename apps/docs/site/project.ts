@@ -45,7 +45,7 @@ export const MAILQUILT = {
   outlook:
     "Works in classic Outlook for Windows, with limits: emoji are black and white, and dark mode inverts the colors.",
   saved:
-    "A documented JSON format of Rows, Columns and Blocks. The HTML is written by MJML, in the browser or on your own server.",
+    "A documented JSON format of Rows, Columns and Blocks. The HTML is written by Mailquilt's zero-dependency renderer, in the browser or on your own server.",
   source:
     "Installed from npm and bundled with your app, or loaded from a CDN build you pin to a version.",
   support: "One maintainer and a public issue tracker.",

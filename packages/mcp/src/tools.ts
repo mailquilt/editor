@@ -1760,8 +1760,20 @@ export const getToolDefinitions = (
   ];
 };
 
+const TOOL_ALLOWED_ARGS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  getToolDefinitions().map((tool) => [
+    tool.name,
+    new Set(
+      Object.keys(
+        (tool.inputSchema.properties as Record<string, unknown> | undefined) ??
+          {}
+      )
+    ),
+  ])
+);
+
 export const TOOL_NAMES: ReadonlySet<string> = new Set(
-  getToolDefinitions().map(({ name }) => name)
+  TOOL_ALLOWED_ARGS.keys()
 );
 
 /** Executes a named MCP tool with raw arguments. Returns `null` if unknown. */
@@ -1770,6 +1782,19 @@ export const dispatchTool = async (
   name: string,
   rawArgs: Record<string, unknown>
 ): Promise<McpToolResult | null> => {
+  const allowedArgs = TOOL_ALLOWED_ARGS.get(name);
+  if (!allowedArgs) {
+    return null;
+  }
+  const unknownKeys = Object.keys(rawArgs).filter(
+    (key) => !allowedArgs.has(key)
+  );
+  if (unknownKeys.length > 0) {
+    const allowedList = [...allowedArgs].toSorted().join(", ");
+    return errorResult(
+      `Unknown argument(s) for "${name}": ${unknownKeys.join(", ")}. Allowed arguments: ${allowedList || "(none)"}.`
+    );
+  }
   switch (name) {
     case "list_block_types": {
       return handleListBlockTypes(context, rawArgs);

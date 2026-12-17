@@ -346,11 +346,12 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
       let files = [];
       let activeFile = null;
       let saveTimer = null;
-      let pendingSave = null;
+      const pendingSaves = new Map();
       let inFlightSaveFile = null;
       let inFlightSavePromise = null;
       let openSeq = 0;
       let openAbortController = null;
+      let pendingOpenFile = null;
       const lastSyncedByFile = new Map();
 
       const errorText = (error) =>
@@ -451,37 +452,62 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
         return true;
       };
 
-      const runTrackedSave = (file, doc) => {
-        const task = saveCurrentDocument(file, doc).finally(() => {
-          if (inFlightSavePromise === task) {
+      const pumpSaves = () => {
+        if (inFlightSavePromise) {
+          return inFlightSavePromise;
+        }
+        const loop = (async () => {
+          let lastOk = true;
+          while (pendingSaves.size > 0) {
+            if (saveTimer !== null) {
+              clearTimeout(saveTimer);
+              saveTimer = null;
+            }
+            const nextEntry = pendingSaves.entries().next().value;
+            if (!nextEntry) {
+              break;
+            }
+            const [nextFile, nextDoc] = nextEntry;
+            pendingSaves.delete(nextFile);
+            const ok = await saveCurrentDocument(nextFile, nextDoc);
+            if (!ok) {
+              if (!pendingSaves.has(nextFile)) {
+                pendingSaves.set(nextFile, nextDoc);
+              }
+              lastOk = false;
+              break;
+            }
+          }
+          return lastOk;
+        })().finally(() => {
+          if (inFlightSavePromise === loop) {
             inFlightSavePromise = null;
           }
         });
-        inFlightSavePromise = task;
-        return task;
+        inFlightSavePromise = loop;
+        return loop;
       };
 
       const flushPendingSave = async () => {
+        clearTimeout(saveTimer);
+        saveTimer = null;
         if (inFlightSavePromise) {
           const previousOk = await inFlightSavePromise;
           if (!previousOk) {
             return false;
           }
         }
-        clearTimeout(saveTimer);
-        saveTimer = null;
-        const pending = pendingSave;
-        pendingSave = null;
-        if (!pending) {
+        if (pendingSaves.size === 0) {
           return true;
         }
-        return await runTrackedSave(pending.file, pending.doc);
+        return await pumpSaves();
       };
 
       const openFile = async (file, { fromDisk = false } = {}) => {
         if (
           fromDisk &&
-          ((pendingSave && pendingSave.file === file) ||
+          (pendingOpenFile !== null ||
+            pendingSaves.has(file) ||
             inFlightSaveFile === file)
         ) {
           return;
@@ -492,58 +518,82 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
           openAbortController = null;
         }
         if (!fromDisk) {
-          const savedOk = await flushPendingSave();
-          if (!savedOk || seq !== openSeq) {
-            return;
-          }
+          pendingOpenFile = file;
         }
-        const controller = new AbortController();
-        openAbortController = controller;
-        activeFile = file;
-        updateUrl(file);
-        renderFileList();
-        shell.heading = file;
-
-        let response;
-        let payload;
         try {
-          response = await fetch(
-            "/api/email?file=" + encodeURIComponent(file),
-            { cache: "no-store", signal: controller.signal }
-          );
-          payload = await response.json();
-        } catch (error) {
-          if (error && error.name === "AbortError") {
-            return;
+          if (!fromDisk) {
+            const savedOk = await flushPendingSave();
+            if (!savedOk || seq !== openSeq) {
+              return;
+            }
           }
+          const controller = new AbortController();
+          openAbortController = controller;
+
+          let response;
+          let payload;
+          try {
+            response = await fetch(
+              "/api/email?file=" + encodeURIComponent(file),
+              { cache: "no-store", signal: controller.signal }
+            );
+            payload = await response.json();
+          } catch (error) {
+            if (error && error.name === "AbortError") {
+              return;
+            }
+            if (seq !== openSeq) {
+              return;
+            }
+            showError("Cannot open " + file + ": " + errorText(error));
+            return;
+          } finally {
+            if (openAbortController === controller) {
+              openAbortController = null;
+            }
+          }
+
           if (seq !== openSeq) {
             return;
           }
-          showError("Cannot open " + file + ": " + errorText(error));
-          return;
+          if (
+            fromDisk &&
+            (pendingOpenFile !== null ||
+              file !== activeFile ||
+              pendingSaves.has(file) ||
+              inFlightSaveFile === file)
+          ) {
+            return;
+          }
+          if (!response.ok) {
+            showError(
+              "Cannot open " + file + ": " + (payload.reason || payload.error || response.statusText)
+            );
+            return;
+          }
+          if (!fromDisk && (pendingSaves.size > 0 || inFlightSavePromise)) {
+            const savedOk = await flushPendingSave();
+            if (!savedOk || seq !== openSeq) {
+              return;
+            }
+          }
+          showError("");
+          const serialized = JSON.stringify(payload.document);
+          if (fromDisk && serialized === lastSyncedByFile.get(file)) {
+            return;
+          }
+          activeFile = file;
+          updateUrl(file);
+          renderFileList();
+          shell.heading = file;
+          lastSyncedByFile.set(file, serialized);
+          shell.value = payload.document;
+          setStatus(fromDisk ? "Reloaded" : "Loaded");
         } finally {
-          if (openAbortController === controller) {
-            openAbortController = null;
+          if (!fromDisk && seq === openSeq) {
+            pendingOpenFile = null;
           }
         }
-
-        if (seq !== openSeq || file !== activeFile) {
-          return;
-        }
-        if (!response.ok) {
-          showError(
-            "Cannot open " + file + ": " + (payload.reason || payload.error || response.statusText)
-          );
-          return;
-        }
-        showError("");
-        const serialized = JSON.stringify(payload.document);
-        if (fromDisk && serialized === lastSyncedByFile.get(file)) {
-          return;
-        }
-        lastSyncedByFile.set(file, serialized);
-        shell.value = payload.document;
-        setStatus(fromDisk ? "Reloaded" : "Loaded");
       };
 
       const refreshFiles = async ({ selectInitial = false } = {}) => {
@@ -586,15 +636,11 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
           return;
         }
         setStatus("Unsaved…");
-        pendingSave = { doc, file };
+        pendingSaves.set(file, doc);
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
           saveTimer = null;
-          const pending = pendingSave;
-          pendingSave = null;
-          if (pending) {
-            void runTrackedSave(pending.file, pending.doc);
-          }
+          void pumpSaves();
         }, 200);
       });
 
@@ -676,10 +722,11 @@ export const renderDevHtml = (rootLabel: string, originUrl: string): string => {
             if (
               payload.file &&
               payload.file === activeFile &&
+              pendingOpenFile === null &&
               !(
                 payload.source === "browser" &&
                 (inFlightSaveFile === activeFile ||
-                  (pendingSave && pendingSave.file === activeFile))
+                  pendingSaves.has(activeFile))
               )
             ) {
               void openFile(activeFile, { fromDisk: true });

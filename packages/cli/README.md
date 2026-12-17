@@ -80,7 +80,10 @@ Options:
 
 - `--merge-tags <json-or-file>` — inline JSON array or path to a JSON file listing Merge Tags (`string` or `{ name, unsubscribe? }`)
 - `--brand <json-or-file>` — `BrandCheckOptions` JSON string or file path
+- `--subject <text>` — email subject line checked for unknown/malformed Merge Tags and Brand disallowed words
 - `--compatibility` — include offline Can I email advisories (`severity: "advisory"`, non-blocking)
+- `--compatibility-clients <csv>` — filter compatibility advisories to comma-separated email clients (enables compatibility checks)
+- `--compatibility-features <csv>` — filter compatibility advisories to comma-separated features (enables compatibility checks)
 - `--locale <code>` — check a specific translation variant
 - `--syntax <preset|json>` — target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom JSON `{"open","close"}`)
 - `--persona <json-or-file>` — evaluate a `TestPersona` (or plain key/value object) before checking

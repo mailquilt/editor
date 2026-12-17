@@ -173,5 +173,31 @@ describe("workspace path security", () => {
       code: "already_exists",
       inputPath: "existing.json",
     });
+
+    // ENOTDIR (file used as directory) and ELOOP (self-referencing symlink) map to WorkspacePathError without leaking host root paths.
+    symlinkSync("loop.json", path.join(root, "loop.json"));
+    const [enotdirErr, eloopErr] = await Promise.all([
+      resolveWorkspaceReadPath(root, "existing.json/child.json").catch(
+        (error: unknown) => error
+      ),
+      resolveWorkspaceReadPath(root, "loop.json").catch(
+        (error: unknown) => error
+      ),
+    ]);
+    expect({
+      eloopCode:
+        eloopErr instanceof WorkspacePathError ? eloopErr.code : "other",
+      eloopLeaksRoot:
+        eloopErr instanceof Error ? eloopErr.message.includes(root) : true,
+      enotdirCode:
+        enotdirErr instanceof WorkspacePathError ? enotdirErr.code : "other",
+      enotdirLeaksRoot:
+        enotdirErr instanceof Error ? enotdirErr.message.includes(root) : true,
+    }).toStrictEqual({
+      eloopCode: "outside_root",
+      eloopLeaksRoot: false,
+      enotdirCode: "not_found",
+      enotdirLeaksRoot: false,
+    });
   });
 });
