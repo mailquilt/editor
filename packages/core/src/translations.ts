@@ -283,9 +283,16 @@ export const resolveDocumentLocale = (
   }
   const resolved = structuredClone(document);
   resolved.settings.language = locale;
-  const resolvedDirection =
-    variant.direction ??
-    (isRtlLanguage(locale) ? "rtl" : document.settings.direction);
+  let resolvedDirection = variant.direction;
+  if (resolvedDirection === undefined) {
+    if (isRtlLanguage(locale)) {
+      resolvedDirection = "rtl";
+    } else if (document.settings.direction === "rtl") {
+      resolvedDirection = "ltr";
+    } else {
+      resolvedDirection = document.settings.direction;
+    }
+  }
   if (resolvedDirection !== undefined) {
     resolved.settings.direction = resolvedDirection;
   }
@@ -477,6 +484,55 @@ const splitSettingsForLocale = (
   ];
 };
 
+const splitDecorativeImageForLocale = (
+  existing: TranslationVariant,
+  locale: string,
+  blockId: string,
+  props: Record<string, unknown>
+): readonly Command[] => {
+  const baseCommand: Command = {
+    blockId,
+    props,
+    type: "updateBlockProps",
+  } as Command;
+  const currentBlockOverride =
+    existing.blocks && Object.hasOwn(existing.blocks, blockId)
+      ? existing.blocks[blockId]
+      : undefined;
+  if (
+    !currentBlockOverride ||
+    (currentBlockOverride.alt === undefined &&
+      currentBlockOverride.href === undefined)
+  ) {
+    return [baseCommand];
+  }
+  const nextOverrideEntries = Object.entries(currentBlockOverride).filter(
+    ([key]) => key !== "alt" && key !== "href"
+  );
+  const nextBlocksMap = new Map<string, BlockTranslationOverride>(
+    Object.entries(existing.blocks ?? {})
+  );
+  if (nextOverrideEntries.length === 0) {
+    nextBlocksMap.delete(blockId);
+  } else {
+    nextBlocksMap.set(
+      blockId,
+      Object.fromEntries(nextOverrideEntries) as BlockTranslationOverride
+    );
+  }
+  return [
+    baseCommand,
+    {
+      locale,
+      type: "setTranslation",
+      variant: {
+        ...existing,
+        blocks: Object.fromEntries(nextBlocksMap),
+      },
+    },
+  ];
+};
+
 const splitBlockForLocale = (
   document: BlocksDocument,
   existing: TranslationVariant,
@@ -491,6 +547,9 @@ const splitBlockForLocale = (
   const allowedKeys = TRANSLATABLE_KEYS_BY_BLOCK_TYPE[block.type];
   if (!allowedKeys) {
     return [{ blockId, props, type: "updateBlockProps" } as Command];
+  }
+  if (block.type === "image" && props.decorative === true) {
+    return splitDecorativeImageForLocale(existing, locale, blockId, props);
   }
   const translatedEntries: [string, unknown][] = [];
   const baseEntries: [string, unknown][] = [];
@@ -605,24 +664,4 @@ export const rewriteCommandsForLocale = (
     }
   }
   return result;
-};
-
-/**
- * Rewrites a copy/direction edit `Command` into a `setTranslation` `Command`
- * when editing a non-default translation `locale`. Returns `undefined` when
- * the command should run against the base document instead.
- */
-export const rewriteCommandForLocale = (
-  document: BlocksDocument,
-  locale: string | undefined,
-  command: Command
-): Command | undefined => {
-  if (!locale) {
-    return undefined;
-  }
-  const rewritten = rewriteCommandsForLocale(document, locale, [command]);
-  if (rewritten.length === 1 && rewritten[0]?.type === "setTranslation") {
-    return rewritten[0];
-  }
-  return undefined;
 };

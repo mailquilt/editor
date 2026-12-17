@@ -7,6 +7,7 @@ import {
   createHtmlEmail,
   defineCustomBlock,
   isSameDocument,
+  loadDocument,
   loadHtmlOperations,
   loadOperations,
   validateOperation,
@@ -460,6 +461,26 @@ describe("HtmlEditor.applyRemote & loadHtmlOperations", () => {
       canUndoB: false,
       docsMatch: true,
       originsB: ["remote", "remote"],
+    });
+  });
+
+  it("refuses circular inputs cleanly instead of crashing with a stack overflow", () => {
+    const cyc: Record<string, unknown> = { type: "setProps" };
+    cyc.self = cyc;
+    const editor = createEditor({ document: createEmail() });
+
+    expect({
+      applyRemote: editor.applyRemote([cyc as unknown as Operation]).ok,
+      loadDoc: loadDocument(cyc).ok,
+      loadHtmlOps: loadHtmlOperations([cyc]).ok,
+      loadOps: loadOperations([cyc]).ok,
+      validateOp: validateOperation(cyc).ok,
+    }).toStrictEqual({
+      applyRemote: false,
+      loadDoc: false,
+      loadHtmlOps: false,
+      loadOps: false,
+      validateOp: false,
     });
   });
 });

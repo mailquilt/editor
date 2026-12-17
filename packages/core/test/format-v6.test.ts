@@ -52,7 +52,7 @@ describe("Format v6 — Multi-ESP Merge Tags", () => {
       handlebarsFallback:
         "{{#if first_name}}{{first_name}}{{else}}there{{/if}}",
       jinjaFallback: '{{ first_name | default("there") }}',
-      liquidFallback: '{{ first_name | default: "a \\"friend\\"" }}',
+      liquidFallback: "{{ first_name | default: 'a \"friend\"' }}",
       mailchimp: "*|FNAME|*",
       mailchimpFallback: "*|IF:FNAME|**|FNAME|**|ELSE:|*Friend*|END:IF|*",
     });
@@ -693,6 +693,170 @@ describe("Format v6 — RTL & Translated Emails", () => {
     }).toMatchObject({
       nanRule: { code: "invalidProps", ok: false },
       videoThumb: { ok: true },
+    });
+  });
+
+  it("hardens Merge Tag fallback values against ESP template injection across all built-in syntaxes", () => {
+    const liquid = formatMergeTag("name", {
+      fallback: 'x" }} {% assign pwn = 1 %} {{"',
+      syntax: "liquid",
+    });
+    const liquidQuoteSplit = formatMergeTag("name", {
+      fallback: `'}"}{"% assign pwn = 1 %"}'`,
+      syntax: "liquid",
+    });
+    const handlebars = formatMergeTag("name", {
+      fallback: "{{/if}}{{secret}}{{#if true}}",
+      syntax: "handlebars",
+    });
+    const handlebarsBoundary = formatMergeTag("name", {
+      fallback: "}there{\\",
+      syntax: "handlebars",
+    });
+    const mailchimp = formatMergeTag("name", {
+      fallback: "*|END:IF|**|SECRET|*",
+      syntax: "mailchimp",
+    });
+    const mailchimpBoundary = formatMergeTag("name", {
+      fallback: "|SECRET|",
+      syntax: "mailchimp",
+    });
+    const jinja = formatMergeTag("name", {
+      fallback: 'hi\n"}} {% set pwn = 1 %}',
+      syntax: "jinja",
+    });
+
+    expect({
+      handlebarsBoundary,
+      handlebarsHasInjectedTag: handlebars.includes("{{secret}}"),
+      jinjaHasNewline: jinja.includes("\n"),
+      jinjaHasRawTag: jinja.includes("{%"),
+      liquidHasTag: liquid.includes("{%"),
+      liquidQuoteSplitHasTag:
+        liquidQuoteSplit.includes("{%") || liquidQuoteSplit.includes("}} "),
+      mailchimpBoundary,
+      mailchimpHasInjectedTag: mailchimp.includes("*|SECRET|*"),
+    }).toStrictEqual({
+      handlebarsBoundary: "{{#if name}}{{name}}{{else}}there{{/if}}",
+      handlebarsHasInjectedTag: false,
+      jinjaHasNewline: false,
+      jinjaHasRawTag: false,
+      liquidHasTag: false,
+      liquidQuoteSplitHasTag: false,
+      mailchimpBoundary: "*|IF:NAME|**|NAME|**|ELSE:|*SECRET*|END:IF|*",
+      mailchimpHasInjectedTag: false,
+    });
+  });
+
+  it("blocks lock self-clearing on content-locked Blocks and guards child locked Blocks during Row mutations", () => {
+    const editor = createEditor({ document: createEmail() });
+    const row1Id = editor.getDocument().rows[0]?.id as string;
+    const block1Id = editor.getDocument().rows[0]?.columns[0]?.blocks[0]
+      ?.id as string;
+
+    // Lock only content on block1
+    editor.apply(
+      {
+        blockId: block1Id,
+        props: { lock: { content: true } },
+        type: "updateBlockProps",
+      },
+      { bypassLocks: true }
+    );
+
+    const clearLock = editor.apply({
+      blockId: block1Id,
+      props: { lock: null },
+      type: "updateBlockProps",
+    });
+    const removeRow = editor.apply({ rowId: row1Id, type: "removeRow" });
+
+    // Multi-column row with a locked block in column 2
+    const insertedRow = editor.apply({
+      columns: [
+        { blocks: [{ props: { content: paragraph("A") }, type: "text" }] },
+        {
+          blocks: [
+            {
+              props: { content: paragraph("B"), lock: { content: true } },
+              type: "text",
+            },
+          ],
+        },
+      ],
+      index: editor.getDocument().rows.length,
+      layout: "50/50",
+      type: "insertRow",
+    });
+    const row2Id = insertedRow.ok ? (insertedRow.createdId ?? "") : "";
+    const collapseLayout = editor.apply({
+      layout: "100",
+      rowId: row2Id,
+      type: "setRowLayout",
+    });
+
+    // Synced row pair where target row holds a locked child block
+    const syncedSource = editor.apply({
+      columns: [
+        { blocks: [{ props: { content: paragraph("Source") }, type: "text" }] },
+      ],
+      index: editor.getDocument().rows.length,
+      layout: "100",
+      props: { syncedRowId: "footer-sync" },
+      type: "insertRow",
+    });
+    const sourceRowId = syncedSource.ok ? (syncedSource.createdId ?? "") : "";
+    editor.apply({
+      columns: [
+        {
+          blocks: [
+            {
+              props: { content: paragraph("Locked"), lock: { design: true } },
+              type: "text",
+            },
+          ],
+        },
+      ],
+      index: editor.getDocument().rows.length,
+      layout: "100",
+      props: { syncedRowId: "footer-sync" },
+      type: "insertRow",
+    });
+    const syncOverLocked = editor.apply({
+      rowId: sourceRowId,
+      type: "syncRowFromInstance",
+    });
+
+    expect({
+      clearLock,
+      collapseLayout,
+      removeRow,
+      syncOverLocked,
+    }).toMatchObject({
+      clearLock: { code: "locked", ok: false },
+      collapseLayout: { code: "locked", ok: false },
+      removeRow: { code: "locked", ok: false },
+      syncOverLocked: { code: "locked", ok: false },
+    });
+  });
+
+  it("resets direction to ltr when resolving an LTR translation on an RTL base email", () => {
+    const doc = createEmail({
+      settings: { direction: "rtl", language: "ar" },
+    });
+    const withFr = {
+      ...doc,
+      translations: {
+        fr: { blocks: {}, preheader: "Bonjour" },
+      },
+    };
+    const resolved = resolveDocumentLocale(withFr, "fr");
+    expect({
+      direction: resolved.settings.direction,
+      language: resolved.settings.language,
+    }).toStrictEqual({
+      direction: "ltr",
+      language: "fr",
     });
   });
 });

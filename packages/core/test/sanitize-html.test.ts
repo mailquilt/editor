@@ -319,6 +319,18 @@ describe(sanitizeEmailHtml, () => {
       ).toBe("<p>Keep</p>");
     });
 
+    it("rejects CSS url() values containing parentheses or disallowed schemes", () => {
+      const payloads = [
+        `<div style="background-image: url('/api/delete-account?x=()')">Hi</div>`,
+        `<div style="background-image: url('file:///etc/passwd()')">Hi</div>`,
+        `<div style="background-image: url('//evil.test/pixel()')">Hi</div>`,
+        `<div style="background: url('https://cdn.example/ok.png'), url('/csrf?x=()')">Hi</div>`,
+      ];
+      for (const payload of payloads) {
+        expect(sanitizeEmailHtml(payload)).toBe("<div>Hi</div>");
+      }
+    });
+
     it("handles thousands of comments and unclosed MSO conditionals in linear time", () => {
       const manyComments = `${"<!-- c -->".repeat(5000)}<p>Ok</p>`;
       const unclosedMso = `${"<!--[if mso]><!-->".repeat(2000)}<p>Ok</p>`;

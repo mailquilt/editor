@@ -463,49 +463,70 @@ const hasUnbalancedQuotes = (value: string) => {
 const DANGEROUS_CSS_VALUE =
   /(?:expression\s*\(|javascript\s*:|vbscript\s*:|data\s*:|@import|behavior\s*:|-moz-binding|image-set\s*\(|cross-fade\s*\(|element\s*\()/iu;
 
+const URL_CALL_START = /url\s*\(/giu;
+
+const readCssUrlToken = (
+  value: string,
+  start: number
+): { closeIndex: number; rawUrl: string } | undefined => {
+  let pos = start;
+  while (pos < value.length && /\s/u.test(value[pos] as string)) {
+    pos += 1;
+  }
+  const quote =
+    value[pos] === "'" || value[pos] === '"' ? value[pos] : undefined;
+  if (quote === undefined) {
+    const closeIndex = value.indexOf(")", pos);
+    return closeIndex === -1
+      ? undefined
+      : { closeIndex, rawUrl: value.slice(pos, closeIndex) };
+  }
+  const endQuote = value.indexOf(quote, pos + 1);
+  if (endQuote === -1) {
+    return undefined;
+  }
+  let closeIndex = endQuote + 1;
+  while (closeIndex < value.length && /\s/u.test(value[closeIndex] as string)) {
+    closeIndex += 1;
+  }
+  return value[closeIndex] === ")"
+    ? { closeIndex, rawUrl: value.slice(pos + 1, endQuote) }
+    : undefined;
+};
+
+const isSafeCssUrl = (candidate: string): boolean =>
+  Boolean(candidate) &&
+  !/['"()\\]/u.test(candidate) &&
+  isAllowedImageSrc(candidate);
+
 const sanitizeCssUrls = (value: string, allowUrls: boolean) => {
-  if (!/url\s*\(/iu.test(value)) {
+  URL_CALL_START.lastIndex = 0;
+  let match = URL_CALL_START.exec(value);
+  if (!match) {
     return value;
   }
   if (!allowUrls) {
     return;
   }
-  let valid = true;
-  const rewritten = value.replaceAll(
-    /url\s*\((?<raw>[^()]*)\)/giu,
-    (_match, ...args) => {
-      const { raw } = args.at(-1) as { raw: string };
-      let candidate = raw.trim();
-      if (
-        (candidate.startsWith('"') && candidate.endsWith('"')) ||
-        (candidate.startsWith("'") && candidate.endsWith("'"))
-      ) {
-        candidate = candidate.slice(1, -1).trim();
-      }
-      candidate = stripControlChars(candidate);
-      if (
-        !candidate ||
-        candidate.includes("'") ||
-        candidate.includes('"') ||
-        candidate.includes("(") ||
-        candidate.includes(")") ||
-        candidate.includes("\\") ||
-        !isAllowedImageSrc(candidate)
-      ) {
-        valid = false;
-        return "";
-      }
-      return `url('${candidate}')`;
+  let output = "";
+  let cursor = 0;
+  while (match) {
+    output += value.slice(cursor, match.index);
+    const token = readCssUrlToken(value, match.index + match[0].length);
+    if (!token) {
+      return;
     }
-  );
-  // Reject malformed or nested `url(` calls that the regex didn't consume.
-  if (
-    !valid ||
-    /url\s*\(/iu.test(rewritten.replaceAll(/url\('[^']*'\)/gu, ""))
-  ) {
-    return;
+    const candidate = stripControlChars(token.rawUrl.trim());
+    if (!isSafeCssUrl(candidate)) {
+      return;
+    }
+    output += `url('${candidate}')`;
+    cursor = token.closeIndex + 1;
+    URL_CALL_START.lastIndex = cursor;
+    match = URL_CALL_START.exec(value);
   }
-  return rewritten;
+  output += value.slice(cursor);
+  return output;
 };
 
 /** Result of `sanitizeEmailHtmlWithReport`. */
