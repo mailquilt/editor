@@ -10,7 +10,6 @@ import { codeDark, codeLight } from "./site/code-themes";
 import { EDITOR_MIN_HEIGHT, EDITOR_PHONE_WIDTH } from "./site/editor-facts";
 import { BLOCK_NAMES, COUNTS, EMAIL_WIDTH } from "./site/package-facts";
 import { AUTHOR, DESCRIPTION, NPM, REPO, SITE_URL } from "./site/project";
-import { writeExampleAssets } from "./site/rendered-examples";
 import { writeTemplateAssets } from "./site/rendered-templates";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
 import schemaV5 from "./site/schemas/v5.json" with { type: "json" };
@@ -20,8 +19,7 @@ import schemaV6 from "./site/schemas/v6.json" with { type: "json" };
  * Security headers for every page. Cloudflare reads them from `_headers`, which
  * Blume writes with its own rules, and skips writing if `public/` has one. So
  * these are added to Blume's file once the build is done. Pages may be framed
- * only by the site itself for clickjacking protection (example previews use
- * inline `srcdoc` iframes, which are not governed by `frame-ancestors`).
+ * only by the site itself for clickjacking protection.
  */
 const SECURITY_AND_CACHE_HEADERS = `
 /*
@@ -37,9 +35,6 @@ const SECURITY_AND_CACHE_HEADERS = `
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /template-assets/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
-/example-assets/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /schema/*
@@ -154,19 +149,6 @@ const templateAssets: AstroIntegration = {
   name: "mailquilt-template-assets",
 };
 
-/**
- * Emits static JSON and HTML download files for the example emails so
- * /examples and Markdown mirrors stay lightweight without inline data: URIs.
- */
-const exampleAssets: AstroIntegration = {
-  hooks: {
-    "astro:config:setup": async ({ config }) => {
-      await writeExampleAssets(config.publicDir);
-    },
-  },
-  name: "mailquilt-example-assets",
-};
-
 export default defineConfig({
   agents: {
     catalog: {
@@ -220,7 +202,7 @@ export default defineConfig({
     repo: "editor",
   },
   // Blume runs its own first, so `_headers` is there to add to.
-  integrations: [securityHeaders, jsonSchema, templateAssets, exampleAssets],
+  integrations: [securityHeaders, jsonSchema, templateAssets],
   // Each docs page's date comes from the last commit that changed it, for
   // the page and the sitemap.
   lastModified: "git",
@@ -315,13 +297,16 @@ export default defineConfig({
     tabs: [
       { label: "Docs", path: "/docs" },
       { label: "Templates", path: "/templates" },
-      { label: "Examples", path: "/examples" },
       { label: "Compare", path: "/compare" },
       { label: "Why Mailquilt", path: "/why" },
     ],
   },
   redirects: [
     { from: "/docs/nextjs", status: 301, to: "/docs/react" },
+    { from: "/examples", status: 301, to: "/templates" },
+    { from: "/examples/product-update", status: 301, to: "/templates" },
+    { from: "/examples/receipt", status: 301, to: "/templates" },
+    { from: "/examples/welcome", status: 301, to: "/templates" },
     { from: "/roadmap", status: 301, to: "/why" },
   ],
   seo: {
@@ -343,10 +328,6 @@ export default defineConfig({
         "/compare/templatical": "Mailquilt vs Templatical",
         "/compare/unlayer": "An open-source alternative to Unlayer",
         "/convert": "Convert Unlayer, Beefree, MJML & HTML to email HTML",
-        "/examples": "Example emails — free HTML & Format v7 JSON",
-        "/examples/product-update": "Product update email template",
-        "/examples/receipt": "Receipt email template",
-        "/examples/welcome": "Welcome email template",
         "/playground": "Mailquilt Playground — try the editor in your browser",
         "/templates": "24 MIT Starter emails & 20 Saved Rows",
         "/why": "Why Mailquilt — an email editor you own, not rent",

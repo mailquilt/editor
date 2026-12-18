@@ -3,7 +3,7 @@
 Mailquilt has two kinds of UI, and they're designed differently:
 
 - **The editor** (`<mailquilt-editor>`, `<mailquilt-shell>`, the panels, toolbars, format bar and Check, in `packages/editor`) runs inside other people's apps. It's a Lit Web Component in Shadow DOM (ADR 0002), styled only through its theme tokens (`packages/editor/src/theme.ts`, documented in `apps/docs/docs/theme-tokens.mdx`). Its default theme is neutral, not Mailquilt's brand, so it sits well in any host app, and a host restyles it by setting tokens.
-- **The site** (`apps/docs`: the landing page, the docs, Examples, Compare and the Playground) is Mailquilt's own face, built with Blume and styled in `theme.css` and `styles/` from the logo's language.
+- **The site** (`apps/docs`: the landing page, the docs, Templates, Convert, Compare, Why and the Playground) is Mailquilt's own face, built with Blume and styled in `theme.css` and `styles/` from the logo's language.
 
 This page sets the bar, the process and the checklist every UI change passes before it's called done, on either.
 

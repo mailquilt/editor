@@ -1,5 +1,4 @@
-# Written by the build, from @mailquilt/core, @mailquilt/templates, and site examples
-/public/example-assets/
+# Written by the build, from @mailquilt/core and @mailquilt/templates
 /public/schema/
 /public/template-assets/
 .blume-verify/

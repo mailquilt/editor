@@ -7,11 +7,11 @@ The landing page, the docs and the Playground, built with [Blume](https://github
 | Folder | What's in it |
 | --- | --- |
 | `docs/` | The docs pages, served under `/docs`. Folders starting with `_` hold code the pages include. |
-| `pages/` | The other pages: the landing page, Examples, Compare, Why, Roadmap, the Playground and the 404. |
+| `pages/` | The other pages: the landing page, Templates, Convert, Compare, Why, the Playground and the 404. |
 | `components/` | The frame those pages share, the footer, the Playground, and the landing page's sections under `home/`. |
 | `styles/` | `site.css` has the pieces every page under `pages/` is built from. `home.css` has the landing page's own. |
 | `theme.css` | The colors and type, and the restyling of Blume's header, sidebar and docs pages. |
-| `site/` | Data and code the pages use, such as the example emails. The counts and sizes the site states are in `package-facts.ts`, taken from the packages, and `editor-facts.ts`, which a test checks against the editor. |
+| `site/` | Data and code the pages use, such as the template gallery and converter. The counts and sizes the site states are in `package-facts.ts`, taken from the packages, and `editor-facts.ts`, which a test checks against the editor. |
 | `browser-tests/` | Playwright tests, run against a build of the site. |
 
 ## Where the site is served
