@@ -1,6 +1,5 @@
-// What the site states about core's Blocks and layouts, in words. Apart from
-// package-facts.ts, which reaches Node's Buffer through the examples, so the
-// browser can use it too.
+// What the site states about core's Blocks and layouts, in words. Kept apart
+// from package-facts.ts so browser bundles can import it without Node-only deps.
 import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
 
 const WORDS = [

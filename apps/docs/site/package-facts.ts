@@ -5,7 +5,6 @@ import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
 
 import site from "../package.json" with { type: "json" };
 import { inWords, MOST_COLUMNS } from "./core-facts";
-import { examples } from "./examples";
 
 export { BLOCK_NAMES, inWords, MOST_COLUMNS } from "./core-facts";
 
@@ -22,7 +21,6 @@ const packages = Object.keys(site.dependencies).filter((name) =>
 
 export const COUNTS = {
   blocks: inWords(BLOCK_TYPES.length),
-  examples: inWords(examples.length),
   layouts: inWords(ROW_LAYOUTS.length),
   mostColumns: inWords(MOST_COLUMNS),
   packages: inWords(packages.length),

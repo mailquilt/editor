@@ -27,16 +27,6 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "site/paint.ts",
     "site/playground-handoff.ts",
   ],
-  "/examples": [
-    "components/example-email.astro",
-    "components/playground-note.astro",
-    "site/example-art.ts",
-    "site/examples.ts",
-    "site/measure.ts",
-    "site/package-facts.ts",
-    "site/palette.ts",
-    "site/rendered-examples.ts",
-  ],
   "/index": [
     "components/finale.astro",
     "components/home",
@@ -69,9 +59,7 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
   "/templates": [
     "components/playground-note.astro",
     "site/copy-button.ts",
-    "site/example-art.ts",
     "site/measure.ts",
-    "site/palette.ts",
     "site/rendered-templates.ts",
     "site/templates-bench.ts",
   ],
@@ -87,19 +75,6 @@ const dependenciesFor = (name: string): readonly string[] => {
       "site/core-facts.ts",
       "site/package-facts.ts",
       "site/project.ts",
-    ];
-  }
-  if (name.startsWith("/examples/")) {
-    return [
-      "components/example-email.astro",
-      "components/example-page.astro",
-      "components/playground-note.astro",
-      "site/example-art.ts",
-      "site/examples.ts",
-      "site/measure.ts",
-      "site/package-facts.ts",
-      "site/palette.ts",
-      "site/rendered-examples.ts",
     ];
   }
   return PAGE_DEPENDENCIES[name] ?? [];

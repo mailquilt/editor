@@ -2,7 +2,7 @@
 
 Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to any web app: `<mailquilt-editor>` and `<mailquilt-shell>` Web Components (with typed React, Vue, and Svelte bindings), a Format `v7` JSON document model and direct email HTML renderer, multi-format importers, starter templates, BYO AI, MCP, and a CLI.
 
-[Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Templates](https://editor.mailquilt.com/templates) · [Examples](https://editor.mailquilt.com/examples) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
+[Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Templates](https://editor.mailquilt.com/templates) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
 
 [![Using the Mailquilt 1.0 editor: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
 

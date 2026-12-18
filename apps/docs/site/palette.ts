@@ -1,5 +1,5 @@
-// Reads concrete hex colors from theme.css at build time so code themes,
-// example artwork, and SSR templates stay aligned with the site's CSS tokens.
+// Reads concrete hex colors from theme.css at build time so code themes and
+// SSR templates stay aligned with the site's CSS tokens.
 // Server-only: uses node:fs.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -26,13 +26,8 @@ const findThemeCss = () => {
 const THEME_CSS = findThemeCss();
 
 const LIGHT_TOKENS = [
-  "--blume-background",
-  "--blume-border",
   "--blume-foreground",
-  "--blume-muted",
   "--site-accent",
-  "--site-body",
-  "--site-dash",
   "--site-surface",
 ] as const;
 

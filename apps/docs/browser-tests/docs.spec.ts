@@ -10,7 +10,6 @@ import {
   EDITOR_MIN_HEIGHT,
   EDITOR_PHONE_WIDTH,
 } from "../site/editor-facts";
-import { examples } from "../site/examples";
 import { boxOf } from "./helpers";
 
 /** The first version of the format published with a JSON Schema. */
@@ -226,36 +225,6 @@ test("the landing page's editor stays inside its frame as the email grows", asyn
   expect(scrollHeight).toBeGreaterThan(clientHeight);
 });
 
-test("each example shows its whole email, with nothing to scroll inside it", async ({
-  page,
-}) => {
-  await page.goto("/examples");
-  const frames = page.locator("iframe[data-example]");
-  await expect(frames).toHaveCount(examples.length);
-
-  const checkAllFit = async () => {
-    for (let index = 0; index < examples.length; index += 1) {
-      const frame = frames.nth(index);
-      await frame.scrollIntoViewIfNeeded();
-      await expect
-        .poll(() =>
-          frame.evaluate((element) => {
-            const iframe = element as HTMLIFrameElement;
-            const root = iframe.contentDocument?.documentElement;
-            return root && iframe.contentDocument?.URL === "about:srcdoc"
-              ? Math.abs(root.scrollHeight - iframe.clientHeight)
-              : Number.POSITIVE_INFINITY;
-          })
-        )
-        .toBeLessThanOrEqual(1);
-    }
-  };
-
-  await checkAllFit();
-  await page.setViewportSize({ height: 800, width: 390 });
-  await checkAllFit();
-});
-
 test("the landing page's editor starts when arriving from another page", async ({
   page,
 }) => {
@@ -433,13 +402,38 @@ test("the built site sets its security headers, beside Blume's own", async () =>
   }
 });
 
-test("the sitemap lists each example's own page", async ({ request }) => {
+test("the sitemap lists /templates and omits removed /examples pages", async ({
+  request,
+}) => {
   const response = await request.get("/sitemap.xml");
   const sitemap = await response.text();
 
-  for (const { slug } of examples) {
-    expect(sitemap).toContain(`/examples/${slug}</loc>`);
+  expect(sitemap).toContain("/templates</loc>");
+  expect(sitemap).not.toContain("/examples");
+});
+
+test("legacy /examples URLs 301-redirect to /templates", async ({
+  page,
+  request,
+}) => {
+  const redirects = await readFile(
+    new URL("../dist/_redirects", import.meta.url),
+    "utf-8"
+  );
+  for (const legacyPath of [
+    "/examples",
+    "/examples/welcome",
+    "/examples/receipt",
+    "/examples/product-update",
+  ]) {
+    expect(redirects).toContain(`${legacyPath} /templates 301`);
+    const response = await request.get(legacyPath, { maxRedirects: 0 });
+    expect(response.status()).toBe(301);
+    expect(response.headers().location).toBe("/templates");
   }
+
+  await page.goto("/examples/receipt");
+  await expect(page).toHaveURL(/\/templates$/u);
 });
 
 test("the document format reference's example is an email core loads", async ({
@@ -646,8 +640,6 @@ test("every page's links and assets resolve", async ({
       "/docs/email-clients",
       "/playground",
       "/templates",
-      "/examples",
-      "/examples/receipt",
       "/compare",
       "/compare/unlayer",
       "/convert",
@@ -749,10 +741,11 @@ test("an address the site doesn't have gets its own not-found page", async ({
   ).toBeVisible();
 });
 
-test("an example's downloads are its email, as JSON core loads and as HTML", async ({
+test("a template's downloads are its email, as JSON core loads and as HTML", async ({
   page,
 }) => {
-  await page.goto("/examples/receipt");
+  await page.goto("/templates#starter-welcome-email");
+  await expect(page.locator("[data-desk-title]")).toHaveText("Welcome");
   const download = async (name: string) => {
     const [file] = await Promise.all([
       page.waitForEvent("download"),
@@ -765,12 +758,12 @@ test("an example's downloads are its email, as JSON core loads and as HTML", asy
   const json = await download("Download the JSON");
   const html = await download("Download the HTML");
 
-  expect(json.name).toBe("receipt.json");
+  expect(json.name).toBe("welcome-email.json");
   expect(loadDocument(JSON.parse(json.text))).toMatchObject({ ok: true });
-  expect(html.name).toBe("receipt.html");
+  expect(html.name).toBe("welcome-email.html");
   // The export itself, with its Merge Tags still to fill, not the preview.
   expect(html.text).toMatch(/^<!doctype html>/iu);
-  expect(html.text).toContain("{{order_id}}");
+  expect(html.text).toContain("{{company_name}}");
 });
 
 /** Stands in for the system's clipboard, which tests running at once share. */

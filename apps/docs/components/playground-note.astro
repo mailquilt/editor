@@ -1,17 +1,10 @@
 ---
-// Shared instructions for opening a downloaded example email in the Playground.
+// Shared instructions for opening a downloaded template JSON in the Playground.
 import { withBase } from "blume/components/islands/base-path.ts";
-
-interface Props {
-  action?: string;
-}
-
-const { action = "Download a document and open it in the" } = Astro.props;
 ---
 
-{action}{" "}
+Download a document and open it in the{" "}
 <a class="site-link" href={withBase("/playground")}>
   Playground
 </a>{" "}
-with Import JSON to change it. Its pictures come in through Merge Tags, so the
-Playground shows placeholders until you give them addresses.
+with Import JSON to change it.
