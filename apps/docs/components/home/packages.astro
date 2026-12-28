@@ -10,11 +10,11 @@ const packages = [
     href: "/docs/packages",
     id: "more",
     install: false,
-    label: "+5 more",
-    link: "See all 8 packages",
+    label: "+4 more",
+    link: "See all 7 packages",
     needs:
       "Focused deps per package (zero runtime deps for templates; core/renderer/importers where needed). Add one without the rest.",
-    when: "You want importers, starter templates, BYO AI, an MCP server or a CLI.",
+    when: "You want importers, starter templates, BYO AI or the editor CLI.",
   },
   {
     href: "/docs/quick-start",
@@ -82,16 +82,16 @@ const levels = [
       </h2>
       <p class="site-lead">
         The editor is the top layer; under it are the document model and
-        renderer. Add optional packages for importers, Starter emails, BYO AI,
-        MCP and the CLI when you need them.{" "}
+        renderer. Add optional packages for importers, Starter emails, BYO AI
+        and the editor CLI when you need them.{" "}
         <a class="site-link" href={withBase("/docs/packages")}>
-          See all 8 packages
+          See all 7 packages
         </a>
       </p>
     </div>
 
     <div class="home-packages">
-      <!-- The logo's own 2x2 grid: three core packages and the five optional add-ons. -->
+      <!-- The logo's own 2x2 grid: three core packages and the four optional add-ons. -->
       <div
         aria-label="The Mailquilt packages"
         class="home-pieces"
@@ -132,12 +132,11 @@ const levels = [
             </h3>
             {id === "more" && (
               <p>
-                Five focused add-ons: <code>@mailquilt/importers</code>{" "}
+                Four focused add-ons: <code>@mailquilt/importers</code>{" "}
                 (Unlayer, Beefree, MJML and HTML),{" "}
                 <code>@mailquilt/templates</code> (24 Starter emails and 20
                 Saved Rows), <code>@mailquilt/ai</code> (BYO AI diffs and
-                translation), <code>@mailquilt/mcp</code> and{" "}
-                <code>@mailquilt/cli</code>.
+                translation) and <code>@mailquilt/editor-cli</code>.
               </p>
             )}
             {id === "editor" && (

@@ -84,7 +84,7 @@ editor.availableLocales = [
 
 - **Topbar & phone Locale Switcher:** When `availableLocales` is set (or the document already has `translations`), an anchored **Locale switcher** appears in the top bar (and inside the phone **More** sheet under `640px`) showing each locale's direction (`LTR`/`RTL`) and translation progress (`3/5`).
 - **Live locale editing:** Selecting a locale shows a calm context strip above the email paper and routes copy, alt text, button label, preheader, plain text, and direction edits into `setTranslation` Commands while keeping the base document structure shared.
-- **Exporting a locale:** Pass `{ locale: "ar" }` to `editor.exportHtml()`, `editor.exportText()`, `renderEmail()`, `renderText()`, `checkEmail()`, or `--locale ar` in `@mailquilt/cli`. Untranslated fields fall back cleanly to the default language (and `checkEmail()` flags incomplete variants with `missing-translation`).
+- **Exporting a locale:** Pass `{ locale: "ar" }` to `editor.exportHtml()`, `editor.exportText()`, `renderEmail()`, `renderText()`, `checkEmail()`, or `--locale ar` in `@mailquilt/editor-cli`. Untranslated fields fall back cleanly to the default language (and `checkEmail()` flags incomplete variants with `missing-translation`).
 - **AI translation:** `@mailquilt/ai` exports `client.translateEmail({ document, targetLocale, targetLanguage })`, returning a validated `setTranslation` Command ready to apply in one undo step. See [AI assistant](./ai-assistant).
 
 ## Arabic & Hebrew UI locales

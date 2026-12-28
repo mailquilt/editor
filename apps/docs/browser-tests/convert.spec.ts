@@ -545,7 +545,7 @@ test.describe("without JavaScript", () => {
     await page.goto(CONVERT);
 
     await expect(
-      page.getByText("npx @mailquilt/cli import email.json")
+      page.getByText("npx @mailquilt/editor-cli import email.json")
     ).toBeVisible();
     await expect(page.locator("[data-convert-split]")).toBeHidden();
     await expect(page.locator(".site-command button")).toBeHidden();

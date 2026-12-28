@@ -1,0 +1,81 @@
+{
+  "name": "@mailquilt/editor-cli",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Command-line interface for Mailquilt Editor: import templates, render HTML and plain text, check emails in CI, and run a local live editor.",
+  "keywords": [
+    "ci",
+    "cli",
+    "email",
+    "email-builder",
+    "email-editor",
+    "email-linter",
+    "email-template",
+    "html-email",
+    "mailquilt",
+    "mit",
+    "mjml",
+    "unlayer"
+  ],
+  "homepage": "https://editor.mailquilt.com/docs/cli",
+  "bugs": {
+    "url": "https://github.com/mailquilt/editor/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Vishal Lohar",
+    "url": "https://x.com/yourcodebuddy"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mailquilt/editor.git",
+    "directory": "packages/editor-cli"
+  },
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/yourcodebuddy-in"
+  },
+  "bin": {
+    "mailquilt-editor": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "check-types": "tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mailquilt/core": "workspace:*",
+    "@mailquilt/importers": "workspace:*",
+    "@mailquilt/renderer": "workspace:*"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^24.19.2",
+    "tsdown": "^0.23.10",
+    "typescript": "7.0.2",
+    "vitest": "^5.1.0"
+  },
+  "optionalDependencies": {
+    "@mailquilt/editor": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

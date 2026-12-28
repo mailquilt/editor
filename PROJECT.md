@@ -34,17 +34,17 @@ Mailquilt is a set of free, MIT-licensed packages for adding a drag-and-drop ema
 |---|---|
 | A whole editor page, ready-made | The Shell, `<mailquilt-shell>` |
 | An extensible email editor inside your own app (Studio or Simple writing preset) | The editor, `<mailquilt-editor>` |
-| Server-side rendering, pre-send checking, programmatic generation, or AI/MCP automation | `@mailquilt/core` and `@mailquilt/renderer` |
+| Server-side rendering, pre-send checking, programmatic generation, or AI/CLI automation | `@mailquilt/core` and `@mailquilt/renderer` |
 
 The editor is a Web Component, so it works directly in React, Vue, Angular, Svelte, or plain HTML without framework wrapper packages (with type-only JSX/template augmentations from `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`). `@mailquilt/core` and `@mailquilt/renderer` are the headless email engine underneath: they run on servers, in CI, and behind AI tools without a DOM, while `<mailquilt-editor>` is designed to be extended through providers, slots, presets and custom Blocks rather than rebuilt from scratch.
 
-Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in distraction-free Simple mode (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or via coding agents using `@mailquilt/mcp` and `@mailquilt/cli` (`mailquilt dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, headless extensibility primitives, and opt-in real-time collaboration & review comment primitives all shipped in `1.0.0`.
+Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in distraction-free Simple mode (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or locally via `@mailquilt/editor-cli` (`mailquilt-editor dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, headless extensibility primitives, and opt-in real-time collaboration & review comment primitives all shipped in `1.0.0`.
 
 ### Who it's for
 
 - **Developers** building email design into their product.
 - **Their users**, such as marketers and founders, who design emails without code.
-- **Developers using coding tools** who want agents to create, import, edit, and check Git-tracked JSON emails in their repo via MCP and the CLI, and **anyone** designing and exporting emails in the free Playground.
+- **Developers using coding tools** who want to import, render, check, and live-edit Git-tracked JSON emails in their repo via `@mailquilt/editor-cli`, and **anyone** designing and exporting emails in the free Playground.
 
 ## 2. Goals and non-goals
 
@@ -54,7 +54,7 @@ Today, people build emails by dragging Blocks into Rows and Columns, from the ke
 2. Produce HTML that works in the major email clients. The export is checked in Gmail, Apple Mail, Outlook, Yahoo and others through Email on Acid, and the docs list the limits found.
 3. Give full visual control, without allowing layouts that email clients can't render.
 4. Make AI edits validated, reviewable and undoable.
-5. Work for developers through packages, a CLI, a local mode and MCP.
+5. Work for developers through packages, an editor CLI and a local live mode.
 6. Let developers extend the editor without forking it.
 7. Keep everything free and self-hostable.
 
@@ -75,13 +75,13 @@ The editor designs emails. It works alongside whatever sends them, so it doesn't
 Drag and drop ─┐
 Keyboard ──────┤
 AI ────────────┼─> Commands ──> Operations ──> "blocks" document ──> renderer ──> HTML
-MCP / CLI ─────┤                                    │
+CLI ───────────┤                                    │
 Importers ─────┘                                    └──> email checker
 
 HTML mode ─────────────────────> "html" document ───────────────────────> HTML & checker
 ```
 
-Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, MCP, the CLI, Full HTML mode, universal importers (`@mailquilt/importers`), headless extensibility primitives, and real-time collaboration & review primitives are released in `1.0.0`. React Email export (`.tsx`) and sending-service adapters were intentionally dropped to keep Mailquilt focused on email authoring, rendering, and importing.
+Drag and drop, the keyboard, the path from Commands to HTML, the email checker, AI, the editor CLI, Full HTML mode, universal importers (`@mailquilt/importers`), headless extensibility primitives, and real-time collaboration & review primitives are released in `1.0.0`. React Email export (`.tsx`) and sending-service adapters were intentionally dropped to keep Mailquilt focused on email authoring, rendering, and importing.
 
 ### Design principles
 
@@ -195,7 +195,7 @@ A Block's definition is split across packages, so a server can render an email w
 | `renderer` | Email output |
 | `editor` | Canvas view |
 
-Hosts define custom Blocks in one file with `defineCustomBlock()` (`customBlocks` on `<mailquilt-editor>`, `<mailquilt-shell>`, `renderEmail()`, `@mailquilt/ai`, and `@mailquilt/mcp`).
+Hosts define custom Blocks in one file with `defineCustomBlock()` (`customBlocks` on `<mailquilt-editor>`, `<mailquilt-shell>`, `renderEmail()`, and `@mailquilt/ai`).
 
 ## 6. Public API
 
@@ -266,8 +266,7 @@ mailquilt/
     ├── importers/           # Pure TS importers for Unlayer, Beefree, MJML, and raw HTML
     ├── templates/           # Optional MIT starter emails and Saved Rows (zero runtime deps)
     ├── ai/                  # Optional BYO AI engine (validated Command diffs, zero API keys)
-    ├── mcp/                 # Standalone stdio MCP server backed by core and renderer
-    ├── cli/                 # CLI: render, check, mcp, and localhost mailquilt dev
+    ├── editor-cli/          # Editor CLI: render, check, import, and localhost mailquilt-editor dev
     ├── install-checks/      # Installs the packed packages in fresh projects and tests them
     └── typescript-config/   # Shared tsconfig files
 ```
@@ -303,10 +302,10 @@ Ultracite's framework rules are set per package, because the rules of different 
 
 ## 8. What's released
 
-- The packages `core`, `renderer`, `editor` (with a CDN build and typed React, Vue, and Svelte bindings), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (24 Starter emails and 20 Saved Rows), `mcp` (standalone stdio MCP server with 9 tools including `import_email`), `cli` (`import`, `render`, `check`, `mcp`, and localhost `mailquilt dev`) and `ai` (BYO model engine backed by `core` schemas), plus React, Vue, Angular and Svelte tested in `install-checks` with types for the element
+- The packages `core`, `renderer`, `editor` (with a CDN build and typed React, Vue, and Svelte bindings), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (24 Starter emails and 20 Saved Rows), `editor-cli` (`import`, `render`, `check`, and localhost `mailquilt-editor dev`) and `ai` (BYO model engine backed by `core` schemas), plus React, Vue, Angular and Svelte tested in `install-checks` with types for the element
 - Opt-in Multiplayer & Review primitives (staying cleanly on Format `v7` with zero bundled CRDT dependency): validated `applyRemote()` on `Editor`, `HtmlEditor`, `<mailquilt-editor>`, and `<mailquilt-shell>` without touching local undo history or focus, `ChangeMeta.origin` on `subscribe()` / `subscribeOperations()`, `loadOperations()` / `loadHtmlOperations()` / `validateOperation()` for untrusted network payloads, live collaborator presence (`presence`, `setPresence()`, `clearPresence()`, `mq-presence`, top-bar avatar stack + Collaborators popover + WCAG-contrasted canvas peer pills), host-owned threaded review comments (`comments`, `currentUser`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, desktop margin pins, floating/docked Comments card, phone sheets), and `richTextPlugins` ProseMirror (`y-prosemirror`) seam
 - Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`) and opt-in Full HTML Mode (`allowHtmlMode`, lazy-loaded HTML code editor + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion)
-- 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` and `@mailquilt/mcp` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
+- 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
 - Table Block (inline cell editing, row/column controls, header/striped styles), opt-in sanitized HTML Block (`allowHtmlBlock`, `sanitizeEmailHtml`, nested Shadow DOM isolation), Row and Column background images (CSS + Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, Video & Table `fontSize`), and editable custom plain text (`settings.plainText`) in Check
 - Opt-in Visual AI Command Diffs (`ai` property): floating bottom AI command bar (drafting empty emails, iterative edits, and matching brand styles), paper-native per-Block/Row visual diffs with 1-undo-step commits, inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems (zero UI or runtime dependency when unset)
 - Pluggable Media Library picker modal (`media` provider with search, folders, pagination and upload) and `pickImage` host override across Image Blocks, Video thumbnails, empty Image placeholders and Simple mode's quick bar
@@ -330,7 +329,7 @@ Ultracite's framework rules are set per package, because the rules of different 
 - HTML export, tested in Gmail, Apple Mail, Outlook and other major email clients
 - Theme tokens, 1-line `--mq-accent` theming, and a built-in dark theme (`theme="dark"` / `"auto"`)
 - All editor English strings in one place (`STRINGS`), replaceable through `strings`, plus 8 shipped UI translations (`@mailquilt/editor/locales`: `en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`) with tree-shakable per-locale subpaths
-- Check Studio & Dark-Mode Simulator (`Light | Darken | Invert`) in Check Mode, Brand Check guardrails (`brand`) with nearest-color/font 1-click atomic fixes, offline Can I email advisories (`compatibility` / collapsible Client notes), opt-in async broken-link checking (`checkLinks`), and custom host rules (`checkRules` / `rules`) across the editor, renderer, CLI, and MCP server
+- Check Studio & Dark-Mode Simulator (`Light | Darken | Invert`) in Check Mode, Brand Check guardrails (`brand`) with nearest-color/font 1-click atomic fixes, offline Can I email advisories (`compatibility` / collapsible Client notes), opt-in async broken-link checking (`checkLinks`), and custom host rules (`checkRules` / `rules`) across the editor, renderer, and editor CLI
 - Host-app controls (`blocks`, `modes`, `chrome`) and Shell header slots (`header-start`, `header-end`)
 - An editor that works on a page with a strict Content Security Policy
 - In `core`: `canUndo()`, `canRedo()`, and a code for each Command it refuses
@@ -343,7 +342,7 @@ Ultracite's framework rules are set per package, because the rules of different 
 
 ## 9. Subsystem design notes
 
-All major authoring, AI, CLI/MCP, importer, collaboration, and headless extensibility subsystems are shipped in `1.0.0`. The summaries below record their implemented architecture; for usage, read the user docs in `apps/docs/docs/`. _(Intentionally out of scope: React Email `.tsx` export and sending-service adapters.)_
+All major authoring, AI, CLI, importer, collaboration, and headless extensibility subsystems are shipped in `1.0.0`. The summaries below record their implemented architecture; for usage, read the user docs in `apps/docs/docs/`. _(Intentionally out of scope: React Email `.tsx` export and sending-service adapters.)_
 
 ### HTML mode (`allowHtmlMode`)
 
@@ -363,17 +362,15 @@ Switching from Blocks to HTML keeps `previousBlocks` so users can revert lossles
 
 ### Email checker (`checkEmail`)
 
-Runs in the editor's Check Studio, `@mailquilt/renderer`, `@mailquilt/cli`, and `@mailquilt/mcp` across Gmail 102 KB size, WCAG accessibility, Merge Tags, Brand Check guardrails (`brand`), offline Can I email advisories (`compatibility`, `severity: "advisory"`), opt-in host broken-link checks (`checkLinks`), and custom host rules (`checkRules` / `rules`) with atomic multi-command 1-click fixes.
+Runs in the editor's Check Studio, `@mailquilt/renderer`, and `@mailquilt/editor-cli` across Gmail 102 KB size, WCAG accessibility, Merge Tags, Brand Check guardrails (`brand`), offline Can I email advisories (`compatibility`, `severity: "advisory"`), opt-in host broken-link checks (`checkLinks`), and custom host rules (`checkRules` / `rules`) with atomic multi-command 1-click fixes.
 
 ### AI builder (`@mailquilt/ai`)
 
 Provider-agnostic BYO engine (`createAiClient(adapter, options)` + `createFetchAiAdapter("/api/ai")`) with zero vendor SDK dependencies and no keys in browser code: `generateEmail()`, `proposeEdits()` (paper-native visual canvas diffs in one undo step), `rewriteText()`, `extractEmailStyle()`, `fixProblem()`, and `translateEmail()`. Every output is validated through `@mailquilt/core`, preserves Merge Tags, enforces locks, and rejects fabricated image URLs (`unsafe-url`).
 
-### MCP server, CLI, and local live mode (`@mailquilt/mcp`, `@mailquilt/cli`)
+### Editor CLI and local live mode (`@mailquilt/editor-cli`)
 
-`@mailquilt/mcp` exposes 9 sandboxed stdio JSON-RPC 2.0 tools (`list_block_types`, `create_email`, `read_email`, `apply_commands`, `render_html`, `render_text`, `check_email`, `import_email`, `get_preview_url`) backed by `core`, `renderer`, and `importers`.
-
-`@mailquilt/cli` provides `mailquilt import`, `render`, `check`, `mcp`, and localhost-only (`127.0.0.1`) `mailquilt dev` with two-way SSE sync between browser `<mailquilt-shell>` edits and agent MCP file edits.
+`@mailquilt/editor-cli` provides `mailquilt-editor import`, `render`, `check`, and localhost-only (`127.0.0.1`) `mailquilt-editor dev` with two-way SSE sync between browser `<mailquilt-shell>` edits and external file edits on disk.
 
 ### Collaboration & review primitives
 
@@ -419,7 +416,7 @@ What's built:
 - A pasted Block or Row is checked as an imported email is, and gets new IDs, so a crafted clipboard can't put in an email anything a saved email couldn't hold.
 - The renderer escapes what it writes in one place. Any `&`, `<` or `>` in a Merge Tag is escaped, and a `"` too in a link or image URL. The value a sending service fills a Merge Tag with is the service's to escape.
 - Preview runs in a sandboxed iframe, with no scripts.
-- Commands from code, AI (`@mailquilt/ai`), and MCP (`@mailquilt/mcp`), and remote Operations via `loadOperations()` / `loadHtmlOperations()` / `applyRemote()` are validated through `@mailquilt/core` exactly like the editor's own.
+- Commands from code and AI (`@mailquilt/ai`), and remote Operations via `loadOperations()` / `loadHtmlOperations()` / `applyRemote()` are validated through `@mailquilt/core` exactly like the editor's own.
 
 Planned:
 

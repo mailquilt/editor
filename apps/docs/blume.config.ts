@@ -168,14 +168,14 @@ export default defineConfig({
         "skill:mailquilt": [
           "add an open-source drag-and-drop email editor to a React, Vue, Svelte, Angular or HTML app",
           "import Unlayer, Beefree, MJML or HTML email templates into Mailquilt Format v7 JSON",
-          "configure Mailquilt MCP server, CLI check, Custom Blocks or theme tokens",
+          "configure Mailquilt Editor CLI checks, Custom Blocks or theme tokens",
         ],
       },
     },
     // Keep details concise and non-duplicative; Blume lists site pages and skills below.
     llmsTxt: {
       details: [
-        "Mailquilt ships 8 MIT-licensed ES-module packages (Web Components `<mailquilt-editor>` and `<mailquilt-shell>`, zero-dependency direct email HTML compiler, Format v7 JSON, 12 built-in Blocks + Custom Blocks, Unlayer/Beefree/MJML/HTML importers, 24 Starter emails, 8 UI locales, BYO AI, MCP, CLI; Node 22+).",
+        "Mailquilt ships 7 MIT-licensed ES-module packages (Web Components `<mailquilt-editor>` and `<mailquilt-shell>`, zero-dependency direct email HTML compiler, Format v7 JSON, 12 built-in Blocks + Custom Blocks, Unlayer/Beefree/MJML/HTML importers, 24 Starter emails, 8 UI locales, BYO AI, Editor CLI; Node 22+).",
         "",
         "Install: `npm install @mailquilt/editor` · Agent skill: `npx skills add mailquilt/editor --skill mailquilt`",
         "",
@@ -262,12 +262,8 @@ export default defineConfig({
             label: "Authoring & workflows",
           },
           {
-            items: [
-              "/docs/ai-assistant",
-              "/docs/cli-and-mcp",
-              "/docs/ai-agents",
-            ],
-            label: "AI, CLI & MCP",
+            items: ["/docs/ai-assistant", "/docs/cli", "/docs/ai-agents"],
+            label: "AI & CLI",
           },
           {
             items: [
@@ -302,6 +298,7 @@ export default defineConfig({
     ],
   },
   redirects: [
+    { from: "/docs/cli-and-mcp", status: 301, to: "/docs/cli" },
     { from: "/docs/nextjs", status: 301, to: "/docs/react" },
     { from: "/examples", status: 301, to: "/templates" },
     { from: "/examples/product-update", status: 301, to: "/templates" },

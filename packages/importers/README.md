@@ -118,7 +118,6 @@ Every importer returns `ImportResult`: `{ document: BlocksDocument, format: Impo
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Format `v7` document schemas and validation.
 - [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render imported documents to HTML and plain text.
 - [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` (visual editor & Full HTML mode).
-- [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) — `mailquilt import` terminal command.
-- [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) — `import_email` MCP tool for coding agents.
+- [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) — `mailquilt-editor import` terminal command.
 
 [Docs](https://editor.mailquilt.com/docs/importers) · [Full HTML mode](https://editor.mailquilt.com/docs/html-mode) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

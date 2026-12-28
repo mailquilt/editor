@@ -72,7 +72,7 @@ try {
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document schemas, Commands, Operations, and Custom Blocks.
 - [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
-- [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) — Terminal `render`, `check`, `import`, `mcp`, and `dev` commands.
+- [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) — Terminal `render`, `check`, `import`, and `dev` commands.
 - [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Convert Unlayer, Beefree, MJML, and raw HTML into Mailquilt JSON.
 
 [Docs](https://editor.mailquilt.com/docs/render-on-a-server) · [Tested email clients](https://editor.mailquilt.com/docs/email-clients) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

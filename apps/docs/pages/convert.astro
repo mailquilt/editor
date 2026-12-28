@@ -330,7 +330,8 @@ const sampleList = [
         <h2 class="site-h3">Turn on JavaScript to convert in your browser</h2>
         <p class="site-small site-muted">
           Without JavaScript, run{" "}
-          <code>npx @mailquilt/cli import email.json</code> locally or read the{" "}
+          <code>npx @mailquilt/editor-cli import email.json</code> locally or
+          read the{" "}
           <a class="site-link" href={withBase("/docs/importers")}>
             import guide
           </a>
@@ -347,8 +348,8 @@ const sampleList = [
         <p>
           This page calls <code>@mailquilt/importers</code> and{" "}
           <code>@mailquilt/renderer</code> directly. Install them in Node 22+ or
-          the browser, or script <code>npx @mailquilt/cli import</code> and{" "}
-          <code>check</code> in CI.
+          the browser, or script <code>npx @mailquilt/editor-cli import</code>{" "}
+          and <code>check</code> in CI.
         </p>
         <div class="site-command convert-install-cmd">
           <code>npm install @mailquilt/importers</code>
@@ -365,8 +366,8 @@ const sampleList = [
           <a class="site-link" href={withBase("/docs/importers")}>
             Import guide and supported Blocks
           </a>
-          <a class="site-link" href={withBase("/docs/cli-and-mcp")}>
-            CLI and MCP
+          <a class="site-link" href={withBase("/docs/cli")}>
+            Editor CLI
           </a>
           <a class="site-link" href={withBase("/compare/unlayer")}>
             Compare with Unlayer

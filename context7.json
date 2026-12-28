@@ -1,7 +1,7 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "Mailquilt",
-  "description": "Free, MIT-licensed ES-module packages for embedding a drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell> Web Components) in any web app, with a zero-dependency direct HTML email renderer, Format v7 JSON document model, Unlayer/Beefree/MJML/HTML importers, 24 MIT starter templates, BYO AI diffs, MCP server, and CLI.",
+  "description": "Free, MIT-licensed ES-module packages for embedding a drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell> Web Components) in any web app, with a zero-dependency direct HTML email renderer, Format v7 JSON document model, Unlayer/Beefree/MJML/HTML importers, 24 MIT starter templates, BYO AI diffs, and editor CLI.",
   "folders": ["apps/docs/docs", "skills/mailquilt"],
   "excludeFolders": [
     "apps/docs/browser-tests",
@@ -16,6 +16,6 @@
     "Register mq-error listeners before or alongside setting editor.value so initial refused documents are not missed.",
     "Never pass stale server save responses back into editor.value; use editor.apply() for live programmatic edits.",
     "Use @mailquilt/renderer (renderEmail, renderText, checkEmail) on servers without loading @mailquilt/editor.",
-    "All 8 @mailquilt/* packages are ES modules only and require Node.js 22+."
+    "All 7 @mailquilt/* packages are ES modules only and require Node.js 22+."
   ]
 }

@@ -94,6 +94,6 @@ Return JSON as `{ "text": "<model output>" }` (with optional `model` and `usage:
 
 - [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document schemas, Commands, and `createEditor()`.
 - [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` (wire `ai` into the editor UI).
-- [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) — Standalone stdio MCP server for coding agents.
+- [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) — Terminal `render`, `check`, `import`, and localhost `dev` commands.
 
 [Docs](https://editor.mailquilt.com/docs/ai-assistant) · [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

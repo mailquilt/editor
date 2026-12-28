@@ -131,7 +131,7 @@ export const convertEmailInput = async (
     return {
       code: "too-large",
       detail:
-        "Keep browser conversions under 2 MB. For larger files or batch migrations, run npx @mailquilt/cli import locally.",
+        "Keep browser conversions under 2 MB. For larger files or batch migrations, run npx @mailquilt/editor-cli import locally.",
       ok: false,
       title: errorHeadline("too-large"),
     };

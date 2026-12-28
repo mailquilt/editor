@@ -103,7 +103,7 @@ jobs:
           root_infra='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|playwright-policy\.ts|patches/|\.github/workflows/ci\.yml|packages/typescript-config/)'
           editor_re="${root_infra}|^packages/(core|renderer|editor)/|^\.github/scripts/shard-playwright\.mjs$"
           docs_re="${root_infra}|^oxlint\.config\.mts$|^apps/docs/|^skills/|^packages/(core|renderer|editor|importers|templates)/|^(README|PROJECT)\.md$|^packages/[^/]+/README\.md$"
-          install_re="${root_infra}|^packages/(core|renderer|editor|importers|templates|ai|cli|mcp|install-checks)/|^apps/docs/docs/(_quick-start|_shell|_code)/"
+          install_re="${root_infra}|^packages/(core|renderer|editor|importers|templates|ai|editor-cli|install-checks)/|^apps/docs/docs/(_quick-start|_shell|_code)/"
 
           editor_changed=$(echo "$changed" | grep -vE '^packages/(core|renderer|editor)/test/' || true)
           docs_changed=$(echo "$changed" | grep -vE '^packages/[^/]+/(test|browser-tests)/' || true)
@@ -185,7 +185,7 @@ jobs:
         run: pnpm turbo run check-types --filter=!docs
       - if: ${{ needs.prepare.outputs.tested == 'true' }}
         run: >-
-          pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/mcp --filter=@mailquilt/cli
+          pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/editor-cli
         env:
           CI: true
       - if: ${{ needs.prepare.outputs.tested == 'true' }}
@@ -221,7 +221,7 @@ jobs:
         with:
           node-version: 22
       - run: >-
-          pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/mcp --filter=@mailquilt/cli
+          pnpm turbo run test --filter=@mailquilt/core --filter=@mailquilt/renderer --filter=@mailquilt/importers --filter=@mailquilt/templates --filter=@mailquilt/ai --filter=@mailquilt/editor-cli
         env:
           CI: true
       - run: pnpm turbo run test:unit --filter=@mailquilt/editor --filter=docs

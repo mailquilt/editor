@@ -31,7 +31,7 @@ interface PublicSettingsFieldBase<Props extends object = object> {
   /**
    * Optional predicate controlling whether this field is shown in the editor
    * Inspector for the Block's current `data` props. Ignored on the server and
-   * in AI/MCP schema catalogs.
+   * in AI schema catalogs.
    */
   readonly when?: BivariantFn<[props: Props], boolean> | undefined;
 }
@@ -120,7 +120,7 @@ export interface CustomBlockActionContext {
 /**
  * Interactive Inspector action for a Custom Block (for example, opening the
  * Host app's own product picker modal and returning updated props to commit
- * atomically as one undo step). Ignored by server renderers, AI, and MCP.
+ * atomically as one undo step). Ignored by server renderers and AI.
  */
 export interface CustomBlockAction<Props extends object = object> {
   readonly id: string;

@@ -101,7 +101,7 @@ reviews:
       - name: Changeset present
         mode: warning
         instructions: >-
-          Fail if code in a published package (packages/core, packages/renderer, packages/editor, packages/importers, packages/templates, packages/ai, packages/mcp, packages/cli) changes in a way users can see and no .changeset/*.md file is added or updated.
+          Fail if code in a published package (packages/core, packages/renderer, packages/editor, packages/importers, packages/templates, packages/ai, packages/editor-cli) changes in a way users can see and no .changeset/*.md file is added or updated.
       - name: Breaking changes declared
         mode: warning
         instructions: >-

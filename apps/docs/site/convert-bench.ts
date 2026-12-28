@@ -578,7 +578,7 @@ const initConvertBench = () => {
     if (file.size > MAX_IMPORT_BYTES) {
       showErrorBanner(
         "File exceeds the 2 MB browser limit",
-        `${file.name} is ${formatMegabytesCeil(file.size)} MB. Keep browser conversions under 2 MB, or run npx @mailquilt/cli import locally.`
+        `${file.name} is ${formatMegabytesCeil(file.size)} MB. Keep browser conversions under 2 MB, or run npx @mailquilt/editor-cli import locally.`
       );
       syncInputChrome();
       return;
