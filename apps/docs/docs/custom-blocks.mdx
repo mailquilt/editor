@@ -14,7 +14,7 @@ One definition gives you:
 - Live sanitized preview on the canvas (isolated in its own Shadow DOM)
 - Email-safe HTML and plain-text export in both the browser and Node
 - Optional Check Problems from its `check()` hook
-- Automatic discovery in `@mailquilt/ai` and `@mailquilt/mcp` when you pass the same `customBlocks` array
+- Automatic discovery in `@mailquilt/ai` when you pass the same `customBlocks` array
 
 ## Define a Custom Block in one file
 
@@ -280,6 +280,6 @@ Mailquilt includes `countdownBlock` (also exported in `BUILTIN_CUSTOM_BLOCKS`), 
 - **Dynamic GIF endpoint (`imageUrl`):** Email clients cannot run JavaScript. To show a live ticking timer when a recipient opens the email, set `imageUrl` to your countdown GIF endpoint (including Merge Tags such as `https://timer.example.com/gif?until={{sale_ends_at}}`). When `imageUrl` is set, the export renders that image with accessible alt text instead of static tiles.
 - **Overriding `countdown`:** Passing your own `defineCustomBlock({ type: "countdown", ... })` in `customBlocks` replaces the built-in definition across the editor and renderer.
 
-## AI and MCP discovery
+## AI discovery
 
-When you pass the same `customBlocks` array to `createAiClient(adapter, { customBlocks })` from `@mailquilt/ai` or `createMcpServer({ customBlocks })` from `@mailquilt/mcp`, both packages include your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` in their schemas and prompts automatically — so AI drafting, visual canvas diffs, and coding agents can insert and edit your Custom Blocks without extra wiring. See [AI assistant](./ai-assistant) and [CLI & MCP server](./cli-and-mcp).
+When you pass the same `customBlocks` array to `createAiClient(adapter, { customBlocks })` from `@mailquilt/ai`, it includes your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` in its schemas and prompts automatically — so AI drafting and visual canvas diffs can insert and edit your Custom Blocks without extra wiring. See [AI assistant](./ai-assistant).

@@ -153,7 +153,7 @@ test("the landing page supports skip link, theme/swatch recoloring, package tabs
 
   // Package switcher shows one package at a time with keyboard navigation.
   const panels = page.getByRole("tabpanel", {
-    name: /^(?:\+5 more|editor|core|renderer)$/u,
+    name: /^(?:\+4 more|editor|core|renderer)$/u,
   });
   await expect(panels).toHaveCount(1);
   await expect(panels).toContainText("@mailquilt/editor");

@@ -85,9 +85,9 @@ editor.personas = [
 - **Template-safe HTML & Copy:** Even while previewing a Persona, the **HTML** tab, **Copy HTML**, and **Copy text** always export the clean ESP template with your chosen **Template syntax** (`Handlebars | Liquid | Jinja | Mailchimp`) so recipient-baked sample HTML is never copied by mistake.
 - **Require fallbacks in Check:** Pass `requireMergeTagFallbacks: true` to `checkEmail()` (or `--require-fallbacks` in CLI) to flag Merge Tags without a fallback (`missing-merge-tag-fallback`).
 
-## Server, CLI & MCP
+## Server & CLI
 
-Render or check dynamic emails with the same options on your server, in CI, or from an MCP agent:
+Render or check dynamic emails with the same options on your server or in CI:
 
 ```ts
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
@@ -105,9 +105,9 @@ const problems = await checkEmail(email, { requireMergeTagFallbacks: true });
 
 ```bash
 # Render with Liquid syntax or evaluate a persona JSON file via CLI
-npx @mailquilt/cli render email.json --syntax liquid --out email.html
-npx @mailquilt/cli render email.json --persona pro-vip.json --out preview.html
-npx @mailquilt/cli check email.json --require-fallbacks --json
+npx @mailquilt/editor-cli render email.json --syntax liquid --out email.html
+npx @mailquilt/editor-cli render email.json --persona pro-vip.json --out preview.html
+npx @mailquilt/editor-cli check email.json --require-fallbacks --json
 ```
 
-In `@mailquilt/mcp`, `render_html`, `render_text`, and `check_email` accept optional `mergeTagSyntax`, `persona`, `locale`, and `requireMergeTagFallbacks` parameters. See [CLI & MCP server](./cli-and-mcp) for the complete flag and tool reference.
+See [Editor CLI](./cli) for the complete flag reference.

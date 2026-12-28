@@ -5,7 +5,7 @@ seo:
   title: "Check Studio: dark-mode preview & Brand Check"
 ---
 
-Mailquilt's Check Mode is a pre-flight studio that runs inside the browser and on your server via `@mailquilt/renderer`, `@mailquilt/cli`, and `@mailquilt/mcp`. Every Check Studio feature is **opt-in**: leave `brand`, `checkLinks`, and `checkRules` unset and Check Mode renders zero extra controls.
+Mailquilt's Check Mode is a pre-flight studio that runs inside the browser and on your server via `@mailquilt/renderer` and `@mailquilt/editor-cli`. Every Check Studio feature is **opt-in**: leave `brand`, `checkLinks`, and `checkRules` unset and Check Mode renders zero extra controls.
 
 ## Dark-mode inbox simulator
 
@@ -122,15 +122,15 @@ editor.checkRules = [
 
 Pass the same rules array as `rules` to `checkEmail()` on your server to enforce identical checks in CI and send pipelines.
 
-## CLI & MCP integration
+## CLI integration
 
-Both `@mailquilt/cli` and `@mailquilt/mcp` expose Brand Check and Can I email compatibility directly:
+`@mailquilt/editor-cli` exposes Brand Check and Can I email compatibility directly:
 
 ```bash
 # Check an email in CI against a JSON brand config and compatibility rules
-npx @mailquilt/cli check email.json --brand brand.json --compatibility --json
+npx @mailquilt/editor-cli check email.json --brand brand.json --compatibility --json
 ```
 
-In `@mailquilt/mcp`, the `check_email` tool accepts optional `brand` and `compatibility` arguments and returns structured findings including `severity`, `brand`, `compatibility`, and executable `fix.commands`. See [CLI & MCP server](./cli-and-mcp) for all check flags and exit codes.
+See [Editor CLI](./cli) for all check flags and exit codes.
 
 To translate the editor interface (including Check Studio labels, Brand Check messages, and Client notes) into any of the eight built-in locales, see [Localization & UI strings](./localization).

@@ -1,11 +1,11 @@
 ---
 name: mailquilt
-description: "Add Mailquilt's MIT drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell>) to any web app (React, Vue, Angular, Svelte, or plain HTML), save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), CLI/MCP (@mailquilt/cli, @mailquilt/mcp), or theme/restyle the editor. Use whenever a task involves Mailquilt or any @mailquilt/* package."
+description: "Add Mailquilt's MIT drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell>) to any web app (React, Vue, Angular, Svelte, or plain HTML), save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), Editor CLI (@mailquilt/editor-cli), or theme/restyle the editor. Use whenever a task involves Mailquilt or any @mailquilt/* package."
 ---
 
 # Mailquilt
 
-Mailquilt is a suite of 8 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory. This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
+Mailquilt is a suite of 7 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory. This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
 
 ## Pick the package
 
@@ -21,7 +21,7 @@ Check the app's framework and needs before installing anything:
 | Import Unlayer JSON, Beefree JSON, MJML, raw HTML, or inline rich text | `importEmail()`, `safeImportEmail()`, `detectImportFormat()`, `htmlToRichText()`, `htmlToHeadingText()`, subpath exports (`./html`, `./mjml`, `./unlayer`, `./beefree`) | `@mailquilt/importers` |
 | 24 MIT Starter emails, 20 Saved Rows & brand hydration (zero deps, Format `v7`) | `STARTER_EMAILS`, `SAVED_ROWS`, `applyBrand`, `filterStarters`, `TEMPLATE_MERGE_TAGS`, `TRANSACTIONAL_MERGE_TAGS`, subpath exports (`./starters`, `./rows`, `./merge-tags`, `./brand`, `./catalog`) | `@mailquilt/templates` |
 | Opt-in BYO AI inside the editor or `translateEmail()` | `createAiClient(adapter, options)` + `createFetchAiAdapter("/api/ai")` | `@mailquilt/ai` |
-| CI checks, local live editor (`dev`), or coding-agent MCP (9 tools) | `mailquilt` CLI (`render`, `check`, `import`, `mcp`, `dev`) or `mailquilt-mcp` / `createMcpServer()` | `@mailquilt/cli`, `@mailquilt/mcp` |
+| CI checks, imports, renders, or local live editor (`dev`) | `mailquilt-editor` CLI (`render`, `check`, `import`, `dev`) | `@mailquilt/editor-cli` |
 
 `@mailquilt/editor` works directly in React 19, Vue, Angular, Svelte, and plain HTML, with type-only JSX/template augmentations at `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`. Details: [Packages](https://editor.mailquilt.com/docs/packages.md), [Shell](https://editor.mailquilt.com/docs/shell.md).
 
@@ -53,7 +53,7 @@ Check the app's framework and needs before installing anything:
 | 8 built-in UI locales & custom strings | `@mailquilt/editor/locales/*` (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`), `getLocale()`, `strings` | [localization.md](https://editor.mailquilt.com/docs/localization.md) |
 | Starter emails & Saved Rows | `STARTER_EMAILS`, `SAVED_ROWS`, `TEMPLATE_MERGE_TAGS`, `saveRow` | [templates.md](https://editor.mailquilt.com/docs/templates.md) |
 | Opt-in BYO AI inside editor or `translateEmail()` | `createAiClient(adapter, options)`, `createFetchAiAdapter("/api/ai")`, `editor.ai` | [ai-assistant.md](https://editor.mailquilt.com/docs/ai-assistant.md) |
-| CLI (`render`, `check`, `import`, `dev`) & MCP | `npx @mailquilt/cli`, `npx @mailquilt/mcp`, `createMcpServer({ customBlocks })` | [cli-and-mcp.md](https://editor.mailquilt.com/docs/cli-and-mcp.md) |
+| Editor CLI (`render`, `check`, `import`, `dev`) | `npx @mailquilt/editor-cli` | [cli.md](https://editor.mailquilt.com/docs/cli.md) |
 | Self-hosted Social icons | `socialIconsUrl` on editor & `renderEmail()` (defaults to jsDelivr) | [social-icons.md](https://editor.mailquilt.com/docs/social-icons.md) |
 | Server-side Merge Tag filling & ESP SDKs | `fillMergeTags()`, Resend, SES, Postmark, SendGrid, Mailgun, Nodemailer | [send-email.md](https://editor.mailquilt.com/docs/send-email.md) |
 

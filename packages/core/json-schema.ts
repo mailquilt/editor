@@ -52,9 +52,9 @@ export const convertToJsonSchema = (
 
 /**
  * Paths kept inline so tooling that inspects the schema statically (such as
- * `@mailquilt/mcp` and `@mailquilt/ai`) finds `oneOf` branches, `rows`,
- * `columns`, `blocks`, `settings`, `style`, and per-block `props` directly
- * without needing a `$ref` resolver.
+ * `@mailquilt/ai`) finds `oneOf` branches, `rows`, `columns`, `blocks`,
+ * `settings`, `style`, and per-block `props` directly without needing a `$ref`
+ * resolver.
  */
 const PROTECTED_SCHEMA_PATHS = new Set([
   "",

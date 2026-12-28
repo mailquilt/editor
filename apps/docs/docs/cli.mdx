@@ -1,0 +1,97 @@
+---
+title: Editor CLI
+description: Import, render, and check emails in CI with @mailquilt/editor-cli, and live-edit local JSON email folders with mailquilt-editor dev.
+seo:
+  title: "Editor CLI: CI checks and live local editing"
+---
+
+`@mailquilt/editor-cli` brings Mailquilt's deterministic document engine, renderer, checker, and importers into your terminal and CI pipeline — with no account or hosted service. It requires **Node 22 or later** and ships as **ES modules only**.
+
+```package-install
+npm install -D @mailquilt/editor-cli
+```
+
+Or run commands on demand with `npx @mailquilt/editor-cli ...`.
+
+## CLI commands (`@mailquilt/editor-cli`)
+
+Binary name: `mailquilt-editor`. Global flags: `-h, --help` and `-v, --version`.
+
+### `mailquilt-editor render`
+
+Render a validated Mailquilt JSON email (`BlocksDocument` or `HtmlDocument`) to HTML or plain text:
+
+```bash
+npx @mailquilt/editor-cli render emails/welcome.json --out dist/welcome.html
+npx @mailquilt/editor-cli render emails/welcome.json --text --out dist/welcome.txt
+npx @mailquilt/editor-cli render emails/welcome.json --locale ar --syntax liquid --out dist/welcome-ar.html
+npx @mailquilt/editor-cli render emails/welcome.json --persona personas/pro.json --out dist/preview.html
+```
+
+| Flag | Purpose |
+| --- | --- |
+| `-o, --out <path>` | Write output to a file instead of `stdout`. |
+| `--text` | Render plain text via `renderText()` instead of HTML. |
+| `--locale <code>` | Render a specific translation variant from `document.translations[code]`. |
+| `--syntax <preset>` | Emit ESP syntax: `handlebars`, `liquid`, `jinja`, or `mailchimp`. |
+| `--persona <json-or-file>` | Evaluate Conditions, Loops, and Merge Tags against a `TestPersona` JSON string or file. |
+| `--social-icons-url <url>` | Base URL for Social Block icons (defaults to jsDelivr). |
+
+Exits non-zero with a clear `stderr` error if the file cannot be read, is invalid JSON, or is refused by `loadDocument()`.
+
+### `mailquilt-editor check`
+
+Run `checkEmail()` as a zero-config CI gate for email pull requests:
+
+```bash
+npx @mailquilt/editor-cli check emails/welcome.json
+npx @mailquilt/editor-cli check emails/welcome.json --brand brand.json --compatibility --json
+npx @mailquilt/editor-cli check emails/welcome.json --merge-tags merge-tags.json --require-fallbacks --strict
+```
+
+| Flag | Purpose |
+| --- | --- |
+| `--merge-tags <json-or-file>` | Inline JSON array or path to a JSON file listing Merge Tags (`string` or `{ name, unsubscribe? }`). |
+| `--brand <json-or-file>` | `BrandCheckOptions` JSON string or file path for Brand Check guardrails. |
+| `--subject <text>` | Email subject line checked for unknown/malformed Merge Tags and Brand disallowed words. |
+| `--compatibility` | Include offline Can I email client advisories (`severity: "advisory"`). |
+| `--compatibility-clients <csv>` | Filter compatibility advisories to a comma-separated list of email clients (enables compatibility checks). |
+| `--compatibility-features <csv>` | Filter compatibility advisories to a comma-separated list of compatibility features (enables compatibility checks). |
+| `--locale <code>` | Check a specific translation variant (flags `missing-translation` when incomplete). |
+| `--syntax <preset>` | Target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`). |
+| `--persona <json-or-file>` | Evaluate a `TestPersona` before checking. |
+| `--require-fallbacks` | Flag Merge Tags missing fallback text (`missing-merge-tag-fallback`). |
+| `--social-icons-url <url>` | Base URL of a folder hosting Social Block icons when measuring rendered HTML. |
+| `--strict` | Fail if the JSON file was saved in an older format version and required migration. |
+| `--json` | Print machine-readable JSON: `{ file, passed, problemCount, advisoryCount?, migratedFrom?, strictFailure?, problems, error? }`. |
+
+**Exit code behavior:** `mailquilt-editor check` exits `0` when there are zero blocking Problems (`severity !== "advisory"`) and no `--strict` failure. Can I email advisories (`--compatibility`) are printed in output without failing CI.
+
+### `mailquilt-editor import`
+
+Convert Unlayer JSON, Beefree JSON, MJML, or raw HTML into a validated Format `v7` `BlocksDocument`:
+
+```bash
+npx @mailquilt/editor-cli import campaign.mjml -o emails/campaign.json
+npx @mailquilt/editor-cli import unlayer-export.json --from unlayer --out emails/unlayer.json
+npx @mailquilt/editor-cli import legacy.html --no-html-fallback --language en --json
+```
+
+| Flag | Purpose |
+| --- | --- |
+| `--from <format>` | Source format: `auto` (default), `html`, `mjml`, `unlayer`, or `beefree`. |
+| `-o, --out <path>` | Write the resulting JSON file instead of printing to `stdout`. |
+| `--no-html-fallback` | Downgrade unrecognized HTML widgets to plain text instead of wrapping them in sanitized HTML Blocks. |
+| `--language <code>` | Set `settings.language` on the imported document. |
+| `--json` | Output `{ ok: true, format, warnings, document }` (or `{ ok: true, format, warnings, out }` when `-o` / `--out` is set) as JSON. |
+
+### `mailquilt-editor dev`
+
+Start a localhost-only (`127.0.0.1`) live editor and preview server over a folder of `.json` email files (defaults to `./emails`, creating a starter `welcome.json` if empty):
+
+```bash
+npx @mailquilt/editor-cli dev ./emails --port 4173 --open
+```
+
+- **Binds strictly to `127.0.0.1`:** validates `Host`, `Origin`, and `Sec-Fetch-Site` headers, blocks path traversal (`..`) and symlinks escaping the watched folder, and validates every save through `loadDocument()` before writing atomically.
+- **Two-way live sync:** edits made visually in the browser write back to disk, and edits written to disk by external tools or coding agents push an SSE reload straight to `<mailquilt-shell>`.

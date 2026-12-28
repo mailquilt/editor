@@ -28,8 +28,7 @@ const packages = [
   "importers",
   "templates",
   "ai",
-  "mcp",
-  "cli",
+  "editor-cli",
 ] as const;
 const serverCode = path.join(here, "../../apps/docs/docs/_code");
 
@@ -69,11 +68,10 @@ describe("packed Node tarball checks", () => {
         {
           dependencies: {
             "@mailquilt/ai": "*",
-            "@mailquilt/cli": "*",
             "@mailquilt/core": "*",
             "@mailquilt/editor": "*",
+            "@mailquilt/editor-cli": "*",
             "@mailquilt/importers": "*",
-            "@mailquilt/mcp": "*",
             "@mailquilt/renderer": "*",
             "@mailquilt/templates": "*",
           },
@@ -478,13 +476,13 @@ describe("packed Node tarball checks", () => {
     assert.equal(result.beefreeValid, true);
   });
 
-  it("packed templates, ai, mcp, cli, and editor/prosemirror exports and CLI/MCP binaries work in Node", async () => {
+  it("packed templates, ai, editor-cli, and editor/prosemirror exports and CLI binary work in Node", async () => {
     const templatesPkg = readJson(
       path.join(fixtureDir, "node_modules/@mailquilt/templates/package.json")
     ) as { dependencies?: Record<string, string> };
     assert.equal(templatesPkg.dependencies, undefined);
 
-    const workspaceDir = path.join(rootDir, "mcp-cli-workspace");
+    const workspaceDir = path.join(rootDir, "editor-cli-workspace");
     mkdirSync(workspaceDir, { recursive: true });
 
     const { stdout } = await execFileAsync(
@@ -492,7 +490,9 @@ describe("packed Node tarball checks", () => {
       [
         "--input-type=module",
         "--eval",
-        `import { createEmail, loadBlocksDocument } from "@mailquilt/core";
+        `import { writeFileSync } from "node:fs";
+         import path from "node:path";
+         import { createEditor, createEmail, loadBlocksDocument } from "@mailquilt/core";
          import { createRichTextSession, createTextSchema } from "@mailquilt/editor/prosemirror";
          import {
            applyBrand,
@@ -514,8 +514,7 @@ describe("packed Node tarball checks", () => {
            createFetchAiAdapter,
            extractJsonFromText,
          } from "@mailquilt/ai";
-         import { createMcpServer } from "@mailquilt/mcp";
-         import { runCli } from "@mailquilt/cli";
+         import { runCli } from "@mailquilt/editor-cli";
 
          // 1. @mailquilt/editor/prosemirror SSR-safe headless schema & session.
          const schema = createTextSchema({ lists: true });
@@ -538,16 +537,18 @@ describe("packed Node tarball checks", () => {
          ]);
          const parsedJson = extractJsonFromText("Hi {{first_name}} {\\"ok\\": true}");
 
-         // 4. @mailquilt/mcp server.
-         const mcpServer = createMcpServer({ root: ${JSON.stringify(workspaceDir)} });
-         const mcpCreated = await mcpServer.callTool("create_email", {
-           path: "hello.json",
+         // 4. Write a sample email for the packed CLI smoke test.
+         const sampleEditor = createEditor({ document: createEmail() });
+         sampleEditor.apply({
            settings: { language: "en", preheader: "Welcome aboard" },
+           type: "updateEmailSettings",
          });
+         writeFileSync(
+           path.join(${JSON.stringify(workspaceDir)}, "hello.json"),
+           JSON.stringify(sampleEditor.getDocument(), null, 2)
+         );
 
-         const mcpCreatedPayload = JSON.parse(mcpCreated.content[0].text);
-
-         // 5. @mailquilt/cli programmatic runCli.
+         // 5. @mailquilt/editor-cli programmatic runCli.
          let cliOut = "";
          const cliCode = await runCli(["--help"], {
            stderr: { write() {} },
@@ -561,11 +562,9 @@ describe("packed Node tarball checks", () => {
            catalogCount: STARTER_EMAIL_CATALOG.length,
            rowCatalogCount: SAVED_ROW_CATALOG.length,
            cliCode,
-           cliHasUsage: cliOut.includes("mailquilt"),
+           cliHasUsage: cliOut.includes("mailquilt-editor"),
            diffOk: diff.ok && diff.plan.entries.length === 1,
            parsedJsonOk: parsedJson !== null && parsedJson.ok === true,
-           mcpCreateOk: !mcpCreated.isError && mcpCreatedPayload.ok === true && mcpCreatedPayload.summary?.kind === "blocks",
-           mcpToolCount: mcpServer.listTools().length,
            mergeTagCount: TEMPLATE_MERGE_TAGS.length,
            prosemirrorOk: Boolean(schema.nodes.paragraph && session.state.doc.textContent === "Hi"),
            rowsCount: SAVED_ROWS.length,
@@ -595,21 +594,19 @@ describe("packed Node tarball checks", () => {
     assert.equal(result.aiClientReady, true);
     assert.equal(result.diffOk, true);
     assert.equal(result.parsedJsonOk, true);
-    assert.equal(result.mcpToolCount, 9);
-    assert.equal(result.mcpCreateOk, true);
     assert.equal(result.cliCode, 0);
     assert.equal(result.cliHasUsage, true);
 
     // 6. Real packed CLI bin smoke test.
     const cliBin = path.join(
       fixtureDir,
-      "node_modules/@mailquilt/cli/dist/bin.js"
+      "node_modules/@mailquilt/editor-cli/dist/bin.js"
     );
     const cliHelp = await execFileAsync(process.execPath, [cliBin, "--help"], {
       cwd: workspaceDir,
       encoding: "utf-8",
     });
-    assert.ok(cliHelp.stdout.includes("mailquilt"));
+    assert.ok(cliHelp.stdout.includes("mailquilt-editor"));
 
     const cliCheck = await execFileAsync(
       process.execPath,
@@ -621,42 +618,9 @@ describe("packed Node tarball checks", () => {
     );
     const checkReport = JSON.parse(cliCheck.stdout) as { passed: boolean };
     assert.equal(checkReport.passed, true);
-
-    // 7. Real packed MCP bin stdio smoke test (JSON-RPC ping).
-    const mcpBin = path.join(
-      fixtureDir,
-      "node_modules/@mailquilt/mcp/dist/bin.js"
-    );
-    const mcpPing = await execFileAsync(
-      process.execPath,
-      [
-        "--input-type=module",
-        "--eval",
-        `import { spawn } from "node:child_process";
-         const child = spawn(process.execPath, [${JSON.stringify(mcpBin)}, "--root", ${JSON.stringify(workspaceDir)}], {
-           stdio: ["pipe", "pipe", "pipe"],
-         });
-         let out = "";
-         child.stdout.setEncoding("utf-8");
-         child.stdout.on("data", (chunk) => { out += chunk; });
-         child.stdin.end(JSON.stringify({ id: 1, jsonrpc: "2.0", method: "ping" }) + "\\n");
-         const code = await new Promise((resolve) => child.on("close", resolve));
-         console.log("MCP" + JSON.stringify({ code, out: out.trim() }));`,
-      ],
-      { cwd: fixtureDir, encoding: "utf-8" }
-    );
-    const mcpResult = JSON.parse(
-      mcpPing.stdout.slice(mcpPing.stdout.indexOf("MCP") + "MCP".length)
-    ) as { code: number; out: string };
-    assert.equal(mcpResult.code, 0);
-    assert.deepEqual(JSON.parse(mcpResult.out), {
-      id: 1,
-      jsonrpc: "2.0",
-      result: {},
-    });
   });
 
-  it("all 8 packed packages pass strict consumer type-checking with skipLibCheck: false, exactOptionalPropertyTypes: true, and no @types/node", async () => {
+  it("all 7 packed packages pass strict consumer type-checking with skipLibCheck: false, exactOptionalPropertyTypes: true, and no @types/node", async () => {
     writeFileSync(
       path.join(fixtureDir, "tsconfig.strict.json"),
       JSON.stringify(
@@ -682,7 +646,6 @@ describe("packed Node tarball checks", () => {
     writeFileSync(
       path.join(fixtureDir, "consumer-types.ts"),
       `import { createAiClient, createFetchAiAdapter } from "@mailquilt/ai";
-import { runCli } from "@mailquilt/cli";
 import { createEmail } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import { createEditorController } from "@mailquilt/core/controller";
@@ -690,9 +653,9 @@ import type { MailquiltEditor, MailquiltShell } from "@mailquilt/editor";
 import { getLocale } from "@mailquilt/editor/locales";
 import { createRichTextSession } from "@mailquilt/editor/prosemirror";
 import { STRINGS } from "@mailquilt/editor/strings";
+import { runCli } from "@mailquilt/editor-cli";
+import type { CliIo } from "@mailquilt/editor-cli";
 import { importEmail, importHtml } from "@mailquilt/importers";
-import { createMcpServer, startMcpStdioServer } from "@mailquilt/mcp";
-import type { McpInputStream, McpOutputStream } from "@mailquilt/mcp";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import {
   applyBrand,
@@ -704,8 +667,7 @@ import {
 export const wireEverything = (
   editor: MailquiltEditor,
   shell: MailquiltShell,
-  input: McpInputStream,
-  output: McpOutputStream
+  cliIo: CliIo
 ) => {
   const baseDoc: BlocksDocument = createEmail();
   const branded: BlocksDocument = applyBrandToDocument(baseDoc, {
@@ -745,13 +707,7 @@ export const wireEverything = (
       type: "doc",
     },
   });
-  const mcpServer = createMcpServer({ devUrl: undefined, root: "/tmp" });
-  const mcpRun = startMcpStdioServer({ input, output, root: "/tmp" });
-  const cliRun = runCli(["--help"], {
-    stderr: output,
-    stdin: input,
-    stdout: output,
-  });
+  const cliRun = runCli(["--help"], cliIo);
 
   return {
     aiGen,
@@ -763,8 +719,6 @@ export const wireEverything = (
     html: renderEmail(branded),
     imported,
     locale: getLocale("fr"),
-    mcpRun,
-    mcpServer,
     richTextSession,
     strings: STRINGS,
     text: renderText(branded),

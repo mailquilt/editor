@@ -1,8 +1,0 @@
-{
-  "extends": "@repo/typescript-config/base.json",
-  "compilerOptions": {
-    "lib": ["es2023"],
-    "types": ["node"]
-  },
-  "include": ["src"]
-}

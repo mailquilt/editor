@@ -19,8 +19,7 @@
         "@mailquilt/importers#build",
         "@mailquilt/templates#build",
         "@mailquilt/ai#build",
-        "@mailquilt/mcp#build",
-        "@mailquilt/cli#build"
+        "@mailquilt/editor-cli#build"
       ],
       // The fresh projects are built from the docs' quick-start, Shell
       // and server code, and the checks post the docs' example email.
@@ -46,8 +45,7 @@
         "@mailquilt/importers#build",
         "@mailquilt/templates#build",
         "@mailquilt/ai#build",
-        "@mailquilt/mcp#build",
-        "@mailquilt/cli#build"
+        "@mailquilt/editor-cli#build"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",

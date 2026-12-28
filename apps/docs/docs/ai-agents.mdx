@@ -39,19 +39,18 @@ npx skills update mailquilt
 
 Give your agent the page for your setup, such as [React](./react) or [Vue, Angular and Svelte](./other-frameworks), and the [Editor API](./api).
 
-## MCP server and local live editing
+## Local CLI and live editing
 
-If you want a coding agent to create, import, edit, check and render Git-tracked Mailquilt JSON emails directly, use [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) and [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli):
+If you want a coding agent or CI pipeline to import, check, render, and live-preview Git-tracked Mailquilt JSON emails directly, use [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli):
 
 ```bash
-npx @mailquilt/mcp --root ./emails          # stdio MCP server with 9 tools (including import_email)
-npx @mailquilt/cli dev ./emails --open      # localhost live editor synced with Git-tracked JSON files
-npx @mailquilt/cli import email.mjml -o email.json
-npx @mailquilt/cli check email.json --strict
-npx @mailquilt/cli render email.json --out email.html
+npx @mailquilt/editor-cli dev ./emails --open      # localhost live editor synced with Git-tracked JSON files
+npx @mailquilt/editor-cli import email.mjml -o email.json
+npx @mailquilt/editor-cli check email.json --strict
+npx @mailquilt/editor-cli render email.json --out email.html
 ```
 
-See [CLI & MCP server](./cli-and-mcp) for Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`), and Codex (`config.toml`) configuration snippets and all 9 tool schemas.
+See [Editor CLI](./cli) for all commands, flags, and exit codes.
 
 ## Add opt-in AI inside the editor
 

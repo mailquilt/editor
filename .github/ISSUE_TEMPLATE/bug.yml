@@ -13,8 +13,7 @@ body:
         - "@mailquilt/core"
         - "@mailquilt/importers"
         - "@mailquilt/templates"
-        - "@mailquilt/mcp"
-        - "@mailquilt/cli"
+        - "@mailquilt/editor-cli"
         - "@mailquilt/ai"
         - The docs or the Playground
         - Not sure

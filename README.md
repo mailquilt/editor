@@ -1,6 +1,6 @@
 # Mailquilt Editor
 
-Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to any web app: `<mailquilt-editor>` and `<mailquilt-shell>` Web Components (with typed React, Vue, and Svelte bindings), a Format `v7` JSON document model and direct email HTML renderer, multi-format importers, starter templates, BYO AI, MCP, and a CLI.
+Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to any web app: `<mailquilt-editor>` and `<mailquilt-shell>` Web Components (with typed React, Vue, and Svelte bindings), a Format `v7` JSON document model and direct email HTML renderer, multi-format importers, starter templates, BYO AI, and an editor CLI.
 
 [Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Templates](https://editor.mailquilt.com/templates) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
 
@@ -14,8 +14,8 @@ Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to
 
 ## Prerequisites
 
-- **All 8 packages ship as ES modules only** (`"type": "module"`, no CommonJS `require()` build).
-- **Node.js `>=22`** for server, CLI, and MCP packages (`core`, `renderer`, `importers`, `templates`, `ai`, `mcp`, `cli`).
+- **All 7 packages ship as ES modules only** (`"type": "module"`, no CommonJS `require()` build).
+- **Node.js `>=22`** for server and CLI packages (`core`, `renderer`, `importers`, `templates`, `ai`, `editor-cli`).
 - **Browsers:** Chrome/Edge 111+, Firefox 121+, Safari 16.4+ for `@mailquilt/editor`.
 
 ## Install
@@ -42,11 +42,11 @@ Install the agent skill so Claude Code, Cursor, Codex, and other coding agents k
 npx skills add mailquilt/editor --skill mailquilt
 ```
 
-See [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) and [CLI & MCP server](https://editor.mailquilt.com/docs/cli-and-mcp) for `/llms.txt`, `.md` doc copies, the 9-tool MCP server, and `mailquilt dev` live local editing.
+See [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) and [Editor CLI](https://editor.mailquilt.com/docs/cli) for `/llms.txt`, `.md` doc copies, CI checks, and `mailquilt-editor dev` live local editing.
 
 ## Packages
 
-All 8 published packages share one lockstep version (`1.0.0`, following semantic versioning):
+All 7 published packages share one lockstep version (`1.0.0`, following semantic versioning):
 
 | Package | What it gives you | README |
 | --- | --- | --- |
@@ -56,14 +56,13 @@ All 8 published packages share one lockstep version (`1.0.0`, following semantic
 | [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) | Pure TypeScript importers for Unlayer JSON, Beefree JSON, MJML, and raw HTML into Format `v7` with structured warnings. Runs without a DOM. | [README](packages/importers/README.md) |
 | [`@mailquilt/templates`](https://www.npmjs.com/package/@mailquilt/templates) | 24 MIT Starter emails, 20 Saved Rows, brand hydration (`applyBrand()`), and metadata catalog with zero runtime dependencies. | [README](packages/templates/README.md) |
 | [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) | Provider-agnostic BYO AI engine (`createAiClient`) for prompt-to-email, validated Command diffs, inline rewrite, brand style extraction, Check auto-fix, and `translateEmail()`. | [README](packages/ai/README.md) |
-| [`@mailquilt/mcp`](https://www.npmjs.com/package/@mailquilt/mcp) | Standalone stdio JSON-RPC 2.0 MCP server (`mailquilt-mcp`) exposing 9 tools backed by `core`, `renderer`, and `importers`. | [README](packages/mcp/README.md) |
-| [`@mailquilt/cli`](https://www.npmjs.com/package/@mailquilt/cli) | Command-line tool (`mailquilt`) for `import`, `render`, `check`, `mcp`, and localhost `mailquilt dev` live editing. | [README](packages/cli/README.md) |
+| [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) | Command-line tool (`mailquilt-editor`) for `import`, `render`, `check`, and localhost `mailquilt-editor dev` live editing. | [README](packages/editor-cli/README.md) |
 
 `apps/docs` is the website: landing page, docs, and Playground. `packages/install-checks` packs and installs the built packages into fresh projects across 6 setups and tests them there.
 
 ## Working on it
 
-Contributing requires pnpm and Node 24.15+ (or Node 26+). CI also tests all 7 Node-compatible packages (`core`, `renderer`, `importers`, `templates`, `ai`, `mcp`, `cli`) and `install-checks` on Node 22.
+Contributing requires pnpm and Node 24.15+ (or Node 26+). CI also tests all 6 Node-compatible packages (`core`, `renderer`, `importers`, `templates`, `ai`, `editor-cli`) and `install-checks` on Node 22.
 
 ```sh
 pnpm install
