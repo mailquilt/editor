@@ -1,6 +1,7 @@
+import { createHtmlEmail } from "@mailquilt/core";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { renderText } from "../src/index.js";
+import { renderEmail, renderText } from "../src/index.js";
 import { emailWith } from "./email-with.js";
 
 const paragraph = (...content: Record<string, unknown>[]) => ({
@@ -465,6 +466,53 @@ describe("the plain text", () => {
     expect(renderText(htmlBlockDoc)).toBe(
       "Shop Spring Sale (https://example.com/sale) or visit https://example.com. Unsubscribe ({{unsubscribe_url}})"
     );
+  });
+
+  it("skips data-mq-preheader divs and invisible padding when converting compiled HTML to plain text", async () => {
+    const email = emailWith(text(paragraph(words("Visible body copy"))));
+    email.settings.preheader = "Hidden inbox preview";
+    const compiled = await renderEmail(email);
+
+    expect(renderText(createHtmlEmail({ html: compiled }))).toBe(
+      "Visible body copy"
+    );
+    expect(
+      renderText(
+        createHtmlEmail({
+          html: "<div data-mq-preheader=\"false\">Keep me</div><div data-mq-preheader='true'>Skip me&#847;&zwnj;&nbsp;</div><p>Body</p>",
+        })
+      )
+    ).toBe("Keep me\nBody");
+  });
+
+  it("handles quoted attribute values, self-closing tags, nested divs, and malformed preheader inputs in linear time", () => {
+    expect(
+      renderText(
+        createHtmlEmail({
+          html: '<div title=" data-mq-preheader=true ">Keep me</div><p>Body</p>',
+        })
+      )
+    ).toBe("Keep me\nBody");
+    expect(
+      renderText(
+        createHtmlEmail({
+          html: '<div data-mq-preheader="true" /><div>Real body</div>',
+        })
+      )
+    ).toBe("Real body");
+    expect(
+      renderText(
+        createHtmlEmail({
+          html: '<div data-mq-preheader="true">Hidden <div>inner</div> tail</div><p>Body</p>',
+        })
+      )
+    ).toBe("Body");
+
+    const started = performance.now();
+    const malformed = `${"<div data-mq-preheader=true ".repeat(2000)}<p>Tail</p>`;
+    const plain = renderText(createHtmlEmail({ html: malformed }));
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(plain).toBeTypeOf("string");
   });
 
   it("throws with the reason for an email it can't accept", () => {

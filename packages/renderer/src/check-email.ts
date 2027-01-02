@@ -1780,25 +1780,30 @@ const checkHtmlSizeProblem = (
   maxHtmlKilobytes: number | undefined
 ): Problem[] => {
   const bytes = utf8Bytes(renderedHtml);
+  const brandLimitBytes =
+    maxHtmlKilobytes !== undefined &&
+    Number.isFinite(maxHtmlKilobytes) &&
+    maxHtmlKilobytes > 0
+      ? Math.floor(maxHtmlKilobytes * 1024)
+      : undefined;
+  if (
+    brandLimitBytes !== undefined &&
+    brandLimitBytes < GMAIL_CLIP_BYTES &&
+    bytes > brandLimitBytes
+  ) {
+    return [
+      {
+        code: "html-too-large",
+        message: `The email's HTML is over your brand limit of ${maxHtmlKilobytes} KB.`,
+      },
+    ];
+  }
   if (bytes > GMAIL_CLIP_BYTES) {
     return [
       {
         code: "html-too-large",
         message:
           "The email's HTML is over 102 KB, so Gmail cuts it off and hides the rest behind a link.",
-      },
-    ];
-  }
-  if (
-    maxHtmlKilobytes !== undefined &&
-    Number.isFinite(maxHtmlKilobytes) &&
-    maxHtmlKilobytes > 0 &&
-    bytes > Math.floor(maxHtmlKilobytes * 1024)
-  ) {
-    return [
-      {
-        code: "html-too-large",
-        message: `The email's HTML is over your brand limit of ${maxHtmlKilobytes} KB.`,
       },
     ];
   }

@@ -29,13 +29,18 @@ export interface LinkCheckResult {
 }
 
 /**
- * Minimal structural subset of `AbortSignal` so `@mailquilt/renderer` works in
- * browsers, Node, and pure ES2023 runtimes without depending on DOM or Node types.
+ * Standard `AbortSignal` when available in the consumer's TypeScript libs
+ * (DOM, Node, Workers, Deno, Bun), falling back to a minimal structural subset
+ * in pure ES2023 runtimes without DOM or Node types.
  */
-export interface CheckAbortSignal {
-  readonly aborted: boolean;
-  readonly reason?: unknown;
+export type CheckAbortSignal = typeof globalThis extends {
+  readonly AbortSignal: { readonly prototype: infer TSignal };
 }
+  ? TSignal
+  : {
+      readonly aborted: boolean;
+      readonly reason?: unknown;
+    };
 
 /**
  * Host-supplied async broken-link validator. Mailquilt never makes network
