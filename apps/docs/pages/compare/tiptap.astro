@@ -1,0 +1,132 @@
+---
+// Mailquilt beside Tiptap. Every line about Tiptap was read from its own site,
+// docs or repository on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "A headless, framework-agnostic rich-text editor framework built on ProseMirror for web documents, plus optional cloud document infrastructure.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs:
+      "MIT core editor (free). Optional Tiptap Platform plans for cloud documents, collaboration, review, AI Toolkit, and DOCX/PDF conversion run from Start ($49/mo), Team ($149/mo), and Business ($999/mo) to custom Enterprise.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs:
+      "Core packages install from npm and run in your app; paid Platform services run on Tiptap Cloud, dedicated cloud, or on-premises.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs:
+      "None for the open-source MIT editor; Tiptap Platform account required for hosted Cloud or Pro services.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs:
+      "Vanilla JS, React, Next.js, Vue 2/3, Nuxt, Svelte, Alpine, PHP, and CDN; headless by default with optional React UI components and templates.",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs:
+      "ProseMirror JSON or semantic web HTML (<p>, <ul>, <div>). Converting to Outlook- and Gmail-safe email table HTML is up to your app.",
+  },
+  {
+    label: "What you build",
+    ours: "build",
+    theirs:
+      "Your own UI chrome, toolbars, Inspector, multi-column email layout schema, inline-CSS table compiler, Outlook fallbacks, and pre-send checks.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs:
+      "Open-source community for the MIT core; email, Slack, and enterprise compliance contracts (SOC 2 Type II, GDPR, HIPAA BAA) on paid Platform plans.",
+  },
+];
+
+const theirs = [
+  "You are building web documents, knowledge bases, notes, or collaborative writing with track changes, comments, and DOCX/PDF conversion.",
+  "Your app already embeds Tiptap and you only need a lightweight single-column rich-text composer where you own the surrounding email wrapper.",
+  "You want headless ProseMirror extension hooks to design a bespoke document editing interface from the ground up.",
+];
+
+const differences = [
+  {
+    text: "Tiptap produces ProseMirror JSON and modern web HTML meant for browsers, not email clients that strip <style> blocks and rely on classic Outlook's Word engine. Mailquilt Editor actually uses ProseMirror directly inside its Text Blocks for inline formatting and Merge Tag nodes, then pairs it with @mailquilt/renderer to compile table-and-MSO HTML checked in Email on Acid across Gmail, Apple Mail, and classic Outlook.",
+    title: "Email HTML compiler vs. headless web ProseMirror",
+  },
+  {
+    text: "Because Tiptap is headless, turning it into a campaign builder means designing your own multi-column Row/Column model, drag-and-drop canvas, docked Inspector, slash menu, and keyboard focus scopes. Mailquilt ships both a multi-column Studio canvas and a distraction-free Simple (/) writing preset inside one Shadow-DOM Web Component—ready to embed with zero custom chrome.",
+    title: "Turnkey Studio + Simple (/) presets vs. DIY email UI",
+  },
+  {
+    text: "Tiptap Platform invests in collaborative document infrastructure: cloud sync, comments, version compare, paginated print views, and DOCX/PDF conversion ($49–$999+/mo). Mailquilt stays focused on email authoring—Check Studio inbox preview, Phone values, decorative-image checks, dark-mode simulation, and Unlayer/Beefree/MJML importers—all under pure MIT.",
+    title: "Email proofing & importers vs. document platform",
+  },
+];
+
+const ours = [
+  "You want both a multi-column drag-and-drop Studio canvas and a distraction-free Simple (/) preset out of the box instead of building email chrome on headless primitives.",
+  "You need an Email on Acid-checked table-and-MSO compiler for Gmail, Apple Mail, and classic Outlook rather than hand-rolling HTML email serialization.",
+  "You want Shadow DOM style isolation, Check Studio proofing, 24 MIT Starter emails, and verified WCAG 2.2 AA + 320 px phone Reflow compliance.",
+  "You want all 7 packages under MIT with zero paid cloud-document tiers or pro extension subscriptions.",
+];
+
+const sources = [
+  { href: "https://tiptap.dev/", label: "website" },
+  { href: "https://tiptap.dev/pricing", label: "pricing" },
+  {
+    href: "https://tiptap.dev/docs/editor/getting-started/overview",
+    label: "editor docs",
+  },
+  { href: "https://github.com/ueberdosis/tiptap", label: "repository" },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/tiptap", label: "Tiptap" },
+  ]}
+  description="Compare Mailquilt Editor and Tiptap for email: turnkey multi-column Studio, Simple (/) preset, and Outlook HTML compiler vs headless ProseMirror."
+  title="Mailquilt Editor vs Tiptap: email studio vs ProseMirror"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Mailquilt Editor and Tiptap</h1>
+      <p class="site-lead">
+        Choose Tiptap if you are building web documents, collaborative notes, or
+        a minimal rich-text composer inside an app that already runs Tiptap.
+        Choose Mailquilt Editor if you need a ready-made multi-column Studio
+        canvas, a Simple (/) writing preset, and a classic Outlook and Gmail
+        HTML compiler out of the box.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    differences={differences}
+    migrationNote="Already exporting simple HTML from a Tiptap or ProseMirror composer? @mailquilt/importers includes importHtml() to bring HTML emails into editable Format v7 Blocks."
+    ours={ours}
+    rows={rows}
+    slug="tiptap"
+    sources={sources}
+    theirs={theirs}
+    them="Tiptap"
+  />
+</SitePage>

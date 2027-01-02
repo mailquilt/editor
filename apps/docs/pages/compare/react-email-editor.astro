@@ -2,6 +2,8 @@
 // Mailquilt Editor beside React Email's visual editor. Every line about React
 // Email's editor was read from its own site or repository on COMPARED, in
 // site/project.ts. Check them again before changing it.
+import { withBase } from "blume/components/islands/base-path.ts";
+
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
 import { COMPARED } from "../../site/project.ts";
@@ -105,6 +107,24 @@ const sources = [
         Mailquilt Editor if you need a multi-column drag-and-drop Studio preset
         (plus the Simple preset and opt-in Full HTML mode), Shadow DOM isolation
         for any framework, and built-in Unlayer/Beefree import.
+      </p>
+
+      <p class="site-small site-muted site-measure">
+        Looking for Unlayer's{" "}
+        <a
+          class="site-link"
+          href="https://github.com/unlayer/react-email-editor"
+          rel="noopener noreferrer"
+        >
+          <code>react-email-editor</code>
+        </a>{" "}
+        npm package? This page compares Resend's{" "}
+        <strong>React Email visual editor</strong> (built on Tiptap and
+        ProseMirror). See{" "}
+        <a class="site-link" href={withBase("/compare/unlayer")}>
+          Mailquilt Editor vs Unlayer
+        </a>{" "}
+        for Unlayer's commercial SDK and React wrapper.
       </p>
     </div>
   </header>

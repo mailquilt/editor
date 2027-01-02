@@ -1,0 +1,124 @@
+---
+// Mailquilt beside Maizzle. Every line about Maizzle was read from its own
+// site, docs or repository on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "An open-source build-time email development framework pairing Vue Single-File Components, Tailwind CSS, Vite, and HTML/CSS transformers.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs: "MIT and free (@maizzle/framework).",
+  },
+  {
+    label: "Where it runs",
+    ours: "source",
+    theirs:
+      "Runs locally and in CI via the maizzle CLI, dev server, or Vite plugin to output static or ESP-ready HTML files.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs: "None.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs:
+      "Built around Vue Single-File Components and Tailwind CSS; developer code workflow with no embedded end-user visual canvas.",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs:
+      "Vue SFC template source files styled with Tailwind utility classes, transformed into inlined, purged production HTML.",
+  },
+  {
+    label: "Blocks, images and teams",
+    ours: "blocks",
+    theirs:
+      "30+ render-tested developer components (<Container>, <Button>, <Outlook>, <Vml>, <QrCode>) plus build Transformers for CSS inlining, purging, and minification.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs: "Open-source maintainers, docs, and GitHub community.",
+  },
+];
+
+const theirs = [
+  "Engineers author and review every transactional or product email in Git using Tailwind CSS utilities and Vue Single-File Components.",
+  "Your pipeline compiles HTML during Vite or CI builds before uploading to SendGrid, Postmark, Resend, Mailgun, or AWS SES, with no end-user editing.",
+  "You want granular control over custom HTML, Outlook VML wrappers, and CSS transformation steps such as purging and hex normalization.",
+];
+
+const differences = [
+  {
+    text: "Maizzle is a developer build pipeline: engineers author Vue SFC templates with Tailwind CSS classes, run Transformers for CSS inlining and unused-style purging, and emit HTML during CI. Mailquilt Editor embeds <mailquilt-editor> into your running product so non-technical teammates and customers drag Rows, Columns, and Blocks in the browser without touching a repository or Vite config.",
+    title: "Runtime browser editor vs. CI build framework",
+  },
+  {
+    text: "Maizzle transforms Tailwind utility classes into inline styles when templates are compiled. Mailquilt stores every email as a strict Format v7 JSON tree validated by a published JSON Schema, then compiles straight to inline-styled table HTML via @mailquilt/renderer—letting your backend store, diff, localize, and render user templates on Node 22+ without invoking a CSS bundler.",
+    title: "Format v7 JSON document vs. Tailwind build transforms",
+  },
+  {
+    text: "Maizzle v6 centers on Vue Single-File Components and an email-tuned Tailwind pipeline, which fits teams already standardized on Vue and Tailwind. Mailquilt Editor runs inside Shadow DOM with --mq-* CSS theme tokens, dropping cleanly into React 19, Vue, Angular, Svelte, or plain HTML regardless of your host app's CSS stack.",
+    title: "Any-framework Shadow DOM vs. Vue + Tailwind stack",
+  },
+];
+
+const ours = [
+  "Customers or non-technical teammates need a live visual email builder inside your app instead of editing Vue and Tailwind files in code.",
+  "You need to persist per-tenant emails as schema-validated JSON and compile HTML dynamically on Node 22+ without running Vite or Tailwind at send time.",
+  "You want Check Studio inbox proofing, Merge Tag pickers, Saved Rows, and opt-in Full HTML mode for occasional hand-coded campaigns.",
+  "You want to hand compiled Maizzle HTML templates over to a visual workflow using importHtml() or /convert.",
+];
+
+const sources = [
+  { href: "https://maizzle.com/", label: "website" },
+  { href: "https://maizzle.com/docs/introduction", label: "docs" },
+  { href: "https://github.com/maizzle/framework", label: "repository" },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/maizzle", label: "Maizzle" },
+  ]}
+  description="Compare Mailquilt Editor and Maizzle: embeddable visual email editor and Format v7 JSON vs Vue and Tailwind CSS build-time email compilation."
+  title="Mailquilt Editor vs Maizzle: runtime editor vs build tool"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Mailquilt Editor and Maizzle</h1>
+      <p class="site-lead">
+        Choose Maizzle if developers build Tailwind CSS and Vue email templates
+        in Git and compile them in CI. Choose Mailquilt Editor if your app needs
+        an embeddable browser editor backed by schema-validated Format v7 JSON
+        that compiles to email HTML at runtime without Vite or Tailwind.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    differences={differences}
+    migrationNote="Handing compiled Maizzle HTML templates over to non-developers? @mailquilt/importers includes importHtml() to bring exported HTML into editable Format v7 Blocks."
+    ours={ours}
+    rows={rows}
+    slug="maizzle"
+    sources={sources}
+    theirs={theirs}
+    them="Maizzle"
+  />
+</SitePage>

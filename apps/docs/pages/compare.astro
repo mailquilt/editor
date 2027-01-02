@@ -35,6 +35,14 @@ const tools = [
     works: "React, Angular and Vue.",
   },
   {
+    cost: "Commercial. Free up to 10 MAU / 100 generator calls; Standard from $200/mo, Scale from $600/mo, and custom Enterprise.",
+    href: "https://chamaileon.io/sdk/",
+    kind: "A modular white-label email editor SDK and HTML generator API you embed.",
+    name: "Chamaileon SDK",
+    runs: "Loaded from Chamaileon's servers (backend token proxy required).",
+    works: "JavaScript embed for any framework.",
+  },
+  {
     cost: "Commercial. Free up to 100 emails a month (branded), then Startup at $100 a month and Business at $550.",
     href: "https://stripo.email/plugin",
     kind: "A drag-and-drop email editor plugin you embed.",
@@ -98,11 +106,35 @@ const tools = [
     runs: "In your app. You fork its editor, and its renderer is on npm.",
     works: "React 16–18 (MUI).",
   },
+  {
+    cost: "MIT. Free (plus a free MJML REST API).",
+    href: "https://mjml.io/",
+    kind: "A semantic email markup language and compiler for code-authored templates.",
+    name: "MJML",
+    runs: "In Node.js, CI, IDE plugins, mjml-browser, REST API, or language ports.",
+    works: "Code-first markup (no embedded visual editor).",
+  },
+  {
+    cost: "MIT. Free.",
+    href: "https://maizzle.com/",
+    kind: "A build-time email framework using Vue Single-File Components and Tailwind CSS.",
+    name: "Maizzle",
+    runs: "In your build pipeline via the maizzle CLI or Vite plugin.",
+    works: "Vue SFCs + Tailwind CSS (no embedded visual editor).",
+  },
+  {
+    cost: "MIT core (free); paid Platform plans from $49/mo to $999/mo+ for cloud collab, AI and DOCX/PDF conversion.",
+    href: "https://tiptap.dev/",
+    kind: "A headless ProseMirror rich-text editor framework for web documents.",
+    name: "Tiptap",
+    runs: "In your app, from npm (optional Tiptap Cloud or on-prem backend).",
+    works: "Any framework (React, Vue, Svelte, vanilla JS); headless UI.",
+  },
 ];
 
 const elsewhere = [
   {
-    text: "Unlayer, Beefree and Topol are companies with support teams, and you can sign a contract with them. Mailquilt Editor is one person and a public issue tracker.",
+    text: "Unlayer, Beefree, Chamaileon and Topol are companies with support teams, and you can sign a contract with them. Mailquilt Editor is one person and a public issue tracker.",
     title: "You need someone to call",
   },
   {
@@ -141,7 +173,7 @@ const reasons = [
     { href: "/", label: "Home" },
     { href: "/compare", label: "Compare" },
   ]}
-  description="Compare Mailquilt Editor with Unlayer, Beefree, Stripo, Topol, GrapesJS, Easy Email, Templatical, Maily, React Email editor and EmailBuilder.js."
+  description="Compare Mailquilt Editor with Unlayer, Beefree, Chamaileon, Stripo, Topol, GrapesJS, Templatical, MJML, Maizzle, Tiptap, Maily, and more."
   structuredDataType="CollectionPage"
   title="Mailquilt Editor vs Unlayer, Beefree, Stripo & others"
 >
@@ -205,6 +237,10 @@ const reasons = [
         Beefree SDK
       </a>
       ,{" "}
+      <a class="site-link" href={withBase("/compare/chamaileon")}>
+        Chamaileon SDK
+      </a>
+      ,{" "}
       <a class="site-link" href={withBase("/compare/stripo")}>
         Stripo Plugin
       </a>
@@ -232,9 +268,21 @@ const reasons = [
       <a class="site-link" href={withBase("/compare/react-email-editor")}>
         React Email editor
       </a>
-      , and{" "}
+      ,{" "}
       <a class="site-link" href={withBase("/compare/emailbuilder-js")}>
         EmailBuilder.js
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/mjml")}>
+        MJML
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/maizzle")}>
+        Maizzle
+      </a>
+      , and{" "}
+      <a class="site-link" href={withBase("/compare/tiptap")}>
+        Tiptap
       </a>
       . Migrating existing Unlayer, Beefree, MJML, or HTML templates?{" "}
       <a class="site-link" href={withBase("/convert")}>

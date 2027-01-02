@@ -1,0 +1,132 @@
+---
+// Mailquilt beside MJML. Every line about MJML was read from its own site,
+// docs or repository on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { editorSize } from "../../site/editor-size.ts";
+import { kilobytes } from "../../site/measure.ts";
+import { COMPARED } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const size = editorSize();
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "An open-source semantic markup language (<mj-section>, <mj-column>, <mj-text>) and compiler for coding responsive HTML emails.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs:
+      "MIT and free for the npm compiler, CLI, and IDE extensions, plus a free hosted MJML REST API.",
+  },
+  {
+    label: "Where it runs",
+    ours: "source",
+    theirs:
+      "Compiled via the mjml CLI, Node.js API, mjml-browser, the MJML REST API, or community ports in Rust (mrml), .NET, Elixir, Python, Ruby, and PHP.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs:
+      "None for npm or CLI; API credentials only for the hosted REST API.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs:
+      "Code-first XML-like syntax authored in VS Code, Sublime Text, or CI; no embeddable drag-and-drop visual editor.",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs:
+      "Plain-text .mjml source files (or MJML JSON AST) transpiled into table-and-MSO email HTML.",
+  },
+  {
+    label: "Migration",
+    ours: "migration",
+    theirs:
+      "Widely used target for developer-maintained templates; converting arbitrary legacy HTML back into clean MJML is not built in.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs:
+      "Created by Mailjet (Sinch) in 2015 with a mature open-source ecosystem, IDE plugins, and multi-language community ports.",
+  },
+];
+
+const theirs = [
+  "Developers write, review, and version every email template in Git and CI, and non-technical teammates never need an embedded visual canvas.",
+  "Your sending service runs on Rust (mrml), .NET (MJML.NET), Python, Ruby, or PHP and you want native language bindings instead of Node 22+.",
+  "You want MJML's built-in interactive markup components such as <mj-accordion> or <mj-carousel> alongside VS Code live preview.",
+];
+
+const differences = [
+  {
+    text: "MJML solves developer-authored email markup: engineers write <mj-section> and <mj-column> tags in an IDE and transpile them in CI or on the server. It does not ship an embeddable drag-and-drop UI for end users inside a SaaS app. Mailquilt Editor embeds <mailquilt-editor> directly in your product so customers build emails visually in Studio or Simple (/) presets without touching markup.",
+    title: "Embedded visual editor vs. developer markup language",
+  },
+  {
+    text: `Many open-source email builders serialize designs to MJML and bundle a full MJML transpiler just to output HTML. Mailquilt compiles Format v7 JSON directly to table-and-MSO email HTML in Node 22+ or lazily in the browser (+${kilobytes(size.renderer)} gz chunk in the CDN build), removing the extra MJML AST and compilation layer.`,
+    title: `Direct compiler (+${kilobytes(size.renderer)} gz) vs. MJML transpiler`,
+  },
+  {
+    text: "Moving from engineer-maintained .mjml templates to customer-editable campaigns does not require rebuilding layouts by hand. @mailquilt/importers parses .mjml files with importMjml()—or locally in the browser at /convert—into editable Format v7 Blocks and reports explicit warnings for any MJML tag that cannot map 1:1.",
+    title: "Import existing .mjml files with importMjml() and /convert",
+  },
+];
+
+const ours = [
+  "Your end users or marketing teams need a browser drag-and-drop editor inside your web app instead of opening pull requests on .mjml files.",
+  `You want direct JSON-to-HTML compilation in browsers (+${kilobytes(size.renderer)} gz lazy chunk) and Node 22+ with zero MJML runtime dependency.`,
+  "You already maintain .mjml templates and want local conversion into schema-validated Format v7 Blocks via importMjml() or /convert.",
+  "You want Check Studio inbox proofing, Merge Tag pickers, 24 MIT Starter emails, and verified WCAG 2.2 AA keyboard parity in one MIT package.",
+];
+
+const sources = [
+  { href: "https://mjml.io/", label: "website" },
+  { href: "https://documentation.mjml.io/", label: "docs" },
+  { href: "https://github.com/mjmlio/mjml", label: "repository" },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/mjml", label: "MJML" },
+  ]}
+  description="Compare Mailquilt Editor and MJML: embeddable visual editor and direct HTML compiler vs semantic email markup, importMjml(), and when MJML fits best."
+  title="Mailquilt Editor vs MJML: visual editor & direct compiler"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Mailquilt Editor and MJML</h1>
+      <p class="site-lead">
+        Choose MJML if developers write every email template in Git and CI and
+        you never need an embedded visual UI. Choose Mailquilt Editor if your
+        users design emails inside your app and you want a direct email HTML
+        compiler (+{kilobytes(size.renderer)} gz lazy chunk, no MJML dependency)
+        plus local <code>importMjml()</code> migration.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    differences={differences}
+    migrationNote="Already maintain templates in MJML? @mailquilt/importers includes importMjml() (and npx @mailquilt/editor-cli import --from mjml) to convert .mjml files into editable Mailquilt Format v7 Blocks."
+    ours={ours}
+    rows={rows}
+    slug="mjml"
+    sources={sources}
+    theirs={theirs}
+    them="MJML"
+  />
+</SitePage>
