@@ -2,7 +2,7 @@
 import { capitalized, COUNTS } from "./package-facts.ts";
 
 export const DESCRIPTION =
-  "MIT drag-and-drop email editor Web Component with a direct HTML compiler (no MJML), WCAG 2.2 AA testing, and Unlayer/Beefree JSON import.";
+  "MIT drag-and-drop email editor Web Component with a direct HTML compiler (no MJML), WCAG 2.2 AA tested, and Unlayer/Beefree JSON import.";
 
 /** Where the site is served. Canonical links, the sitemap and shared images use it. */
 export const SITE_URL = "https://editor.mailquilt.com";
@@ -67,7 +67,7 @@ export const REASONS = {
   importers:
     "You have existing Unlayer, Beefree, MJML, or HTML templates and want to convert and proof them locally in /convert or with @mailquilt/importers.",
   keyboard:
-    "You need WCAG 2.2 AA testing (axe-core + manual VoiceOver), including 320 px phone Reflow and full keyboard and screen-reader parity for every drag action.",
+    "You need WCAG 2.2 AA tested accessibility (axe-core + manual VoiceOver), including 320 px phone Reflow and full keyboard and screen-reader parity for every drag action.",
   noFee:
     "You want a white-label email editor inside your product with pure MIT licensing, zero monthly SDK fees, and zero external vendor servers.",
   saved:

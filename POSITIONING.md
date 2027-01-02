@@ -61,7 +61,7 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 
 - **1 Word:** Ownable.
 - **1 Phrase:** MIT Web Component email editor — zero MJML, WCAG 2.2 AA, Unlayer/Beefree import.
-- **1 Sentence:** The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), Email on Acid verification, WCAG 2.2 AA testing (axe-core + manual VoiceOver), and built-in Unlayer/Beefree migration.
+- **1 Sentence:** The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), Email on Acid verification, WCAG 2.2 AA tested accessibility (axe-core + manual VoiceOver), and built-in Unlayer/Beefree migration.
 - **1 Paragraph:** Mailquilt Editor drops a white-label drag-and-drop email builder into React 19, Vue, Angular, Svelte, or plain HTML without hosted servers, monthly SDK fees, or MJML runtime bloat. Emails stay in your database as strict, schema-validated JSON and compile through a direct renderer (`+10 KB` gz lazy chunk in the editor) verified in Email on Acid across Gmail, Apple Mail, and Classic Outlook. Test your existing Unlayer JSON, Beefree JSON, MJML, or HTML locally in the browser before installing a single package.
 
 ### 3 Locked Value Pillars (Vary Proof Order by Role, Never Invent New Pillars)
