@@ -47,14 +47,16 @@ const ALNUM_PATTERN = /[A-Za-z\d]/u;
 
 type EmphasisDelimiter = "*" | "**" | "_" | "__";
 
+const UNINITIALIZED_NEXT_TOKEN = -2;
+
 interface InlineScanWatermarks {
   readonly lastCloseParen: number;
-  noBacktickAfter: number;
+  nextBacktick: number;
+  nextLinkEnd: number;
+  nextMailchimpClose: number;
+  nextMergeTagClose: number;
   noDoubleAsteriskAfter: number;
   noDoubleUnderscoreAfter: number;
-  noLinkEndAfter: number;
-  noMailchimpCloseAfter: number;
-  noMergeTagCloseAfter: number;
   noSingleAsteriskAfter: number;
   noSingleUnderscoreAfter: number;
   parenMap?: ReadonlyMap<number, number>;
@@ -67,12 +69,12 @@ interface InlineTokenStep {
 
 const createWatermarks = (input: string): InlineScanWatermarks => ({
   lastCloseParen: input.lastIndexOf(")"),
-  noBacktickAfter: Number.POSITIVE_INFINITY,
+  nextBacktick: UNINITIALIZED_NEXT_TOKEN,
+  nextLinkEnd: UNINITIALIZED_NEXT_TOKEN,
+  nextMailchimpClose: UNINITIALIZED_NEXT_TOKEN,
+  nextMergeTagClose: UNINITIALIZED_NEXT_TOKEN,
   noDoubleAsteriskAfter: Number.POSITIVE_INFINITY,
   noDoubleUnderscoreAfter: Number.POSITIVE_INFINITY,
-  noLinkEndAfter: Number.POSITIVE_INFINITY,
-  noMailchimpCloseAfter: Number.POSITIVE_INFINITY,
-  noMergeTagCloseAfter: Number.POSITIVE_INFINITY,
   noSingleAsteriskAfter: Number.POSITIVE_INFINITY,
   noSingleUnderscoreAfter: Number.POSITIVE_INFINITY,
 });
@@ -343,16 +345,16 @@ const findCachedTokenEnd = (
   input: string,
   from: number,
   token: string,
-  watermark: number
-): { found: number; nextWatermark: number } => {
-  if (from >= watermark) {
-    return { found: -1, nextWatermark: watermark };
+  cachedNext: number
+): { found: number; nextCached: number } => {
+  if (cachedNext === -1) {
+    return { found: -1, nextCached: -1 };
+  }
+  if (cachedNext >= from) {
+    return { found: cachedNext, nextCached: cachedNext };
   }
   const found = input.indexOf(token, from);
-  return {
-    found,
-    nextWatermark: found === -1 ? Math.min(watermark, from) : watermark,
-  };
+  return { found, nextCached: found };
 };
 
 const tryParseInlineToken = (
@@ -377,9 +379,9 @@ const tryParseInlineToken = (
       input,
       i + 1,
       "`",
-      watermarks.noBacktickAfter
+      watermarks.nextBacktick
     );
-    watermarks.noBacktickAfter = search.nextWatermark;
+    watermarks.nextBacktick = search.nextCached;
     if (search.found > i + 1) {
       flushPlain(i);
       pushText(target, input.slice(i + 1, search.found), inheritedMarks);
@@ -393,9 +395,9 @@ const tryParseInlineToken = (
       input,
       i + 2,
       "|*",
-      watermarks.noMailchimpCloseAfter
+      watermarks.nextMailchimpClose
     );
-    watermarks.noMailchimpCloseAfter = search.nextWatermark;
+    watermarks.nextMailchimpClose = search.nextCached;
     if (search.found !== -1) {
       return { flushed: false, nextIndex: search.found + 2 };
     }
@@ -407,9 +409,9 @@ const tryParseInlineToken = (
       input,
       i + 2,
       "}}",
-      watermarks.noMergeTagCloseAfter
+      watermarks.nextMergeTagClose
     );
-    watermarks.noMergeTagCloseAfter = search.nextWatermark;
+    watermarks.nextMergeTagClose = search.nextCached;
     if (search.found !== -1) {
       const inner = input.slice(i + 2, search.found);
       if (isMergeTagName(inner)) {
@@ -432,9 +434,9 @@ const tryParseInlineToken = (
       input,
       i + 1,
       "](",
-      watermarks.noLinkEndAfter
+      watermarks.nextLinkEnd
     );
-    watermarks.noLinkEndAfter = search.nextWatermark;
+    watermarks.nextLinkEnd = search.nextCached;
     if (search.found > i + 1) {
       const urlEnd = findClosingParenCached(
         input,
@@ -638,13 +640,35 @@ const splitTableRow = (line: string, normalizeMergeTags = false): string[] => {
   }
   const cells: string[] = [];
   let current = "";
+  let nextMailchimpClose = UNINITIALIZED_NEXT_TOKEN;
+  let nextMustacheClose = UNINITIALIZED_NEXT_TOKEN;
   for (let i = 0; i < trimmed.length; i += 1) {
     const ch = trimmed[i];
     if (normalizeMergeTags && ch === "*" && trimmed[i + 1] === "|") {
-      const close = trimmed.indexOf("|*", i + 2);
-      if (close !== -1) {
-        current += trimmed.slice(i, close + 2);
-        i = close + 1;
+      const search = findCachedTokenEnd(
+        trimmed,
+        i + 2,
+        "|*",
+        nextMailchimpClose
+      );
+      nextMailchimpClose = search.nextCached;
+      if (search.found !== -1) {
+        current += trimmed.slice(i, search.found + 2);
+        i = search.found + 1;
+        continue;
+      }
+    }
+    if (normalizeMergeTags && ch === "{" && trimmed[i + 1] === "{") {
+      const search = findCachedTokenEnd(
+        trimmed,
+        i + 2,
+        "}}",
+        nextMustacheClose
+      );
+      nextMustacheClose = search.nextCached;
+      if (search.found !== -1) {
+        current += trimmed.slice(i, search.found + 2);
+        i = search.found + 1;
         continue;
       }
     }

@@ -93,6 +93,35 @@ const isMarkdownTableDelimiter = (line: string): boolean => {
   return cells.every((cell) => TABLE_DELIM_CELL_PATTERN.test(cell.trim()));
 };
 
+const matchOptionalLinkTitleEnd = (
+  line: string,
+  start: number
+): { readonly closed: boolean; readonly nextIndex: number } => {
+  let titleIdx = start;
+  while (
+    titleIdx < line.length &&
+    (line[titleIdx] === " " || line[titleIdx] === "\t")
+  ) {
+    titleIdx += 1;
+  }
+  const quote = line[titleIdx];
+  if (quote !== '"' && quote !== "'") {
+    return { closed: false, nextIndex: start };
+  }
+  const closeQuote = line.indexOf(quote, titleIdx + 1);
+  if (closeQuote === -1) {
+    return { closed: false, nextIndex: start };
+  }
+  let afterQuote = closeQuote + 1;
+  while (
+    afterQuote < line.length &&
+    (line[afterQuote] === " " || line[afterQuote] === "\t")
+  ) {
+    afterQuote += 1;
+  }
+  return { closed: line[afterQuote] === ")", nextIndex: afterQuote };
+};
+
 const hasMarkdownInlineLink = (line: string): boolean => {
   let pos = 0;
   while (pos < line.length) {
@@ -130,6 +159,13 @@ const hasMarkdownInlineLink = (line: string): boolean => {
         break;
       }
       if (ch === " " || ch === "\t") {
+        if (cursor > urlStart) {
+          const title = matchOptionalLinkTitleEnd(line, cursor + 1);
+          if (title.closed) {
+            return true;
+          }
+          cursor = title.nextIndex;
+        }
         break;
       }
       cursor += 1;

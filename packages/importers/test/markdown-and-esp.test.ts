@@ -826,4 +826,72 @@ describe("preheader invisible padding round-trip", () => {
       roundTripped: "Clean preview text",
     });
   });
+
+  it("handles trailing-closer inline stress inputs, table pipes, titled link detection, and video alt normalization", () => {
+    const start = performance.now();
+    importMarkdown(`${"{{".repeat(30_000)}}} `);
+    importMarkdown(`${"[a".repeat(30_000)}](foo`);
+    importMarkdown(`| a | b |\n| --- | --- |\n| ${"*|x".repeat(20_000)} |`, {
+      normalizeMergeTags: true,
+    });
+    const elapsedMs = performance.now() - start;
+
+    const klaviyoTable = importMarkdown(
+      "| Name | Email |\n| --- | --- |\n| {{ person|lookup:'first_name' }} | a@b.com |",
+      { normalizeMergeTags: true }
+    );
+    const tableBlock = klaviyoTable.document.rows[0]?.columns[0]?.blocks[0];
+    const tableCells =
+      tableBlock?.type === "table"
+        ? tableBlock.props.rows.map((row) => row.map((cell) => cell.text))
+        : [];
+
+    const beefreeVideo = importBeefree(
+      {
+        page: {
+          rows: [
+            {
+              columns: [
+                {
+                  "grid-columns": 12,
+                  modules: [
+                    {
+                      descriptor: {
+                        video: {
+                          href: "https://youtube.com/watch?v=123",
+                          src: "*|THUMB_URL|*",
+                          title: "Watch *|FNAME|*",
+                        },
+                      },
+                      type: "mailup-bee-newsletter-modules-video",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      { normalizeMergeTags: true }
+    );
+    const videoBlock = beefreeVideo.document.rows[0]?.columns[0]?.blocks[0];
+
+    expect({
+      detectedTitledLink: detectImportFormat('[link](https://a.com "title")'),
+      elapsedOk: elapsedMs < 500,
+      tableCells,
+      videoAlt: videoBlock?.type === "video" ? videoBlock.props.alt : undefined,
+      videoThumb:
+        videoBlock?.type === "video" ? videoBlock.props.thumbnail : undefined,
+    }).toStrictEqual({
+      detectedTitledLink: "markdown",
+      elapsedOk: true,
+      tableCells: [
+        ["Name", "Email"],
+        ["{{first_name}}", "a@b.com"],
+      ],
+      videoAlt: "Watch {{first_name}}",
+      videoThumb: "{{thumb_url}}",
+    });
+  });
 });

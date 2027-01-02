@@ -211,6 +211,26 @@ const normalizeHeadingDoc = (
   type: "doc",
 });
 
+const normalizeVideoBlockMergeTags = (
+  block: Extract<Block, { type: "video" }>
+): Block => {
+  if (block.props.url === undefined && block.props.alt === undefined) {
+    return block;
+  }
+  return {
+    ...block,
+    props: {
+      ...block.props,
+      ...(block.props.alt === undefined
+        ? {}
+        : { alt: normalizeEspMergeTagsInText(block.props.alt) }),
+      ...(block.props.url === undefined
+        ? {}
+        : { url: normalizeEspMergeTagsInText(block.props.url) }),
+    },
+  };
+};
+
 const normalizeBlockMergeTags = (block: Block): Block => {
   switch (block.type) {
     case "heading": {
@@ -320,16 +340,7 @@ const normalizeBlockMergeTags = (block: Block): Block => {
       };
     }
     case "video": {
-      if (block.props.url === undefined) {
-        return block;
-      }
-      return {
-        ...block,
-        props: {
-          ...block.props,
-          url: normalizeEspMergeTagsInText(block.props.url),
-        },
-      };
+      return normalizeVideoBlockMergeTags(block);
     }
     default: {
       return block;
