@@ -271,7 +271,7 @@ describe(createFetchAiAdapter, () => {
       .fn<FetchLike>()
       .mockResolvedValue(
         Response.json(
-          { detail: "", title: "Payload Too Large" },
+          { detail: "   ", title: "Payload Too Large" },
           { status: 413 }
         )
       );
@@ -352,12 +352,162 @@ describe(createFetchAiAdapter, () => {
       );
     const emptyAdapter = createFetchAiAdapter("/api/ai", {
       fetch: emptyFetch,
-      parseError: () => "",
+      parseError: () => "   ",
     });
     await expect(emptyAdapter.complete(sampleRequest)).rejects.toMatchObject({
       message: "AI endpoint responded with HTTP 400: Fallback title",
       retryable: false,
       status: 400,
+    });
+  });
+
+  it("cancels unread response streams when parseError handles an error", async () => {
+    const encoder = new TextEncoder();
+    let handledCancelled = false;
+    const handledStream = new ReadableStream<Uint8Array>({
+      cancel() {
+        handledCancelled = true;
+      },
+      start(controller) {
+        controller.enqueue(encoder.encode('{"code":"blocked"}'));
+      },
+    });
+
+    const handledAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: vi
+        .fn<FetchLike>()
+        .mockResolvedValue(new Response(handledStream, { status: 403 })),
+      parseError: () =>
+        new AiAdapterError("Forbidden", { retryable: false, status: 403 }),
+    });
+    await expect(handledAdapter.complete(sampleRequest)).rejects.toMatchObject({
+      message: "Forbidden",
+      retryable: false,
+      status: 403,
+    });
+    expect(handledCancelled).toBe(true);
+
+    const parsedResponse = new Response('{"code":"quota"}', { status: 429 });
+    const parsedStringAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: vi.fn<FetchLike>().mockResolvedValue(parsedResponse),
+      parseError: async (res) => {
+        const body = (await res.json()) as { code: string };
+        return `  Quota: ${body.code}  `;
+      },
+    });
+    await expect(
+      parsedStringAdapter.complete(sampleRequest)
+    ).rejects.toMatchObject({
+      message: "Quota: quota",
+      retryable: true,
+      status: 429,
+    });
+    await expect(
+      parsedResponse.body?.getReader().read()
+    ).resolves.toStrictEqual({
+      done: true,
+      value: undefined,
+    });
+  });
+
+  it("cancels unread clone on fallback and handles parseError exceptions safely", async () => {
+    const encoder = new TextEncoder();
+    let thrownCancelled = false;
+    const thrownStream = new ReadableStream<Uint8Array>({
+      cancel() {
+        thrownCancelled = true;
+      },
+      start(controller) {
+        controller.enqueue(encoder.encode('{"error":"ignored"}'));
+      },
+    });
+
+    let clonedCancelSpy: ReturnType<typeof vi.spyOn> | undefined;
+    const unreadFallbackAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: vi
+        .fn<FetchLike>()
+        .mockResolvedValue(
+          Response.json({ detail: "Unread fallback" }, { status: 422 })
+        ),
+      parseError: (res) => {
+        if (res.body) {
+          clonedCancelSpy = vi.spyOn(res.body, "cancel");
+        }
+      },
+    });
+    await expect(
+      unreadFallbackAdapter.complete(sampleRequest)
+    ).rejects.toMatchObject({
+      message: "AI endpoint responded with HTTP 422: Unread fallback",
+      retryable: false,
+      status: 422,
+    });
+    expect(clonedCancelSpy).toHaveBeenCalledOnce();
+
+    const syntaxFallbackAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: vi
+        .fn<FetchLike>()
+        .mockResolvedValue(
+          new Response("<html>403 Forbidden</html>", { status: 403 })
+        ),
+      parseError: async (res) => {
+        const body = (await res.json()) as { code?: string };
+        return body.code;
+      },
+    });
+    await expect(
+      syntaxFallbackAdapter.complete(sampleRequest)
+    ).rejects.toMatchObject({
+      message:
+        "AI endpoint responded with HTTP 403: <html>403 Forbidden</html>",
+      name: "AiAdapterError",
+      retryable: false,
+      status: 403,
+    });
+
+    const thrownError = new AiAdapterError("Explicit abort", {
+      retryable: false,
+      status: 401,
+    });
+    const thrownAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: vi
+        .fn<FetchLike>()
+        .mockResolvedValue(new Response(thrownStream, { status: 401 })),
+      parseError: () => {
+        throw thrownError;
+      },
+    });
+    await expect(thrownAdapter.complete(sampleRequest)).rejects.toBe(
+      thrownError
+    );
+    expect(thrownCancelled).toBe(true);
+  });
+
+  it("applies parseError and RFC 7807 fallback on stream() failures", async () => {
+    const streamAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: vi
+        .fn<FetchLike>()
+        .mockResolvedValue(
+          Response.json({ detail: "Stream rejected" }, { status: 422 })
+        ),
+      parseError: async (res) => {
+        await res.text();
+      },
+    });
+
+    const consumeStream = async () => {
+      if (!streamAdapter.stream) {
+        throw new Error("Expected stream method");
+      }
+      for await (const _event of streamAdapter.stream(sampleRequest)) {
+        // Expect failure before yielding events.
+      }
+    };
+
+    await expect(consumeStream()).rejects.toMatchObject({
+      message: "AI endpoint responded with HTTP 422: Stream rejected",
+      retryable: false,
+      status: 422,
     });
   });
 

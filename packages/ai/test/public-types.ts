@@ -11,6 +11,7 @@ import type {
 } from "../src/index.js";
 import {
   AI_TASK_KINDS,
+  AiAdapterError,
   applyAcceptedDiffs,
   computeDiffPlan,
   createAiClient,
@@ -62,8 +63,22 @@ const checkPublicSurface = (
 ) => {
   const taskKind: AiTaskKind = AI_TASK_KINDS[0];
   void taskKind;
+  const globalFetch: FetchLike = globalThis.fetch;
+  void globalFetch;
   const adapter: AiAdapter = createFetchAiAdapter("/api/ai", {
     fetch: customFetch,
+    parseError: async (response) => {
+      const text = await response.text();
+      if (response.status === 429) {
+        return text || "Rate limited";
+      }
+      if (response.status === 401) {
+        return new AiAdapterError("Unauthorized", {
+          retryable: false,
+          status: 401,
+        });
+      }
+    },
   });
   const client: MailquiltAiClient = createAiClient(adapter);
   const diffResult = computeDiffPlan(document, []);

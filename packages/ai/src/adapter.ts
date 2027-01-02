@@ -15,7 +15,7 @@ export type AiTaskKind = (typeof AI_TASK_KINDS)[number];
 
 /** Standard `fetch` function signature accepted by `createFetchAiAdapter`. */
 export type FetchLike = (
-  input: RequestInfo | URL,
+  input: string | URL | Request,
   init?: RequestInit
 ) => Promise<Response>;
 
@@ -122,7 +122,13 @@ export interface FetchAiAdapterOptions {
   readonly credentials?: RequestCredentials | undefined;
   /** Custom `fetch` implementation for tests or edge runtimes. */
   readonly fetch?: FetchLike | undefined;
-  /** Optional hook to convert a non-2xx HTTP response into an error message or `AiAdapterError`. */
+  /**
+   * Optional hook to convert a non-2xx HTTP response into an error message or
+   * `AiAdapterError`. Returning `undefined` or an empty/whitespace string, or
+   * throwing a non-`AiAdapterError` (for example `SyntaxError` from
+   * `response.json()` on a plain-text proxy error), falls back to default HTTP
+   * error parsing with status and retryability intact.
+   */
   readonly parseError?:
     | ((
         response: Response
@@ -242,11 +248,15 @@ const readHttpErrorMessage = async (response: Response): Promise<string> => {
         if (typeof parsed.message === "string" && parsed.message.length > 0) {
           return `AI endpoint responded with HTTP ${statusSummary}: ${parsed.message}`;
         }
-        if (typeof parsed.detail === "string" && parsed.detail.length > 0) {
-          return `AI endpoint responded with HTTP ${statusSummary}: ${parsed.detail}`;
+        const detail =
+          typeof parsed.detail === "string" ? parsed.detail.trim() : "";
+        if (detail.length > 0) {
+          return `AI endpoint responded with HTTP ${statusSummary}: ${detail}`;
         }
-        if (typeof parsed.title === "string" && parsed.title.length > 0) {
-          return `AI endpoint responded with HTTP ${statusSummary}: ${parsed.title}`;
+        const title =
+          typeof parsed.title === "string" ? parsed.title.trim() : "";
+        if (title.length > 0) {
+          return `AI endpoint responded with HTTP ${statusSummary}: ${title}`;
         }
       }
     } catch {
@@ -548,13 +558,71 @@ const buildRequestSignal = (
   };
 };
 
+const cancelUnreadBody = async (response: Response): Promise<void> => {
+  if (!response.bodyUsed && response.body && !response.body.locked) {
+    await response.body.cancel().catch(() => {
+      // Ignore cancellation errors on an already closed stream.
+    });
+  }
+};
+
+const resolveHttpError = async (
+  response: Response,
+  parseError: FetchAiAdapterOptions["parseError"]
+): Promise<AiAdapterError> => {
+  if (parseError) {
+    const cloned = response.clone();
+    let customError: string | AiAdapterError | undefined;
+    try {
+      customError = await parseError(cloned);
+    } catch (error) {
+      if (error instanceof AiAdapterError) {
+        await Promise.all([
+          cancelUnreadBody(cloned),
+          cancelUnreadBody(response),
+        ]);
+        return error;
+      }
+      const [message] = await Promise.all([
+        readHttpErrorMessage(response),
+        cancelUnreadBody(cloned),
+      ]);
+      return new AiAdapterError(message, {
+        status: response.status,
+      });
+    }
+    if (customError instanceof AiAdapterError) {
+      await Promise.all([cancelUnreadBody(cloned), cancelUnreadBody(response)]);
+      return customError;
+    }
+    const trimmedError =
+      typeof customError === "string" ? customError.trim() : "";
+    if (trimmedError.length > 0) {
+      await Promise.all([cancelUnreadBody(cloned), cancelUnreadBody(response)]);
+      return new AiAdapterError(trimmedError, {
+        status: response.status,
+      });
+    }
+    const [message] = await Promise.all([
+      readHttpErrorMessage(response),
+      cancelUnreadBody(cloned),
+    ]);
+    return new AiAdapterError(message, {
+      status: response.status,
+    });
+  }
+  return new AiAdapterError(await readHttpErrorMessage(response), {
+    status: response.status,
+  });
+};
+
 /**
  * Creates a lightweight `AiAdapter` backed by `fetch` for a Host app's own
  * JSON or `text/event-stream` SSE proxy endpoint. Never stores or requests
  * provider API keys in browser code.
  *
  * @param url - Endpoint URL (for example `"/api/ai"`).
- * @param options - Optional headers, credentials, custom `fetch`, and `timeoutMs`.
+ * @param options - Optional headers, credentials, custom `fetch`, `parseError`, and `timeoutMs`.
  * @returns An `AiAdapter` supporting both `complete()` and `stream()`.
  * @example
  * ```ts
@@ -600,20 +668,7 @@ export const createFetchAiAdapter = (
       });
 
       if (!response.ok) {
-        if (options.parseError) {
-          const customError = await options.parseError(response.clone());
-          if (customError instanceof AiAdapterError) {
-            throw customError;
-          }
-          if (typeof customError === "string" && customError.length > 0) {
-            throw new AiAdapterError(customError, {
-              status: response.status,
-            });
-          }
-        }
-        throw new AiAdapterError(await readHttpErrorMessage(response), {
-          status: response.status,
-        });
+        throw await resolveHttpError(response, options.parseError);
       }
       return { cleanup, response, signal: requestSignal };
     } catch (error) {
