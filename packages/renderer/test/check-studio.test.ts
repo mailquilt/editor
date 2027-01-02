@@ -1,8 +1,8 @@
 import { createEditor, createHtmlEmail } from "@mailquilt/core";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { checkEmail } from "../src/index.js";
-import type { LinkChecker } from "../src/index.js";
+import type { CheckAbortSignal, LinkChecker } from "../src/index.js";
 import { checkableLinkUrls } from "../src/internal.js";
 import { emailWith } from "./email-with.js";
 
@@ -266,6 +266,55 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
         )
       ).toBe(true);
     });
+
+    it("reports a stricter brand HTML size limit even when HTML also exceeds 102 KB, and keeps Gmail's message at or above 102 KB", async () => {
+      const email = ready({
+        props: {
+          content: {
+            content: [
+              { content: [{ text: "Hi", type: "text" }], type: "paragraph" },
+            ],
+            type: "doc",
+          },
+        },
+        type: "text",
+      });
+      const overGmailHtml = "x".repeat(103 * 1024);
+
+      const stricter = await checkEmail(email, {
+        brand: { maxHtmlKilobytes: 80 },
+        html: overGmailHtml,
+      });
+      expect(
+        stricter
+          .filter((item) => item.code === "html-too-large")
+          .map((item) => item.message)
+      ).toStrictEqual(["The email's HTML is over your brand limit of 80 KB."]);
+
+      const atGmail = await checkEmail(email, {
+        brand: { maxHtmlKilobytes: 102 },
+        html: overGmailHtml,
+      });
+      expect(
+        atGmail
+          .filter((item) => item.code === "html-too-large")
+          .map((item) => item.message)
+      ).toStrictEqual([
+        "The email's HTML is over 102 KB, so Gmail cuts it off and hides the rest behind a link.",
+      ]);
+
+      const looser = await checkEmail(email, {
+        brand: { maxHtmlKilobytes: 150 },
+        html: overGmailHtml,
+      });
+      expect(
+        looser
+          .filter((item) => item.code === "html-too-large")
+          .map((item) => item.message)
+      ).toStrictEqual([
+        "The email's HTML is over 102 KB, so Gmail cuts it off and hides the rest behind a link.",
+      ]);
+    });
   });
 
   describe("Can I email HTML/CSS compatibility advisories", () => {
@@ -483,6 +532,30 @@ describe("checkEmail() — Brand Check, Compatibility, Links & Custom Rules", ()
         })
       ).rejects.toThrow("Cancelled by user");
       expect(checker).not.toHaveBeenCalled();
+    });
+
+    it("types CheckAbortSignal as standard AbortSignal when the runtime provides one", async () => {
+      expectTypeOf<CheckAbortSignal>().toExtend<AbortSignal>();
+      expectTypeOf<AbortSignal>().toExtend<CheckAbortSignal>();
+
+      const email = ready({
+        props: { href: "https://acme.example/ok", label: "Home" },
+        type: "button",
+      });
+      const controller = new AbortController();
+      let received: AbortSignal | undefined;
+      const checker: LinkChecker = (urls, { signal }) => {
+        received = signal;
+        return urls.map((url) => ({ ok: true, status: 200, url }));
+      };
+
+      const problems = await checkEmail(email, {
+        checkLinks: checker,
+        html: "",
+        signal: controller.signal,
+      });
+      expect(problems).toStrictEqual([]);
+      expect(received).toBe(controller.signal);
     });
   });
 

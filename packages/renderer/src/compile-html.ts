@@ -61,6 +61,9 @@ import type { TextCss } from "./text-to-html.js";
 /** Marks a Column that shares its Row, for phone stacking media queries (ADR 0005). */
 const SHARED_COLUMN = "mq-column";
 
+/** Invisible preview padding appended after preheader text to push body text out of inbox snippets. */
+const PREHEADER_PADDING = "&#847;&zwnj;&nbsp;".repeat(40);
+
 /** Marks a Column holding a Block with rounded corners. */
 const ROUNDED_COLUMN = "mq-round";
 
@@ -1917,7 +1920,7 @@ const compileDocument = (
     ? rewriteMergeTagsInString(settings.preheader, effectiveSyntax)
     : undefined;
   const preheaderHtml = preheaderText
-    ? `<div style="display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">${escapeText(preheaderText)}</div>`
+    ? `<div data-mq-preheader="true" style="display:none;font-size:1px;color:#ffffff;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;mso-hide:all;">${escapeText(preheaderText)}${PREHEADER_PADDING}</div>`
     : "";
 
   const head = [

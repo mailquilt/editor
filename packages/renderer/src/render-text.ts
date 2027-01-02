@@ -262,7 +262,11 @@ export const htmlToPlainText = (
   const withoutHead = rawHtml
     .replaceAll(/<head\b[^>]*>[\s\S]*?<\/head>/giu, "")
     .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
-    .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "");
+    .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "")
+    .replaceAll(
+      /<div\b[^>]*\sdata-mq-preheader\s*=\s*(?:"true"|'true'|true)(?=[\s/>])[^>]*>[\s\S]*?<\/div>/giu,
+      ""
+    );
   const sanitized = sanitizeEmailHtml(withoutHead, {
     allowMsoConditionals: false,
   });
