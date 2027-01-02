@@ -56,13 +56,13 @@ mailquilt-editor render emails/welcome.json --social-icons-url https://cdn.examp
 
 Options:
 
-- `-o, --out <path>` — write output to a file instead of `stdout`
-- `--text` — render plain text via `renderText()` instead of HTML
-- `--locale <code>` — render a translation variant from `document.translations[code]`
-- `--syntax <preset|json>` — emit ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom JSON `{"open","close"}`)
-- `--persona <json-or-file>` — evaluate Conditions, Loops, and Merge Tags against a `TestPersona` (or plain key/value object)
-- `--social-icons-url <url>` — base URL for Social Block icons
-- `-h, --help` — show command help
+- `-o, --out <path>`: write output to a file instead of `stdout`
+- `--text`: render plain text via `renderText()` instead of HTML
+- `--locale <code>`: render a translation variant from `document.translations[code]`
+- `--syntax <preset|json>`: emit ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom JSON `{"open","close"}`)
+- `--persona <json-or-file>`: evaluate Conditions, Loops, and Merge Tags against a `TestPersona` (or plain key/value object)
+- `--social-icons-url <url>`: base URL for Social Block icons
+- `-h, --help`: show command help
 
 Pass `-` as the file argument to read email JSON from `stdin`. Exits non-zero with a `stderr` message if the input cannot be read, is invalid JSON, or is refused by `loadDocument()`.
 
@@ -78,20 +78,20 @@ mailquilt-editor check emails/welcome.json --merge-tags merge-tags.json --requir
 
 Options:
 
-- `--merge-tags <json-or-file>` — inline JSON array or path to a JSON file listing Merge Tags (`string` or `{ name, unsubscribe? }`)
-- `--brand <json-or-file>` — `BrandCheckOptions` JSON string or file path
-- `--subject <text>` — email subject line checked for unknown/malformed Merge Tags and Brand disallowed words
-- `--compatibility` — include offline Can I email advisories (`severity: "advisory"`, non-blocking)
-- `--compatibility-clients <csv>` — filter compatibility advisories to comma-separated email clients (enables compatibility checks)
-- `--compatibility-features <csv>` — filter compatibility advisories to comma-separated features (enables compatibility checks)
-- `--locale <code>` — check a specific translation variant
-- `--syntax <preset|json>` — target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom JSON `{"open","close"}`)
-- `--persona <json-or-file>` — evaluate a `TestPersona` (or plain key/value object) before checking
-- `--require-fallbacks` — flag Merge Tags missing fallback text (`missing-merge-tag-fallback`)
-- `--social-icons-url <url>` — base URL for Social Block icons when measuring HTML size
-- `--strict` — fail if the file used an older migrated document format version
-- `--json` — print machine-readable JSON (`{ file, passed, problemCount, advisoryCount?, migratedFrom?, strictFailure?, problems, error? }`)
-- `-h, --help` — show command help
+- `--merge-tags <json-or-file>`: inline JSON array or path to a JSON file listing Merge Tags (`string` or `{ name, unsubscribe? }`)
+- `--brand <json-or-file>`: `BrandCheckOptions` JSON string or file path
+- `--subject <text>`: email subject line checked for unknown/malformed Merge Tags and Brand disallowed words
+- `--compatibility`: include offline Can I email advisories (`severity: "advisory"`, non-blocking)
+- `--compatibility-clients <csv>`: filter compatibility advisories to comma-separated email clients (enables compatibility checks)
+- `--compatibility-features <csv>`: filter compatibility advisories to comma-separated features (enables compatibility checks)
+- `--locale <code>`: check a specific translation variant
+- `--syntax <preset|json>`: target ESP syntax (`handlebars`, `liquid`, `jinja`, `mailchimp`, or custom JSON `{"open","close"}`)
+- `--persona <json-or-file>`: evaluate a `TestPersona` (or plain key/value object) before checking
+- `--require-fallbacks`: flag Merge Tags missing fallback text (`missing-merge-tag-fallback`)
+- `--social-icons-url <url>`: base URL for Social Block icons when measuring HTML size
+- `--strict`: fail if the file used an older migrated document format version
+- `--json`: print machine-readable JSON (`{ file, passed, problemCount, advisoryCount?, migratedFrom?, strictFailure?, problems, error? }`)
+- `-h, --help`: show command help
 
 Pass `-` as the file argument to read email JSON from `stdin`.
 
@@ -107,12 +107,12 @@ mailquilt-editor import legacy.html --no-html-fallback --language en --json
 
 Options:
 
-- `--from <format>` — `auto` (default), `html`, `mjml`, `unlayer`, or `beefree`
-- `-o, --out <path>` — write JSON output to a file instead of `stdout`
-- `--no-html-fallback` — downgrade unrecognized HTML fragments to plain text instead of wrapping them in sanitized HTML Blocks
-- `--language <code>` — set `settings.language` on the imported document
-- `--json` — print `{ ok: true, format, warnings, document }` (or `{ ok: true, format, out, warnings }` when combined with `-o/--out`) as JSON
-- `-h, --help` — show command help
+- `--from <format>`: `auto` (default), `html`, `mjml`, `unlayer`, or `beefree`
+- `-o, --out <path>`: write JSON output to a file instead of `stdout`
+- `--no-html-fallback`: downgrade unrecognized HTML fragments to plain text instead of wrapping them in sanitized HTML Blocks
+- `--language <code>`: set `settings.language` on the imported document
+- `--json`: print `{ ok: true, format, warnings, document }` (or `{ ok: true, format, out, warnings }` when combined with `-o/--out`) as JSON
+- `-h, --help`: show command help
 
 Pass `-` as the file argument to read input from `stdin`.
 
@@ -126,9 +126,9 @@ mailquilt-editor dev ./emails --port 4173 --open
 
 Options:
 
-- `--port <port>` — port on `127.0.0.1` (default: `4173`)
-- `--open` — open the editor URL in your default browser
-- `-h, --help` — show command help
+- `--port <port>`: port on `127.0.0.1` (default: `4173`)
+- `--open`: open the editor URL in your default browser
+- `-h, --help`: show command help
 
 When an external tool or coding agent edits an email JSON file on disk, `mailquilt-editor dev` broadcasts an SSE update so `<mailquilt-shell>` reloads live in your browser; visual edits in the browser save atomically back to disk.
 
@@ -143,9 +143,9 @@ When an external tool or coding agent edits an email JSON file on disk, `mailqui
 
 ## Related packages
 
-- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Format `v7` schemas, Commands, and Operations.
-- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — HTML/plain-text rendering and `checkEmail()`.
-- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Unlayer, Beefree, MJML, and raw HTML importers.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
+- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core): Format `v7` schemas, Commands, and Operations.
+- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer): HTML/plain-text rendering and `checkEmail()`.
+- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers): Unlayer, Beefree, MJML, and raw HTML importers.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor): `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
 
 [Docs](https://editor.mailquilt.com/docs/cli) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

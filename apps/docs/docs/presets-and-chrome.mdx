@@ -120,9 +120,11 @@ In addition to `header-start` and `header-end` in the top bar, `<mailquilt-edito
 
 ## Styling regions with CSS `::part(...)`
 
-Style specific workspace surfaces from your stylesheet using standard CSS Shadow Parts (also forwarded via `exportparts` on `<mailquilt-shell>`):
+Style specific workspace surfaces from your stylesheet using standard CSS Shadow Parts:
 
 `frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, `start-screen`.
+
+On `<mailquilt-shell>`, `frame` is the Shell's own frame, `top-bar` is exported as `header`, and the remaining 10 parts (`workspace` through `start-screen`) are forwarded via `exportparts`. See [Shell](./shell) for the Shell's own parts.
 
 ```css
 mailquilt-editor::part(canvas) {

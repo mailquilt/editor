@@ -1,6 +1,6 @@
 # @mailquilt/ai
 
-Provider-agnostic BYO AI engine for Mailquilt: prompt-to-email drafting, lock-aware validated Command diffs, inline text rewrite, Email style extraction, 1-click Check Problem auto-fix, and multi-language email translation (`translateEmail()`). Zero vendor SDK dependencies, zero API keys in the browser, tree-shakeable (`sideEffects: false`), and platform-neutral.
+Provider-agnostic bring-your-own (BYO) AI engine for Mailquilt Editor: prompt-to-email drafting, lock-aware validated Command diffs, inline text rewrite, Email style extraction, 1-click Check Problem auto-fix, and multi-language email translation (`translateEmail()`). Zero vendor SDK dependencies, zero API keys in the browser, tree-shakeable (`sideEffects: false`), and platform-neutral.
 
 Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
 
@@ -40,7 +40,7 @@ const generated = await ai.generateEmail({
     { name: "unsubscribe_url", unsubscribe: true },
   ],
   onDelta: (chunk) => process.stdout.write(chunk),
-  prompt: "Write a concise welcome email for new Acme Studio signups.",
+  prompt: "Write a concise welcome email for new Loomis Labs signups.",
 });
 
 if (!generated.ok) {
@@ -75,25 +75,25 @@ Return JSON as `{ "text": "<model output>" }` (with optional `model` and `usage:
 
 ## Key exports & capabilities
 
-- **`createAiClient(adapter, options?)`** — Validated client (`maxRetries` defaults to `1`; pass `customBlocks` to include your Custom Blocks in prompts and validation):
-  - `generateEmail()` — Prompt-to-email validated via `loadBlocksDocument()`.
-  - `proposeEdits()` — Chat edits validated as `Command[]` + `AiDiffPlan`, respecting Merge Tags and Row/Block locks.
-  - `rewriteText()` — Inline text rewrites (`shorten`, `expand`, `clearer`, `friendly`, `formal`, `fix-grammar`, `translate`, `custom`) with word diffs.
-  - `extractEmailStyle()` — Extracts a validated `updateEmailStyle` Command and summary from CSS/HTML/brand notes.
-  - `fixProblem()` — Targeted validated fixes for Check Problems (`missing-alt-text`, `vague-link-text`, `missing-preheader`, `missing-language`, `low-contrast`, and `@mailquilt/renderer` `ProblemCode` equivalents).
-  - `translateEmail()` — Translates copy into a Format `v7` locale variant (`document.translations[locale]`), returning a validated `setTranslation` Command with automatic RTL direction detection.
+- **`createAiClient(adapter, options?)`:** Validated client (`maxRetries` defaults to `1`; pass `customBlocks` to include your Custom Blocks in prompts and validation):
+  - `generateEmail()`: Prompt-to-email validated via `loadBlocksDocument()`.
+  - `proposeEdits()`: Chat edits validated as `Command[]` + `AiDiffPlan`, respecting Merge Tags and Row/Block locks.
+  - `rewriteText()`: Inline text rewrites (`shorten`, `expand`, `clearer`, `friendly`, `formal`, `fix-grammar`, `translate`, `custom`) with word diffs.
+  - `extractEmailStyle()`: Extracts a validated `updateEmailStyle` Command and summary from CSS/HTML/brand notes.
+  - `fixProblem()`: Targeted validated fixes for Check Problems (`missing-alt-text`, `vague-link-text`, `missing-preheader`, `missing-language`, `low-contrast`, and `@mailquilt/renderer` `ProblemCode` equivalents).
+  - `translateEmail()`: Translates copy into a Format `v7` locale variant (`document.translations[locale]`), returning a validated `setTranslation` Command with automatic RTL direction detection.
 - **Adapters, errors & diff helpers:** `createFetchAiAdapter()`, `AiAdapterError`, `normalizeProblemCode()`, `computeDiffPlan()`, `applyAcceptedDiffs()`, `computeWordDiff()`, `extractJsonFromText()`, `getCoreSchemaSummary()`, and all `build*Prompt()` builders (`buildGenerateEmailPrompt`, `buildProposeEditsPrompt`, `buildRewriteTextPrompt`, `buildExtractEmailStylePrompt`, `buildFixProblemPrompt`, `buildTranslateEmailPrompt`).
 
 ## Important defaults and gotchas
 
-- **Positional signature:** Call `createAiClient(adapter, options)` — `adapter` is the first argument, not an object property.
+- **Positional signature:** Call `createAiClient(adapter, options)`. `adapter` is the first argument, not an object property.
 - **No fabricated image URLs (`unsafe-url`):** Models cannot invent arbitrary `https://` image URLs; any image URL must appear in the prompt, existing document, or `allowedImageUrls` (Merge Tag URLs like `{{hero_url}}` are always allowed).
 - **Discriminated results, never silent mutations:** Every client method returns `{ ok: true, ... } | AiFailure` (`{ ok: false, code, message, retryable, details? }`) so callers handle `aborted`, `invalid-json`, `validation-failed`, `merge-tags-lost`, and `unsafe-url` explicitly.
 
 ## Related packages
 
-- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Document schemas, Commands, and `createEditor()`.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` (wire `ai` into the editor UI).
-- [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) — Terminal `render`, `check`, `import`, and localhost `dev` commands.
+- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core): Document schemas, Commands, and `createEditor()`.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor): `<mailquilt-editor>` and `<mailquilt-shell>` (wire `ai` into the editor UI).
+- [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli): Terminal `render`, `check`, `import`, and localhost `dev` commands.
 
 [Docs](https://editor.mailquilt.com/docs/ai-assistant) · [AI coding agents](https://editor.mailquilt.com/docs/ai-agents) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

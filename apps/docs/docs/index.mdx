@@ -43,6 +43,14 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 
 ## Add it to your app
 
+```bash
+npm install @mailquilt/editor
+```
+
+```js
+import "@mailquilt/editor"; // registers <mailquilt-editor> and <mailquilt-shell>
+```
+
 - **Any framework, or none:** `@mailquilt/editor` registers the `<mailquilt-editor>` and `<mailquilt-shell>` elements, with TypeScript template types for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`). Load it from a CDN on a page with no build step, as [HTML, no build step](./html) shows, or follow the tested guides for [quick start](./quick-start), [React](./react), [Next.js](./nextjs), [Vue](./vue), [Svelte](./svelte), and [Angular](./angular).
 
 [Packages](./packages) says what every core and optional package is for. To match the editor to your app's colors and font, set its [theme tokens](./theme-tokens).

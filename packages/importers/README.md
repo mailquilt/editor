@@ -66,7 +66,7 @@ const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
 
 ### Convert inline HTML to rich text (`htmlToRichText`, `htmlToHeadingText`)
 
-Convert inline HTML fragments into validated Format `v7` `RichTextDocument` or `RichTextHeadingDocument` values (preserving links, marks, lists, and `{{merge_tag}}` tokens) when building custom editors:
+Parse inline HTML fragments into validated Format `v7` `RichTextDocument` or `RichTextHeadingDocument` values (preserving links, marks, lists, and `{{merge_tag}}` tokens) when building custom editors:
 
 ```ts
 import { htmlToHeadingText, htmlToRichText } from "@mailquilt/importers";
@@ -100,13 +100,13 @@ export function EmailStudio() {
 
 Every importer returns `ImportResult`: `{ document: BlocksDocument, format: ImportFormat, warnings: ImportWarning[] }`. Each warning has a plain-English `message`, optional `path`, and a `code` (`ImportWarningCode`):
 
-- `dropped-attribute` — Unsupported CSS or HTML attribute omitted.
-- `dropped-element` — Unsupported markup tag omitted.
-- `html-fallback` — Unmappable fragment preserved inside a sanitized HTML Block (when `allowHtmlFallback` is `true`).
-- `lossy-layout` — Nested or non-preset table geometry approximated onto Mailquilt's 1–4 Column grid.
-- `stripped-script` — `<script>` or unsafe executable markup removed.
-- `unknown-block` — Unrecognized Unlayer/Beefree block type skipped or converted.
-- `unsupported-feature` — Feature outside Mailquilt's Format `v7` model (such as AMP or forms).
+- `dropped-attribute`: Unsupported CSS or HTML attribute omitted.
+- `dropped-element`: Unsupported markup tag omitted.
+- `html-fallback`: Unmappable fragment preserved inside a sanitized HTML Block (when `allowHtmlFallback` is `true`).
+- `lossy-layout`: Nested or non-preset table geometry approximated onto Mailquilt's 1–4 Column grid.
+- `stripped-script`: `<script>` or unsafe executable markup removed.
+- `unknown-block`: Unrecognized Unlayer/Beefree block type skipped or converted.
+- `unsupported-feature`: Feature outside Mailquilt's Format `v7` model (such as AMP or forms).
 
 ## Important defaults and gotchas
 
@@ -115,9 +115,9 @@ Every importer returns `ImportResult`: `{ document: BlocksDocument, format: Impo
 
 ## Related packages
 
-- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — Format `v7` document schemas and validation.
-- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render imported documents to HTML and plain text.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` (visual editor & Full HTML mode).
-- [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) — `mailquilt-editor import` terminal command.
+- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core): Format `v7` document schemas and validation.
+- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer): Render imported documents to HTML and plain text.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor): `<mailquilt-editor>` and `<mailquilt-shell>` (visual editor & Full HTML mode).
+- [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli): `mailquilt-editor import` terminal command.
 
 [Docs](https://editor.mailquilt.com/docs/importers) · [Full HTML mode](https://editor.mailquilt.com/docs/html-mode) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

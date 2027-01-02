@@ -21,7 +21,7 @@ const facts = [
   },
   {
     name: "Bundle",
-    value: `${kilobytes(size.editor)} gz editor · +${kilobytes(size.renderer)} gz HTML compiler`,
+    value: `${kilobytes(size.editor)} gz editor, +${kilobytes(size.renderer)} gz compiler`,
   },
   {
     name: "Inboxes",
@@ -69,9 +69,9 @@ const themes = [
       <div>
         <p class="site-lead">
           Drop <code>&lt;mailquilt-editor&gt;</code> into React, Vue, Angular,
-          Svelte, or plain HTML. Its built-in direct compiler (+
+          Svelte, or plain HTML. Its direct compiler (+
           {kilobytes(size.renderer)} gz lazy) outputs client-tested email HTML
-          without MJML — WCAG 2.2 AA accessible, white-label, and yours to own.
+          without MJML. White-label and WCAG 2.2 AA accessible.
         </p>
         <div class="site-actions">
           <a
@@ -111,7 +111,7 @@ const themes = [
       </a>
       <div class="home-editor" data-home-editor>
         <img
-          alt="The Mailquilt editor. An email sits on the canvas, with the top bar, the floating left rail beside it, and the Inspector next to it."
+          alt="Mailquilt Editor. An email sits on the canvas, with the top bar, the floating left rail beside it, and the Inspector next to it."
           decoding="async"
           height="1202"
           sizes="(min-width: 81rem) 71rem, 100vw"

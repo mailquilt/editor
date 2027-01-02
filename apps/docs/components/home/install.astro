@@ -50,7 +50,7 @@ const examples = await Promise.all(
 <section class="site-section">
   <div class="site-wrap site-split">
     <div>
-      <h2 class="site-h2">One Web Component. Tested across 6 setups.</h2>
+      <h2 class="site-h2">One Web Component. Tested in 6 CI setups.</h2>
       <p>
         Set <code>value</code> to open an email, listen for{" "}
         <code>mq-change</code> to save it (echoing back the latest document
@@ -89,9 +89,10 @@ const examples = await Promise.all(
         </a>{" "}
         guides in the{" "}
         <a class="site-link" href={withBase("/docs")}>
-          Mailquilt documentation
+          Mailquilt Editor documentation
         </a>
-        . CI installs packed tarballs into fresh projects for every setup and
+        . CI installs packed tarballs into 6 fresh projects (plain JS, CDN,
+        React, Vue, Svelte, and Angular; Next.js shares the React build) and
         tests them in Playwright.
       </p>
     </div>

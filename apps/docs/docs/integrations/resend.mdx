@@ -2,7 +2,7 @@
 title: Send with Resend
 description: Render Mailquilt Format v7 JSON to HTML and plain text with @mailquilt/renderer, fill Merge Tags safely, run checkEmail(), and send through Resend.
 seo:
-  title: "Send Mailquilt email HTML with Resend"
+  title: "Send Mailquilt Editor HTML with Resend"
 ---
 
 Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text on Node 22+, fill Merge Tags on your server, and send through the official `resend` SDK.
@@ -92,7 +92,7 @@ When `compatibility: true` is enabled, offline Can I email advisories carry `sev
 
 ## Resend stored templates and `mergeTagSyntax`
 
-[Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces (`{{{NAME}}}`) instead of Mailquilt's default double-brace syntax (`{{name}}`). You have three options depending on whether you fill tags yourself or store the compiled HTML in Resend:
+Resend uses triple braces (`{{{NAME}}}`) in its [stored templates](https://resend.com/docs/dashboard/templates/introduction), rather than Mailquilt's default double-brace syntax (`{{name}}`). You have three options depending on whether you fill tags yourself or store the compiled HTML in Resend:
 
 1. **Fill on your server (recommended):** Keep default `{{name}}` syntax and fill tags with `fillMergeTags()` and `fillTextMergeTags()` as shown above. This guarantees HTML escaping and supports Mailquilt's structured Display Conditions and repeating Loops via `renderEmail(email, { persona })`.
 2. **Substitute per-recipient values directly in `renderEmail()`:** Pass `persona` (evaluates Conditions, Loops, and Merge Tag fallbacks) or `sampleValues` (substitutes known `{{name}}` tags with HTML escaping, leaving unknown tags intact):
