@@ -130,6 +130,7 @@ interface MappedText {
   readonly rawStart: number[];
   readonly rawEnd: number[];
   readonly escaped?: boolean[];
+  readonly lineBreakBefore?: boolean[];
 }
 
 const pushMapped = (
@@ -164,21 +165,27 @@ const parseNumericEntityAt = (
     pos += 1;
   }
   const digitsStart = pos;
-  const maxDigits = Math.min(len, digitsStart + 16);
-  while (pos < maxDigits) {
+  let sigStart = -1;
+  while (pos < len) {
     const code = codeAt(input, pos);
     if (!(isHex ? isAsciiHexCode(code) : isAsciiDigitCode(code))) {
       break;
+    }
+    if (sigStart === -1 && code !== 48) {
+      sigStart = pos;
     }
     pos += 1;
   }
   if (pos === digitsStart) {
     return undefined;
   }
-  const codePoint = Number.parseInt(
-    input.slice(digitsStart, pos),
-    isHex ? 16 : 10
-  );
+  const sigLen = sigStart === -1 ? 0 : pos - sigStart;
+  let codePoint = 0;
+  if (sigLen > 8) {
+    codePoint = 0x11_00_00;
+  } else if (sigLen > 0) {
+    codePoint = Number.parseInt(input.slice(sigStart, pos), isHex ? 16 : 10);
+  }
   const hasSemi = codeAt(input, pos) === 59;
   const decoded =
     codePoint > 0 && codePoint <= 0x10_ff_ff
@@ -286,24 +293,82 @@ const decodeHtmlEntitiesWithSpans = (
   return { rawEnd, rawStart, text: chars.join("") };
 };
 
+const isCssNewlineCode = (code: number): boolean =>
+  code === 10 || code === 13 || code === 12;
+
+const isSingleAsciiControl = (value: string): boolean =>
+  value.length === 1 && isAsciiControlCode(codeAt(value, 0));
+
+const decodeCssEscapeAt = (
+  input: string,
+  pos: number,
+  inQuote: 0 | 34 | 39
+): { decoded: string; escLast: number; nextPos: number } => {
+  const len = input.length;
+  let cursor = pos + 1;
+  let hexEnd = cursor;
+  const maxHex = Math.min(len, cursor + 6);
+  while (hexEnd < maxHex && isAsciiHexCode(codeAt(input, hexEnd))) {
+    hexEnd += 1;
+  }
+  if (hexEnd > cursor) {
+    const codePoint = Number.parseInt(input.slice(cursor, hexEnd), 16);
+    cursor = hexEnd;
+    const wsCode = codeAt(input, cursor);
+    if (wsCode === 13 && codeAt(input, cursor + 1) === 10) {
+      cursor += 2;
+    } else if (isAsciiWhitespaceCode(wsCode)) {
+      cursor += 1;
+    }
+    const decoded =
+      codePoint > 0 && codePoint <= 0x10_ff_ff
+        ? String.fromCodePoint(codePoint)
+        : "";
+    return {
+      decoded: isSingleAsciiControl(decoded) ? "" : decoded,
+      escLast: cursor - 1,
+      nextPos: cursor,
+    };
+  }
+  const nextCode = codeAt(input, cursor);
+  if (inQuote !== 0 && isCssNewlineCode(nextCode)) {
+    const step = nextCode === 13 && codeAt(input, cursor + 1) === 10 ? 2 : 1;
+    return { decoded: "", escLast: cursor + step - 1, nextPos: cursor + step };
+  }
+  const decoded = input[cursor] as string;
+  return {
+    decoded: isSingleAsciiControl(decoded) ? "" : decoded,
+    escLast: cursor,
+    nextPos: cursor + 1,
+  };
+};
+
 const normalizeCssWithSpans = (mapped: MappedText): MappedText => {
   const { rawEnd: srcEnd, rawStart: srcStart, text: input } = mapped;
   const chars: string[] = [];
   const rawStart: number[] = [];
   const rawEnd: number[] = [];
   const escaped: boolean[] = [];
+  const lineBreakBefore: boolean[] = [];
   const len = input.length;
   let pos = 0;
+  let inQuote: 0 | 34 | 39 = 0;
+  let pendingLineBreak = false;
 
   while (pos < len) {
     const code = codeAt(input, pos);
     // Strip ASCII control characters to match CSS sanitizer normalization.
+    // Per CSS Syntax Level 3 §4.3.5, unescaped newlines terminate strings.
     if (isAsciiControlCode(code)) {
+      if (isCssNewlineCode(code)) {
+        inQuote = 0;
+        pendingLineBreak = true;
+      }
       pos += 1;
       continue;
     }
-    // Strip CSS comments /* ... */.
-    if (code === 47 && codeAt(input, pos + 1) === 42) {
+    // Strip CSS comments /* ... */ only outside quoted strings.
+    if (inQuote === 0 && code === 47 && codeAt(input, pos + 1) === 42) {
       const close = input.indexOf("*/", pos + 2);
       if (close === -1) {
         break;
@@ -312,59 +377,46 @@ const normalizeCssWithSpans = (mapped: MappedText): MappedText => {
       continue;
     }
     // Decode CSS backslash escapes while preserving `escaped` so quote matching
-    // inside url("...") never breaks on escaped quotes or backslashes.
+    // inside url("...") and strings never breaks on escaped quotes or backslashes.
     if (code === 92 && pos + 1 < len) {
-      const escStart = srcStart[pos] as number;
-      let cursor = pos + 1;
-      let hexEnd = cursor;
-      const maxHex = Math.min(len, cursor + 6);
-      while (hexEnd < maxHex && isAsciiHexCode(codeAt(input, hexEnd))) {
-        hexEnd += 1;
-      }
-      let decoded: string;
-      let escLast: number;
-      if (hexEnd > cursor) {
-        const codePoint = Number.parseInt(input.slice(cursor, hexEnd), 16);
-        cursor = hexEnd;
-        if (isAsciiWhitespaceCode(codeAt(input, cursor))) {
-          cursor += 1;
-        }
-        decoded =
-          codePoint > 0 && codePoint <= 0x10_ff_ff
-            ? String.fromCodePoint(codePoint)
-            : "";
-        escLast = cursor - 1;
-      } else {
-        decoded = input[cursor] as string;
-        escLast = cursor;
-        cursor += 1;
-      }
-      if (
-        decoded.length > 0 &&
-        !(decoded.length === 1 && isAsciiControlCode(codeAt(decoded, 0)))
-      ) {
+      const esc = decodeCssEscapeAt(input, pos, inQuote);
+      if (esc.decoded.length > 0) {
+        const prevLen = chars.length;
         pushMapped(
           chars,
           rawStart,
           rawEnd,
-          decoded,
-          escStart,
-          srcEnd[escLast] as number,
+          esc.decoded,
+          srcStart[pos] as number,
+          srcEnd[esc.escLast] as number,
           escaped,
           true
         );
+        for (let i = prevLen; i < chars.length; i += 1) {
+          lineBreakBefore.push(i === prevLen && pendingLineBreak);
+        }
+        pendingLineBreak = false;
       }
-      pos = cursor;
+      pos = esc.nextPos;
       continue;
+    }
+    if (code === 34 || code === 39) {
+      if (inQuote === 0) {
+        inQuote = code;
+      } else if (inQuote === code) {
+        inQuote = 0;
+      }
     }
     chars.push(input[pos] as string);
     rawStart.push(srcStart[pos] as number);
     rawEnd.push(srcEnd[pos] as number);
     escaped.push(false);
+    lineBreakBefore.push(pendingLineBreak);
+    pendingLineBreak = false;
     pos += 1;
   }
 
-  return { escaped, rawEnd, rawStart, text: chars.join("") };
+  return { escaped, lineBreakBefore, rawEnd, rawStart, text: chars.join("") };
 };
 
 interface CssUrlSpan {
@@ -384,6 +436,7 @@ const isUnescapedChar = (
 const readCssUrlToken = (
   css: string,
   escaped: readonly boolean[],
+  lineBreakBefore: readonly boolean[],
   start: number
 ): { closeIndex: number; closed: boolean; rawUrl: string } => {
   const len = css.length;
@@ -394,7 +447,13 @@ const readCssUrlToken = (
   const code = codeAt(css, pos);
   if ((code === 34 || code === 39) && !escaped[pos]) {
     let endQuote = pos + 1;
-    while (endQuote < len && !isUnescapedChar(css, escaped, endQuote, code)) {
+    while (endQuote < len) {
+      if (lineBreakBefore[endQuote]) {
+        return { closeIndex: endQuote, closed: false, rawUrl: "" };
+      }
+      if (isUnescapedChar(css, escaped, endQuote, code)) {
+        break;
+      }
       endQuote += 1;
     }
     if (endQuote >= len) {
@@ -431,10 +490,31 @@ const readCssUrlToken = (
   };
 };
 
+const skipCssQuotedString = (
+  css: string,
+  escaped: readonly boolean[],
+  lineBreakBefore: readonly boolean[],
+  start: number,
+  quoteCode: number
+): number => {
+  let pos = start + 1;
+  while (pos < css.length) {
+    if (lineBreakBefore[pos]) {
+      return pos;
+    }
+    if (isUnescapedChar(css, escaped, pos, quoteCode)) {
+      return pos + 1;
+    }
+    pos += 1;
+  }
+  return pos;
+};
+
 const scanCssUrlSpans = (mapped: MappedText): CssUrlSpan[] => {
   const norm = normalizeCssWithSpans(mapped);
   const { text: css, rawStart, rawEnd } = norm;
   const escaped = norm.escaped ?? [];
+  const lineBreakBefore = norm.lineBreakBefore ?? [];
   const spans: CssUrlSpan[] = [];
   const len = css.length;
   let pos = 0;
@@ -442,13 +522,10 @@ const scanCssUrlSpans = (mapped: MappedText): CssUrlSpan[] => {
   while (pos < len) {
     const code = codeAt(css, pos);
     // Skip quoted CSS strings outside url(...) so literal "url(" inside font-family
-    // or content values cannot swallow real url(...) calls that follow.
+    // or content values cannot swallow real url(...) calls that follow. Unescaped
+    // newlines terminate strings per CSS Syntax Level 3 §4.3.5.
     if ((code === 34 || code === 39) && !escaped[pos]) {
-      pos += 1;
-      while (pos < len && !isUnescapedChar(css, escaped, pos, code)) {
-        pos += 1;
-      }
-      pos += 1;
+      pos = skipCssQuotedString(css, escaped, lineBreakBefore, pos, code);
       continue;
     }
     if (
@@ -464,6 +541,7 @@ const scanCssUrlSpans = (mapped: MappedText): CssUrlSpan[] => {
         const { closeIndex, closed, rawUrl } = readCssUrlToken(
           css,
           escaped,
+          lineBreakBefore,
           afterUrl + 1
         );
         const trimmed = rawUrl.trim();
@@ -607,7 +685,10 @@ const findClosingRawTag = (
 
 const skipComment = (html: string, start: number): number => {
   // Unwrap MSO conditional comment openers (`<!--[if ...]>`) so inner markup is scanned.
-  if (asciiStartsWithAt(html, start + 4, "[if ")) {
+  if (
+    asciiStartsWithAt(html, start + 4, "[if") &&
+    isAsciiWhitespaceCode(codeAt(html, start + 7))
+  ) {
     const openerEnd = html.indexOf(">", start + 8);
     return openerEnd === -1 ? html.length : openerEnd + 1;
   }
@@ -617,23 +698,27 @@ const skipComment = (html: string, start: number): number => {
   if (html.startsWith("<!--->", start)) {
     return start + 6;
   }
-  const closeNormal = html.indexOf("-->", start + 4);
-  const closeBang = html.indexOf("--!>", start + 4);
-  if (closeNormal === -1 && closeBang === -1) {
-    return html.length;
+  let cursor = start + 4;
+  while (cursor < html.length) {
+    const dashes = html.indexOf("--", cursor);
+    if (dashes === -1) {
+      return html.length;
+    }
+    if (codeAt(html, dashes + 2) === 62) {
+      return dashes + 3;
+    }
+    if (codeAt(html, dashes + 2) === 33 && codeAt(html, dashes + 3) === 62) {
+      return dashes + 4;
+    }
+    cursor = dashes + 1;
   }
-  if (closeNormal === -1) {
-    return closeBang + 4;
-  }
-  if (closeBang === -1) {
-    return closeNormal + 3;
-  }
-  return closeBang < closeNormal ? closeBang + 4 : closeNormal + 3;
+  return html.length;
 };
 
 interface ScanHtmlCallbacks {
   readonly onUrlAttr?: (info: {
     readonly attrLeadStart: number;
+    readonly nameStart: number;
     readonly attrEnd: number;
     readonly valStart: number;
     readonly valEnd: number;
@@ -668,6 +753,7 @@ const emitScannedAttribute = (
           attrLeadStart < nameStart && codeAt(html, attrLeadStart) !== 47
             ? attrLeadStart
             : nameStart,
+        nameStart,
         quote,
         url: decoded,
         valEnd,
@@ -805,7 +891,10 @@ const scanHtml = (html: string, callbacks: ScanHtmlCallbacks): void => {
         tagName,
         tagName === "script" ? {} : callbacks
       );
-      pos = scanRawTagBody(html, bodyStart, tagName, callbacks);
+      pos =
+        bodyStart < html.length && codeAt(html, bodyStart - 1) === 62
+          ? scanRawTagBody(html, bodyStart, tagName, callbacks)
+          : bodyStart;
       continue;
     }
     pos = scanTagAttributes(html, nameEnd, tagName, callbacks);
@@ -888,15 +977,21 @@ const rewriteHtmlAssetUrls = (html: string, mapper: AssetUrlMapper): string => {
         return;
       }
       if (quote === undefined) {
-        const inner = styleReplacements.map((item) => ({
-          end: item.end - valStart,
-          replacement: item.replacement,
-          start: item.start - valStart,
-        }));
-        const rewritten = applyReplacements(
-          html.slice(valStart, valEnd),
-          inner
-        );
+        const rawStyle = html.slice(valStart, valEnd);
+        let rewritten = "";
+        let cursor = 0;
+        for (const item of styleReplacements) {
+          const start = item.start - valStart;
+          const end = item.end - valStart;
+          if (start < cursor) {
+            continue;
+          }
+          rewritten +=
+            rawStyle.slice(cursor, start).replaceAll('"', "&quot;") +
+            item.replacement;
+          cursor = end;
+        }
+        rewritten += rawStyle.slice(cursor).replaceAll('"', "&quot;");
         replacements.push({
           end: valEnd,
           replacement: `"${rewritten}"`,
@@ -928,15 +1023,30 @@ const rewriteHtmlAssetUrls = (html: string, mapper: AssetUrlMapper): string => {
         });
       }
     },
-    onUrlAttr: ({ attrEnd, attrLeadStart, quote, url, valEnd, valStart }) => {
+    onUrlAttr: ({
+      attrEnd,
+      attrLeadStart,
+      nameStart,
+      quote,
+      url,
+      valEnd,
+      valStart,
+    }) => {
       const mapped = mapper(url);
       if (mapped === undefined) {
         return;
       }
       if (mapped === null || mapped === "") {
+        const nextCode = codeAt(html, attrEnd);
+        const needsSeparator =
+          attrLeadStart < nameStart &&
+          nextCode !== -1 &&
+          !isAsciiWhitespaceCode(nextCode) &&
+          nextCode !== 62 &&
+          nextCode !== 47;
         replacements.push({
           end: attrEnd,
-          replacement: "",
+          replacement: needsSeparator ? " " : "",
           start: attrLeadStart,
         });
         return;
@@ -965,7 +1075,11 @@ const addNonEmptyUrl = (
   ordered: string[],
   value: unknown
 ): void => {
-  if (typeof value === "string" && value.length > 0 && !seen.has(value)) {
+  if (
+    typeof value === "string" &&
+    value.trim().length > 0 &&
+    !seen.has(value)
+  ) {
     seen.add(value);
     ordered.push(value);
   }
@@ -1060,7 +1174,7 @@ const rewriteBackgroundImage = (
   mapper: AssetUrlMapper
 ): void => {
   const bg = props.backgroundImage;
-  if (!bg || bg.url.length === 0) {
+  if (!bg || bg.url.trim().length === 0) {
     return;
   }
   const mapped = mapper(bg.url);
@@ -1080,7 +1194,10 @@ const rewriteVideoUrls = (
 ): void => {
   const { props } = block;
   let removedThumbnail = false;
-  if (typeof props.thumbnail === "string" && props.thumbnail.length > 0) {
+  if (
+    typeof props.thumbnail === "string" &&
+    props.thumbnail.trim().length > 0
+  ) {
     const mapped = mapper(props.thumbnail);
     if (mapped === null || mapped === "") {
       delete props.thumbnail;
@@ -1098,7 +1215,7 @@ const rewriteVideoUrls = (
   }
   if (
     typeof props.playThumbnail === "string" &&
-    props.playThumbnail.length > 0
+    props.playThumbnail.trim().length > 0
   ) {
     const mapped = mapper(props.playThumbnail);
     if (mapped === null || mapped === "") {
@@ -1116,7 +1233,10 @@ const rewriteBlockAssetUrls = (
 ): void => {
   switch (block.type) {
     case "image": {
-      if (typeof block.props.src === "string" && block.props.src.length > 0) {
+      if (
+        typeof block.props.src === "string" &&
+        block.props.src.trim().length > 0
+      ) {
         const mapped = mapper(block.props.src);
         if (mapped === null || mapped === "") {
           delete block.props.src;
@@ -1148,7 +1268,7 @@ const rewriteBlockAssetUrls = (
           continue;
         }
         const current = dataMap.get(field.key);
-        if (typeof current !== "string" || current.length === 0) {
+        if (typeof current !== "string" || current.trim().length === 0) {
           continue;
         }
         const mapped = mapper(current);

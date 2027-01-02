@@ -17,6 +17,7 @@ import {
   richText,
 } from "../src/index.js";
 import type { BlocksDocument, Row } from "../src/index.js";
+import { scanHtmlAssetUrls } from "../src/internal.js";
 
 const withRows = (
   rows: Row[],
@@ -788,5 +789,186 @@ describe("schema-aware asset URL helpers", () => {
       roundTrippedUrls: ["https://cdn.new/a\"b'c?x=1&y=2</style>"],
     });
     expect(elapsedMs).toBeLessThan(200);
+  });
+
+  it("escapes literal double quotes when rewriting unquoted style attributes", () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<img style=font-family:"Arial";background:url(https://old.example/a.png) src=x>',
+        '<img style=a:"onerror=alert(1)"x;background:url(https://old.example/a.png) src=x>',
+      ].join("\n"),
+    });
+    const rewritten = rewriteAssetUrls(doc, (url) =>
+      url === "https://old.example/a.png" ? "https://cdn.new/a.png" : undefined
+    );
+    expect(rewritten.html).toBe(
+      [
+        '<img style="font-family:&quot;Arial&quot;;background:url(&quot;https://cdn.new/a.png&quot;)" src=x>',
+        '<img style="a:&quot;onerror=alert(1)&quot;x;background:url(&quot;https://cdn.new/a.png&quot;)" src=x>',
+      ].join("\n")
+    );
+  });
+
+  it("scans repeated HTML comments in linear time", () => {
+    const startMs = performance.now();
+    const urls = scanHtmlAssetUrls("<!--x-->".repeat(20_000));
+    const elapsedMs = performance.now() - startMs;
+    expect(urls).toStrictEqual([]);
+    expect(elapsedMs).toBeLessThan(200);
+  });
+
+  it("preserves an attribute separator when removing src or background adjacent to another attribute", () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<table background="https://old.example/bg.png"cellpadding="0"></table>',
+        '<img src="https://old.example/a.png"alt="Logo">',
+        '<img  /src="https://old.example/a.png"alt="Logo">',
+        '<img src="https://old.example/a.png" alt="Logo">',
+        '<img src="https://old.example/a.png"/>',
+      ].join("\n"),
+    });
+    const stripped = rewriteAssetUrls(doc, () => null);
+    expect(stripped.html).toBe(
+      [
+        '<table cellpadding="0"></table>',
+        '<img alt="Logo">',
+        '<img alt="Logo">',
+        '<img alt="Logo">',
+        "<img/>",
+      ].join("\n")
+    );
+  });
+
+  it("ignores comment markers inside CSS strings and terminates unclosed CSS quotes at unescaped newlines", () => {
+    const cases = [
+      {
+        html: '<style>.a { content: "/*"; } .b { background-image: url(https://cdn.example/hero.png); }</style>',
+        url: "https://cdn.example/hero.png",
+      },
+      {
+        html: '<style>.a { background-image: url("https://cdn.example/a/*b*/c.png"); }</style>',
+        url: "https://cdn.example/a/*b*/c.png",
+      },
+      {
+        html: `<div style="background-image: url('https://cdn.example/a/*b/c.png')"></div>`,
+        url: "https://cdn.example/a/*b/c.png",
+      },
+      {
+        html: '<style>\n.a { content: "unclosed\n}\n.b { background-image: url(https://cdn.example/hero.png); }\n</style>',
+        url: "https://cdn.example/hero.png",
+      },
+    ];
+    for (const item of cases) {
+      const doc = createHtmlEmail({ html: item.html });
+      expect(collectAssetUrls(doc)).toStrictEqual([item.url]);
+      const rewritten = rewriteAssetUrls(doc, (url) =>
+        url.replace("https://cdn.example/", "https://cdn.new/")
+      );
+      expect(collectAssetUrls(rewritten)).toStrictEqual([
+        item.url.replace("https://cdn.example/", "https://cdn.new/"),
+      ]);
+    }
+  });
+
+  it("preserves CSS string quote state across escaped quotes, backslashes, and line continuations", () => {
+    const doc = createHtmlEmail({
+      html: '<style>.a { content: "a\\"/*\\\n*/"; } .b { background-image: url(https://cdn.example/esc.png); } .c { content: "z\\\\"; } .d { background-image: url(https://cdn.example/bs.png); }</style>',
+    });
+    expect(collectAssetUrls(doc)).toStrictEqual([
+      "https://cdn.example/esc.png",
+      "https://cdn.example/bs.png",
+    ]);
+  });
+
+  it("does not treat aborted script or style tags as raw text bodies", () => {
+    const doc = createHtmlEmail({
+      html: '<script<img src="https://cdn.example/a.png"><style<img src="https://cdn.example/b.png">',
+    });
+    expect(collectAssetUrls(doc)).toStrictEqual([
+      "https://cdn.example/a.png",
+      "https://cdn.example/b.png",
+    ]);
+    const rewritten = rewriteAssetUrls(doc, (url) =>
+      url.replace("https://cdn.example/", "https://cdn.new/")
+    );
+    expect(collectAssetUrls(rewritten)).toStrictEqual([
+      "https://cdn.new/a.png",
+      "https://cdn.new/b.png",
+    ]);
+  });
+
+  it("scans MSO conditional comments with tab or newline after if", () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<!--[if\tmso]><img src="https://cdn.example/mso-tab.png"><![endif]-->',
+        '<!--[if\nmso]><img src="https://cdn.example/mso-nl.png"><![endif]-->',
+      ].join("\n"),
+    });
+    expect(collectAssetUrls(doc)).toStrictEqual([
+      "https://cdn.example/mso-tab.png",
+      "https://cdn.example/mso-nl.png",
+    ]);
+  });
+
+  it("decodes zero-padded numeric HTML entities past 16 digits", () => {
+    const doc = createHtmlEmail({
+      html: '<img src="&#00000000000000000104;ttps://cdn.example/a.png">',
+    });
+    expect(collectAssetUrls(doc)).toStrictEqual(["https://cdn.example/a.png"]);
+    const rewritten = rewriteAssetUrls(doc, (url) =>
+      url.replace("https://cdn.example/", "https://cdn.new/")
+    );
+    expect(rewritten.html).toBe('<img src="https://cdn.new/a.png">');
+  });
+
+  it("skips whitespace-only image fields across blocks and custom blocks", () => {
+    const card = defineCustomBlock({
+      defaults: { photo: "" },
+      fields: [{ key: "photo", label: "Photo", type: "image" }],
+      label: "Card",
+      renderHtml: () => "<p>Card</p>",
+      type: "card",
+    });
+    const doc = withRows([
+      {
+        columns: [
+          {
+            blocks: [
+              { id: "i1", props: { src: "   " }, type: "image" },
+              {
+                id: "v1",
+                props: {
+                  playThumbnail: "\t",
+                  thumbnail: "  ",
+                  url: "https://example.com/v",
+                },
+                type: "video",
+              },
+              {
+                id: "c1",
+                props: { customType: "card", data: { photo: "   " } },
+                type: "custom",
+              },
+            ],
+            id: "col1",
+            props: { backgroundImage: { url: "  " } },
+            width: 100,
+          },
+        ],
+        id: "row1",
+        props: { backgroundImage: { url: "\n" } },
+      },
+    ]);
+    const seen: string[] = [];
+    expect(collectAssetUrls(doc, { customBlocks: [card] })).toStrictEqual([]);
+    rewriteAssetUrls(
+      doc,
+      (url) => {
+        seen.push(url);
+        return "https://cdn.new/unexpected.png";
+      },
+      { customBlocks: [card] }
+    );
+    expect(seen).toStrictEqual([]);
   });
 });
