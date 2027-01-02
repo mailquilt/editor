@@ -151,7 +151,7 @@ const jsonSchema: AstroIntegration = {
 };
 
 /**
- * Emits static JSON, HTML, and preview HTML files for every Starter email and
+ * Emits static JSON, HTML, and `.preview.txt` files for every Starter email and
  * Saved Row in @mailquilt/templates so /templates stays lightweight and scales
  * to any number of templates without bloating the page HTML.
  */

@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { globSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { promisify } from "node:util";
 
 import { starterEmail as fromJavaScript } from "../docs/_quick-start/starter-email.js";
 import { starterEmail as fromTypeScript } from "../docs/_quick-start/starter-email.ts";
@@ -17,6 +21,8 @@ import {
   buildIndexNowPayloads,
   DEFAULT_SITE_URL,
   extractSitemapUrls,
+  INDEXNOW_WAIT_ATTEMPTS,
+  INDEXNOW_WAIT_INTERVAL_MS,
   parseIndexNowKey,
 } from "../site/indexnow.ts";
 import { pageLastModified, pagePublished } from "../site/last-modified.ts";
@@ -387,6 +393,28 @@ describe("docs site Node checks", () => {
       "https://editor.mailquilt.com/compare/unlayer?a=1&b=2",
     ]);
 
+    assert.equal(INDEXNOW_WAIT_ATTEMPTS, 24);
+    assert.equal(INDEXNOW_WAIT_INTERVAL_MS, 20_000);
+
+    const workflowSource = readFileSync(
+      path.join(repoRoot, ".github/workflows/indexnow.yml"),
+      "utf-8"
+    );
+    assert.ok(
+      workflowSource.includes("timeout-minutes: 20"),
+      "indexnow.yml must allow 20 minutes for 60s wait + 24x20s polling + request timeouts"
+    );
+    assert.ok(
+      workflowSource.includes(
+        "::error::INDEXNOW_KEY secret is not configured (--strict on workflow_dispatch)."
+      ),
+      "indexnow.yml must fail workflow_dispatch when INDEXNOW_KEY secret is missing"
+    );
+    assert.ok(
+      workflowSource.includes("submit-indexnow.ts --wait --strict"),
+      "indexnow.yml must run --wait --strict on workflow_dispatch"
+    );
+
     const batches = buildIndexNowPayloads({
       key: "test-key-1111",
       siteUrl: "https://editor.mailquilt.com///",
@@ -400,5 +428,59 @@ describe("docs site Node checks", () => {
         urlList: urls,
       },
     ]);
+  });
+
+  it("submit-indexnow.ts warns on 404 by default and exits non-zero under --strict without leaking the key", async () => {
+    const execFileAsync = promisify(execFile);
+    const scriptPath = path.join(
+      repoRoot,
+      "apps/docs/scripts/submit-indexnow.ts"
+    );
+    const secretKey = "unit-test-secret-key-9999";
+
+    const server = createServer((_req, res) => {
+      res.writeHead(404, { "content-type": "text/plain" });
+      res.end("Not found");
+    });
+
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const env = {
+        ...process.env,
+        INDEXNOW_KEY: secretKey,
+        INDEXNOW_SITE_URL: `http://127.0.0.1:${port}`,
+      };
+
+      const soft = await execFileAsync(process.execPath, [scriptPath], { env });
+      assert.match(soft.stdout, /^::warning::IndexNow submission skipped:/mu);
+      assert.ok(soft.stdout.includes("<INDEXNOW_KEY>.txt"));
+      assert.equal(soft.stdout.includes(secretKey), false);
+      assert.equal(soft.stderr.includes(secretKey), false);
+
+      await assert.rejects(
+        execFileAsync(process.execPath, [scriptPath, "--strict"], { env }),
+        (error: unknown) => {
+          const err = error as {
+            code?: number;
+            stderr?: string;
+            stdout?: string;
+          };
+          assert.notEqual(err.code, 0);
+          assert.match(
+            err.stderr ?? "",
+            /IndexNow submission failed \(--strict\):/u
+          );
+          assert.ok((err.stderr ?? "").includes("<INDEXNOW_KEY>.txt"));
+          assert.equal((err.stdout ?? "").includes(secretKey), false);
+          assert.equal((err.stderr ?? "").includes(secretKey), false);
+          return true;
+        }
+      );
+    } finally {
+      await promisify(server.close.bind(server))();
+    }
   });
 });

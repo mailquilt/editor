@@ -265,8 +265,21 @@ const initSpecimenBench = () => {
   let activeId = allItems[0]?.id ?? "";
   let visibleIds: string[] = [];
   let previewWidth: "desktop" | "phone" = "desktop";
-  let loadedUrl = dom.deskFrame.getAttribute("src") ?? "";
+  const previewCache = new Map<string, string>();
+  const initialPreviewUrl = dom.deskFrame.dataset.previewUrl ?? "";
+  if (initialPreviewUrl && dom.deskFrame.hasAttribute("srcdoc")) {
+    previewCache.set(initialPreviewUrl, dom.deskFrame.srcdoc);
+  }
+  let loadedUrl = initialPreviewUrl;
   let loadingTimer: number | undefined;
+  let previewFetchController: AbortController | null = null;
+  let previewRequestSeq = 0;
+
+  signal.addEventListener("abort", () => {
+    clearTimeout(loadingTimer);
+    previewFetchController?.abort();
+    previewFetchController = null;
+  });
 
   for (const btn of dom.copyInstallButtons) {
     wireCopyButton(btn, () => btn.dataset.copy ?? "", signal);
@@ -284,6 +297,70 @@ const initSpecimenBench = () => {
     dom.frameError.hidden = false;
   };
 
+  const applyPreviewHtml = (url: string, html: string) => {
+    loadedUrl = url;
+    dom.deskFrame.dataset.previewUrl = url;
+    dom.deskFrame.srcdoc = html;
+  };
+
+  const loadPreview = (item: BenchItemData) => {
+    previewFetchController?.abort();
+    previewFetchController = null;
+    clearTimeout(loadingTimer);
+    delete dom.deskSlot.dataset.loading;
+    previewRequestSeq += 1;
+
+    dom.deskFrame.title = `${item.name} email preview`;
+    if (loadedUrl === item.previewUrl) {
+      fitProofFrame(dom.deskFrame, item.kind);
+      return;
+    }
+
+    const cached = previewCache.get(item.previewUrl);
+    if (cached !== undefined) {
+      applyPreviewHtml(item.previewUrl, cached);
+      return;
+    }
+
+    const seq = previewRequestSeq;
+    const fetchController = new AbortController();
+    previewFetchController = fetchController;
+    // Delay dimming so cached/fast keyboard stepping never flickers.
+    loadingTimer = window.setTimeout(() => {
+      dom.deskSlot.dataset.loading = "true";
+    }, 150);
+
+    const fetchAndApplyPreview = async () => {
+      try {
+        const response = await fetch(item.previewUrl, {
+          signal: fetchController.signal,
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        const html = await response.text();
+        if (seq !== previewRequestSeq || signal.aborted) {
+          return;
+        }
+        previewCache.set(item.previewUrl, html);
+        applyPreviewHtml(item.previewUrl, html);
+      } catch (error: unknown) {
+        if (
+          seq !== previewRequestSeq ||
+          signal.aborted ||
+          (error instanceof DOMException && error.name === "AbortError")
+        ) {
+          return;
+        }
+        loadedUrl = "";
+        showFrameError();
+      }
+    };
+
+    // oxlint-disable-next-line typescript/no-floating-promises -- Handled inside fetchAndApplyPreview.
+    fetchAndApplyPreview();
+  };
+
   const renderActiveSpecimen = (
     item: BenchItemData,
     indexInVisible: number,
@@ -299,8 +376,8 @@ const initSpecimenBench = () => {
     dom.deskJson.download = `${item.slug}.json`;
     dom.deskHtml.href = item.htmlUrl;
     dom.deskHtml.download = `${item.slug}.html`;
-    dom.deskOpenHtml.href = item.previewUrl;
-    dom.frameErrorLink.href = item.previewUrl;
+    dom.deskOpenHtml.href = item.htmlUrl;
+    dom.frameErrorLink.href = item.htmlUrl;
     dom.deskPlaygroundNote.hidden = item.kind !== "starter";
     dom.frameError.hidden = true;
     dom.deskSlot.hidden = false;
@@ -314,18 +391,7 @@ const initSpecimenBench = () => {
       dom.deskLive.textContent = `${item.name}, ${indexInVisible + 1} of ${visibleIds.length}`;
     }
 
-    dom.deskFrame.title = `${item.name} email preview`;
-    if (loadedUrl === item.previewUrl) {
-      fitProofFrame(dom.deskFrame, item.kind);
-    } else {
-      loadedUrl = item.previewUrl;
-      clearTimeout(loadingTimer);
-      // Delay dimming so cached/fast keyboard stepping never flickers.
-      loadingTimer = window.setTimeout(() => {
-        dom.deskSlot.dataset.loading = "true";
-      }, 150);
-      dom.deskFrame.src = item.previewUrl;
-    }
+    loadPreview(item);
 
     for (const btn of dom.rowButtons) {
       const isCurrent = btn.dataset.benchItem === item.id;

@@ -8,6 +8,8 @@ import {
   extractSitemapUrls,
   filterSameOriginUrls,
   INDEXNOW_ENDPOINT,
+  INDEXNOW_WAIT_ATTEMPTS,
+  INDEXNOW_WAIT_INTERVAL_MS,
   parseIndexNowKey,
 } from "../site/indexnow.ts";
 import type { IndexNowBatch } from "../site/indexnow.ts";
@@ -15,8 +17,6 @@ import type { IndexNowBatch } from "../site/indexnow.ts";
 const DOCS_ROOT = path.resolve(import.meta.dirname, "..");
 const DIST_SITEMAP_PATH = path.resolve(DOCS_ROOT, "dist", "sitemap.xml");
 const SUBMIT_TIMEOUT_MS = 15_000;
-const WAIT_ATTEMPTS = 12;
-const WAIT_INTERVAL_MS = 15_000;
 
 const parseCliUrls = (argv: readonly string[]): string[] | null => {
   const collected: string[] = [];
@@ -119,7 +119,8 @@ const verifyLiveKeyFile = async (
   siteUrl: string,
   key: string,
   attempt: number,
-  maxAttempts: number
+  maxAttempts: number,
+  strict: boolean
 ): Promise<boolean> => {
   const siteBase = siteUrl.replace(/\/+$/u, "");
   const keyLocation = `${siteBase}/${key}.txt`;
@@ -154,14 +155,18 @@ const verifyLiveKeyFile = async (
   }
 
   if (attempt >= maxAttempts) {
+    const detail = `${redactedLocation} was still unavailable after ${maxAttempts} attempt(s).`;
+    if (strict) {
+      throw new Error(`IndexNow submission failed (--strict): ${detail}`);
+    }
     process.stdout.write(
-      "Skipping IndexNow submission until the live deploy serves the key file.\n"
+      `::warning::IndexNow submission skipped: ${detail} Re-run the IndexNow workflow once Cloudflare finishes deploying.\n`
     );
     return false;
   }
 
-  await delay(WAIT_INTERVAL_MS);
-  return verifyLiveKeyFile(siteUrl, key, attempt + 1, maxAttempts);
+  await delay(INDEXNOW_WAIT_INTERVAL_MS);
+  return verifyLiveKeyFile(siteUrl, key, attempt + 1, maxAttempts, strict);
 };
 
 const run = async () => {
@@ -169,6 +174,7 @@ const run = async () => {
   const key = parseIndexNowKey(rawKey);
   const dryRun = process.argv.includes("--dry-run");
   const waitForDeploy = process.argv.includes("--wait");
+  const strict = process.argv.includes("--strict");
   const trimmedSiteUrl = (process.env.INDEXNOW_SITE_URL ?? "").trim();
   const siteUrl = trimmedSiteUrl.length > 0 ? trimmedSiteUrl : DEFAULT_SITE_URL;
 
@@ -177,6 +183,9 @@ const run = async () => {
       throw new Error(
         "INDEXNOW_KEY is invalid (expected 8–128 ASCII letters, digits, or hyphens)."
       );
+    }
+    if (strict) {
+      throw new Error("INDEXNOW_KEY is not set (--strict).");
     }
     process.stdout.write(
       "INDEXNOW_KEY is not set; skipping IndexNow submission.\n"
@@ -190,7 +199,8 @@ const run = async () => {
       siteUrl,
       key,
       1,
-      waitForDeploy ? WAIT_ATTEMPTS : 1
+      waitForDeploy ? INDEXNOW_WAIT_ATTEMPTS : 1,
+      strict
     ))
   ) {
     return;

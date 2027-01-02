@@ -25,14 +25,6 @@ const size = editorSize();
   description={DESCRIPTION}
   title="Mailquilt Editor: Open-source drag-and-drop email editor"
 >
-  <link
-    as="image"
-    fetchpriority="high"
-    imagesizes="(min-width: 81rem) 71rem, 100vw"
-    imagesrcset={`${withBase("/editor-small.webp")} 1136w, ${withBase("/editor.webp")} 2272w`}
-    rel="preload"
-    slot="head"
-  />
   <Hero size={size} />
   <Document size={size} />
   <InTheEditor />
