@@ -1,13 +1,23 @@
 import { isRecord } from "./inspect.js";
 
+/** Supported AI task kinds sent to the Host app's BYO model adapter. */
+export const AI_TASK_KINDS = [
+  "generate-email",
+  "propose-edits",
+  "rewrite-text",
+  "extract-email-style",
+  "fix-problem",
+  "translate-email",
+] as const;
+
 /** The AI task kind sent to the Host app's BYO model adapter. */
-export type AiTaskKind =
-  | "generate-email"
-  | "propose-edits"
-  | "rewrite-text"
-  | "extract-email-style"
-  | "fix-problem"
-  | "translate-email";
+export type AiTaskKind = (typeof AI_TASK_KINDS)[number];
+
+/** Standard `fetch` function signature accepted by `createFetchAiAdapter`. */
+export type FetchLike = (
+  input: RequestInfo | URL,
+  init?: RequestInit
+) => Promise<Response>;
 
 /** Structured completion request handed to an `AiAdapter`. */
 export interface AiCompletionRequest {
@@ -111,7 +121,17 @@ export interface FetchAiAdapterOptions {
   /** Fetch credentials policy (for example, `"same-origin"` or `"include"`). */
   readonly credentials?: RequestCredentials | undefined;
   /** Custom `fetch` implementation for tests or edge runtimes. */
-  readonly fetch?: typeof fetch | undefined;
+  readonly fetch?: FetchLike | undefined;
+  /** Optional hook to convert a non-2xx HTTP response into an error message or `AiAdapterError`. */
+  readonly parseError?:
+    | ((
+        response: Response
+      ) =>
+        | Promise<string | AiAdapterError | undefined>
+        | string
+        | AiAdapterError
+        | undefined)
+    | undefined;
   /** Optional per-request timeout in milliseconds (aborts the request when exceeded). */
   readonly timeoutMs?: number | undefined;
 }
@@ -221,6 +241,12 @@ const readHttpErrorMessage = async (response: Response): Promise<string> => {
         }
         if (typeof parsed.message === "string" && parsed.message.length > 0) {
           return `AI endpoint responded with HTTP ${statusSummary}: ${parsed.message}`;
+        }
+        if (typeof parsed.detail === "string" && parsed.detail.length > 0) {
+          return `AI endpoint responded with HTTP ${statusSummary}: ${parsed.detail}`;
+        }
+        if (typeof parsed.title === "string" && parsed.title.length > 0) {
+          return `AI endpoint responded with HTTP ${statusSummary}: ${parsed.title}`;
         }
       }
     } catch {
@@ -574,6 +600,17 @@ export const createFetchAiAdapter = (
       });
 
       if (!response.ok) {
+        if (options.parseError) {
+          const customError = await options.parseError(response.clone());
+          if (customError instanceof AiAdapterError) {
+            throw customError;
+          }
+          if (typeof customError === "string" && customError.length > 0) {
+            throw new AiAdapterError(customError, {
+              status: response.status,
+            });
+          }
+        }
         throw new AiAdapterError(await readHttpErrorMessage(response), {
           status: response.status,
         });

@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createFetchAiAdapter } from "../src/adapter.js";
-import type { AiCompletionRequest, AiStreamEvent } from "../src/adapter.js";
+import { AiAdapterError, createFetchAiAdapter } from "../src/adapter.js";
+import type {
+  AiCompletionRequest,
+  AiStreamEvent,
+  FetchLike,
+} from "../src/adapter.js";
+import { AI_TASK_KINDS } from "../src/index.js";
 
 const sampleRequest: AiCompletionRequest = {
   schemaName: "MailquiltRewriteText",
@@ -25,6 +30,12 @@ const sseResponse = (chunks: readonly string[]): Response => {
     status: 200,
   });
 };
+
+const plainFetch = (
+  _input: RequestInfo | URL,
+  _init?: RequestInit
+): Promise<Response> =>
+  Promise.resolve(Response.json({ text: '{"suggested":"Ok"}' }));
 
 describe(createFetchAiAdapter, () => {
   it("POSTs the request with dynamic headers and parses a JSON response", async () => {
@@ -220,5 +231,151 @@ describe(createFetchAiAdapter, () => {
       name: "AbortError",
     });
     expect(seenTypes).toStrictEqual(["delta"]);
+  });
+
+  it("parses RFC 7807 detail and title fields with detail taking precedence", async () => {
+    const fetchWithDetail = vi.fn<FetchLike>().mockResolvedValue(
+      Response.json(
+        {
+          detail: "Prompt exceeds limit",
+          title: "Invalid Request",
+        },
+        { status: 400, statusText: "Bad Request" }
+      )
+    );
+    const detailAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: fetchWithDetail,
+    });
+    await expect(detailAdapter.complete(sampleRequest)).rejects.toMatchObject({
+      message:
+        "AI endpoint responded with HTTP 400 Bad Request: Prompt exceeds limit",
+      retryable: false,
+      status: 400,
+    });
+
+    const fetchWithTitle = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(
+        Response.json({ title: "Service Unavailable" }, { status: 503 })
+      );
+    const titleAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: fetchWithTitle,
+    });
+    await expect(titleAdapter.complete(sampleRequest)).rejects.toMatchObject({
+      message: "AI endpoint responded with HTTP 503: Service Unavailable",
+      retryable: true,
+      status: 503,
+    });
+
+    const fetchWithEmptyDetail = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(
+        Response.json(
+          { detail: "", title: "Payload Too Large" },
+          { status: 413 }
+        )
+      );
+    const emptyDetailAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: fetchWithEmptyDetail,
+    });
+    await expect(
+      emptyDetailAdapter.complete(sampleRequest)
+    ).rejects.toMatchObject({
+      message: "AI endpoint responded with HTTP 413: Payload Too Large",
+      retryable: false,
+      status: 413,
+    });
+  });
+
+  it("uses parseError when it returns a string or AiAdapterError", async () => {
+    const stringFetch = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(
+        Response.json({ code: "quota_exceeded" }, { status: 429 })
+      );
+    const stringAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: stringFetch,
+      parseError: async (response) => {
+        const body = (await response.json()) as { code: string };
+        return `Custom error: ${body.code}`;
+      },
+    });
+    await expect(stringAdapter.complete(sampleRequest)).rejects.toMatchObject({
+      message: "Custom error: quota_exceeded",
+      name: "AiAdapterError",
+      retryable: true,
+      status: 429,
+    });
+
+    const customError = new AiAdapterError("Permanent rate block", {
+      retryable: false,
+      status: 403,
+    });
+    const errorInstanceFetch = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(Response.json({ error: "ignored" }, { status: 429 }));
+    const errorInstanceAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: errorInstanceFetch,
+      parseError: () => customError,
+    });
+    await expect(errorInstanceAdapter.complete(sampleRequest)).rejects.toBe(
+      customError
+    );
+  });
+
+  it("falls back to readHttpErrorMessage when parseError returns undefined or empty string after reading the body", async () => {
+    const undefinedFetch = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(
+        Response.json({ detail: "Fallback detail" }, { status: 422 })
+      );
+    let readText = "";
+    const undefinedAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: undefinedFetch,
+      parseError: async (response) => {
+        readText = await response.text();
+      },
+    });
+    await expect(
+      undefinedAdapter.complete(sampleRequest)
+    ).rejects.toMatchObject({
+      message: "AI endpoint responded with HTTP 422: Fallback detail",
+      retryable: false,
+      status: 422,
+    });
+    expect(readText).toBe('{"detail":"Fallback detail"}');
+
+    const emptyFetch = vi
+      .fn<FetchLike>()
+      .mockResolvedValue(
+        Response.json({ title: "Fallback title" }, { status: 400 })
+      );
+    const emptyAdapter = createFetchAiAdapter("/api/ai", {
+      fetch: emptyFetch,
+      parseError: () => "",
+    });
+    await expect(emptyAdapter.complete(sampleRequest)).rejects.toMatchObject({
+      message: "AI endpoint responded with HTTP 400: Fallback title",
+      retryable: false,
+      status: 400,
+    });
+  });
+
+  it("accepts a plain fetch wrapper without runtime-specific properties", async () => {
+    const adapter = createFetchAiAdapter("/api/ai", { fetch: plainFetch });
+    const response = await adapter.complete(sampleRequest);
+
+    expect(response).toStrictEqual({ text: '{"suggested":"Ok"}' });
+  });
+
+  it("exports AI_TASK_KINDS with the supported task kinds", () => {
+    expect(AI_TASK_KINDS).toStrictEqual([
+      "generate-email",
+      "propose-edits",
+      "rewrite-text",
+      "extract-email-style",
+      "fix-problem",
+      "translate-email",
+    ]);
   });
 });

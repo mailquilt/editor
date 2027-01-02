@@ -5,9 +5,12 @@ import type {
   AiCheckProblem,
   AiDiffPlan,
   AiErrorCode,
+  AiTaskKind,
+  FetchLike,
   MailquiltAiClient,
 } from "../src/index.js";
 import {
+  AI_TASK_KINDS,
   applyAcceptedDiffs,
   computeDiffPlan,
   createAiClient,
@@ -49,12 +52,19 @@ const checkRendererProblemAssignability = (
   problem: RendererProblemMirror
 ): AiCheckProblem => problem;
 
+const customFetch: FetchLike = (_input, _init) =>
+  Promise.resolve(new Response("{}"));
+
 const checkPublicSurface = (
   document: BlocksDocument,
   editor: Pick<Editor, "apply" | "getDocument">,
   problem: RendererProblemMirror
 ) => {
-  const adapter: AiAdapter = createFetchAiAdapter("/api/ai");
+  const taskKind: AiTaskKind = AI_TASK_KINDS[0];
+  void taskKind;
+  const adapter: AiAdapter = createFetchAiAdapter("/api/ai", {
+    fetch: customFetch,
+  });
   const client: MailquiltAiClient = createAiClient(adapter);
   const diffResult = computeDiffPlan(document, []);
   if (diffResult.ok) {
