@@ -179,15 +179,32 @@ import {
   fr,
   getLocale,
   he,
+  it as itLocale,
   ja,
+  ko,
   LOCALE_CODES,
   LOCALES,
+  mergeStrings,
+  nl,
+  pl,
   ptBR,
+  sv,
+  tr,
+  zhCN,
+  zhTW,
 } from "@mailquilt/editor/locales";
 import type { LocaleCode, MailquiltLocale } from "@mailquilt/editor/locales";
 import { ar as arSubpath } from "@mailquilt/editor/locales/ar";
 import { fr as frSubpath } from "@mailquilt/editor/locales/fr";
 import { he as heSubpath } from "@mailquilt/editor/locales/he";
+import { it as itSubpath } from "@mailquilt/editor/locales/it";
+import { ko as koSubpath } from "@mailquilt/editor/locales/ko";
+import { nl as nlSubpath } from "@mailquilt/editor/locales/nl";
+import { pl as plSubpath } from "@mailquilt/editor/locales/pl";
+import { sv as svSubpath } from "@mailquilt/editor/locales/sv";
+import { tr as trSubpath } from "@mailquilt/editor/locales/tr";
+import { zhCN as zhCNSubpath } from "@mailquilt/editor/locales/zh-cn";
+import { zhTW as zhTWSubpath } from "@mailquilt/editor/locales/zh-tw";
 import { STRINGS } from "@mailquilt/editor/strings";
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
 import type {
@@ -816,13 +833,45 @@ export const checkStudioTypes = (
 };
 
 export const builtInLocales = {
-  all: { ar, arSubpath, de, en, es, fr, frSubpath, he, heSubpath, ja, ptBR },
+  all: {
+    ar,
+    arSubpath,
+    de,
+    en,
+    es,
+    fr,
+    frSubpath,
+    he,
+    heSubpath,
+    itLocale,
+    itSubpath,
+    ja,
+    ko,
+    koSubpath,
+    nl,
+    nlSubpath,
+    pl,
+    plSubpath,
+    ptBR,
+    sv,
+    svSubpath,
+    tr,
+    trSubpath,
+    zhCN,
+    zhCNSubpath,
+    zhTW,
+    zhTWSubpath,
+  },
   arabic: LOCALES.ar satisfies MailquiltLocale,
   code: "pt-BR" satisfies LocaleCode,
   codes: LOCALE_CODES,
   french: LOCALES.fr satisfies MailquiltLocale,
   hebrew: LOCALES.he satisfies MailquiltLocale,
+  merged: mergeStrings("zh-Hans", { "check.title": "检查邮件" }),
+  mergedFromObj: mergeStrings(pl, { "topBar.undo": "Cofnij zmianę" }),
+  polish: LOCALES.pl satisfies MailquiltLocale,
   resolved: getLocale("fr-CA"),
+  zhCode: "zh-CN" satisfies LocaleCode,
 };
 
 /** 0.9.0: Format v6 Dynamic Emails, Governance, Synced Rows, RTL & Translations. */
@@ -969,7 +1018,7 @@ export const badCheckStudioTypes = [
   // @ts-expect-error ProblemSeverity is "problem" | "advisory".
   "info" satisfies ProblemSeverity,
   // @ts-expect-error LocaleCode only allows shipped locale codes.
-  "zh-CN" satisfies LocaleCode,
+  "tlh" satisfies LocaleCode,
 ];
 
 const v7ImportHtml: ImportHtmlHandler = (raw, options): ImportHtmlResult => ({

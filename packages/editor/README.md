@@ -74,7 +74,7 @@ try {
 ## Subpath exports & capabilities
 
 - **`@mailquilt/editor`:** Registers `<mailquilt-editor>` and `<mailquilt-shell>`, exports `MailquiltEditor`, `MailquiltShell`, `STRINGS`, core document helpers (`createEmail`, `createHtmlEmail`, `loadDocument`, `loadBlocksDocument`, `loadHtmlDocument`, `isBlocksDocument`, `isHtmlDocument`, `richText`, `headingText`, `defineCustomBlock`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`), and all TypeScript types.
-- **`@mailquilt/editor/locales` & `@mailquilt/editor/locales/<code>`:** 8 built-in UI locales (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`) plus `getLocale(tag)`, tree-shakeable and Node/SSR-safe.
+- **`@mailquilt/editor/locales` & `@mailquilt/editor/locales/<code>`:** 16 built-in UI locales (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`, `it`, `nl`, `pl`, `ko`, `zh-cn`, `zh-tw`, `tr`, `sv`) plus `getLocale(tag)` and `mergeStrings(base, overrides?)`, tree-shakeable and Node/SSR-safe.
 - **`@mailquilt/editor/strings`:** `STRINGS` default English dictionary and `MailquiltStrings` / `PluralStringId` types (Node/SSR-safe).
 - **`@mailquilt/editor/prosemirror`:** Turnkey, zero-Lit, Node/SSR-safe ProseMirror rich-text kit (`createRichTextSession`, `createTextSchema`, `cleanRichTextJson`, `createRichTextCommands`, `mergeTagsFromText`, `mergeTagPicker`, `pickerOf`, `pickMergeTag`, `pastedContent`, `reconcileTextContent`, `LIST_FORMATTING`) for custom editors without loading `<mailquilt-editor>`.
 - **`@mailquilt/editor/react`, `@mailquilt/editor/vue` & `@mailquilt/editor/svelte`:** TypeScript template/JSX augmentations for `<mailquilt-editor>` and `<mailquilt-shell>` properties and `mq-*` events.
