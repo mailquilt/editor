@@ -1,0 +1,137 @@
+---
+// Mailquilt beside Chamaileon SDK. Every line about Chamaileon was read from
+// its own site, docs or repository on COMPARED, in site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "A commercial modular white-label email builder SDK and headless HTML Generator API for embedding into web apps.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs:
+      "Commercial pre-paid monthly plans: Starter is free (10 MAU, 100 generator calls/mo), Standard starts at $200/mo (200 MAU, 500 calls), Scale starts at $600/mo (1,000 MAU, 15,000 calls), and Enterprise is custom annual pricing. The plugin-interface wrapper is open source.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs:
+      "Loaded from Chamaileon's hosted SDK infrastructure via a JavaScript plugin interface; HTML generation runs through Chamaileon's API.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs:
+      "Requires an SDK Dashboard API key, domain whitelisting, and a backend proxy endpoint that exchanges the secret key for a short-lived accessToken.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs:
+      "Framework-agnostic JavaScript SDK embedded inline or full-screen through Chamaileon's plugin interface.",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs:
+      "Chamaileon's Email JSON document stored in your app, converted to email HTML via the HTML Generator API.",
+  },
+  {
+    label: "Migration",
+    ours: "migration",
+    theirs:
+      "Offers an HTML Import Plugin and HTML Importer API alongside its JSON Converter API.",
+  },
+  {
+    label: "Blocks, images and teams",
+    ours: "blocks",
+    theirs:
+      "Modular add-on plugins for Email Preview, Email Thumbnail, Gallery, Variable Editor, custom CSS white-labeling, and collaborative review/editing.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs:
+      "Commercial vendor with ISO 27001 certification, GDPR compliance, EU/US data residency, SLA/MSA/DPA, and a named technical contact on Enterprise.",
+  },
+];
+
+const theirs = [
+  "Procurement requires a commercial vendor contract with ISO 27001 certification, indemnity insurance, EU/US data residency, and a signed SLA/DPA.",
+  "You want Chamaileon's modular add-on suite—Gallery, Email Thumbnail, Email Preview, Variable Editor, and managed collaborative workspace features—ready out of the box.",
+  "You want a dedicated technical account manager, managed versioned test environments, and commercial onboarding support.",
+];
+
+const differences = [
+  {
+    text: "Chamaileon SDK meters both Monthly Active Users and HTML Generator API calls (100 calls on Starter, 500 on Standard from $200/mo, 15,000 on Scale from $600/mo), where each preview or QA export spends a call. Mailquilt Editor compiles Format v7 JSON locally in the browser or on your own Node 22+ servers via @mailquilt/renderer with zero external API calls and zero export counters.",
+    title: "Local HTML compilation vs. metered Generator API calls",
+  },
+  {
+    text: "Chamaileon SDK v2 requires allowlisting your domain in the SDK Dashboard and operating a backend token endpoint to exchange your secret API key for a browser accessToken. Mailquilt Editor installs from npm or a pinned CDN script and mounts <mailquilt-editor> straight inside your origin with no API keys, domain allowlists, or third-party session handshakes.",
+    title: "Self-hosted npm bundle vs. domain allowlist & token proxy",
+  },
+  {
+    text: "Chamaileon ships enterprise compliance artifacts—ISO 27001, SAML/SSO, EU/US data residency, and a named technical contact on annual Enterprise contracts. Mailquilt takes the opposite path: pure MIT code running strictly inside your existing infrastructure, so email content never leaves your servers or browsers.",
+    title: "Enterprise SLA contracts vs. zero third-party data transit",
+  },
+];
+
+const ours = [
+  "You want unlimited editors and unlimited HTML exports at $0 under MIT, with no MAU brackets or Generator API call limits.",
+  "You want zero third-party runtime traffic, no SDK Dashboard domain whitelist, and no backend accessToken proxy.",
+  "You prefer deterministic local rendering in Node 22+ and the browser over calling a hosted HTML Generator API on every export.",
+  "You need verified WCAG 2.2 AA accessibility (including 320 px phone Reflow) and 24 MIT Starter emails bundled directly in your app.",
+];
+
+const sources = [
+  { href: "https://chamaileon.io/sdk/", label: "SDK & pricing" },
+  { href: "https://chamaileon.io/sdk/v2/docs/", label: "SDK v2 docs" },
+  {
+    href: "https://github.com/EDMdesigner/plugin-interface",
+    label: "plugin interface",
+  },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/chamaileon", label: "Chamaileon SDK" },
+  ]}
+  description="Compare Mailquilt Editor and Chamaileon SDK: MIT self-hosted Web Component vs MAU-metered commercial SDK, HTML generator API, and when Chamaileon fits."
+  title="Chamaileon SDK open-source alternative: Mailquilt Editor"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">An MIT alternative to Chamaileon SDK</h1>
+      <p class="site-lead">
+        Choose Chamaileon SDK if you need an ISO 27001 commercial vendor,
+        enterprise SLAs, or modular Gallery, Thumbnail, and hosted collaboration
+        plugins. Choose Mailquilt Editor if you want a self-hosted MIT Web
+        Component with local HTML compilation, zero MAU or Generator API
+        metering, and no backend token proxy.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    differences={differences}
+    migrationNote="Moving exported HTML templates off Chamaileon? @mailquilt/importers includes importHtml() to convert HTML emails locally into editable Mailquilt Format v7 Blocks."
+    ours={ours}
+    rows={rows}
+    slug="chamaileon"
+    sources={sources}
+    theirs={theirs}
+    them="Chamaileon SDK"
+  />
+</SitePage>
