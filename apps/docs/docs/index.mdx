@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: Mailquilt Editor — MIT-licensed Web Component email editor, strict JSON document model, and 10 KB zero-dependency HTML compiler for any web app.
+description: Mailquilt Editor — MIT-licensed Web Component email editor, strict JSON document model, and direct email HTML compiler (no MJML) for any web app.
 seo:
   title: "Mailquilt Editor docs — MIT Web Component email editor"
 ---
@@ -47,8 +47,8 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 
 ## Before you rely on it
 
-- All 7 packages are at `1.0.0`, MIT licensed, and follow semantic versioning. Saved emails record their format version and upgrade automatically when loaded.
-- Exported HTML is compiled by a 10 KB gzipped zero-dependency renderer (no MJML) and checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, dark mode, RTL, and classic Outlook for Windows (which has a few documented limits). See [Tested email clients](./email-clients).
+- All 7 packages are at `{{editor-version}}`, MIT licensed, and follow semantic versioning. Saved emails record their format version and upgrade automatically when loaded.
+- Exported HTML is compiled by a direct email HTML renderer (no MJML) and checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, dark mode, RTL, and classic Outlook for Windows (which has a few documented limits). See [Tested email clients](./email-clients).
 - `<mailquilt-editor>` and `<mailquilt-shell>` meet WCAG 2.2 AA including 320 px phone Reflow. See [Accessibility statement](./accessibility).
 
 ## Where to go next

@@ -8,7 +8,12 @@ import { filesystem } from "blume/sources";
 
 import { codeDark, codeLight } from "./site/code-themes";
 import { EDITOR_MIN_HEIGHT, EDITOR_PHONE_WIDTH } from "./site/editor-facts";
-import { BLOCK_NAMES, COUNTS, EMAIL_WIDTH } from "./site/package-facts";
+import {
+  BLOCK_NAMES,
+  COUNTS,
+  EDITOR_VERSION,
+  EMAIL_WIDTH,
+} from "./site/package-facts";
 import { AUTHOR, DESCRIPTION, NPM, REPO, SITE_URL } from "./site/project";
 import { writeTemplateAssets } from "./site/rendered-templates";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
@@ -175,7 +180,7 @@ export default defineConfig({
     // Keep details concise and non-duplicative; Blume lists site pages and skills below.
     llmsTxt: {
       details: [
-        "Mailquilt Editor ships 7 standalone MIT-licensed ES-module packages (separate from the AGPL-3.0 Mailquilt sending platform): Web Components `<mailquilt-editor>` and `<mailquilt-shell>`, 10 KB gzipped zero-dependency direct email HTML compiler (no MJML runtime), Email on Acid cross-client checks, WCAG 2.2 AA + 320 px Reflow, schema-validated JSON (`v7`), 12 built-in Blocks + Custom Blocks, Unlayer/Beefree/MJML/HTML importers, 24 MIT Starter emails, 8 UI locales, BYO AI, Editor CLI; Node 22+.",
+        "Mailquilt Editor ships 7 standalone MIT-licensed ES-module packages (separate from the AGPL-3.0 Mailquilt sending platform): Web Components `<mailquilt-editor>` and `<mailquilt-shell>`, direct email HTML compiler (no MJML or DOM dependencies), Email on Acid cross-client checks, WCAG 2.2 AA + 320 px Reflow, schema-validated JSON (`v7`), 12 built-in Blocks + Custom Blocks, Unlayer/Beefree/MJML/HTML importers, 24 MIT Starter emails, 8 UI locales, BYO AI, Editor CLI; Node 22+.",
         "",
         "Install: `npm install @mailquilt/editor` · Agent skill: `npx skills add mailquilt/editor --skill mailquilt`",
         "",
@@ -311,7 +316,7 @@ export default defineConfig({
     datePublished: "git",
     og: {
       description:
-        "MIT Web Component email editor: 10 KB zero-dependency HTML compiler, WCAG 2.2 AA, and Unlayer/Beefree JSON import.",
+        "MIT Web Component email editor: direct HTML compiler (no MJML), WCAG 2.2 AA, and Unlayer/Beefree JSON import.",
       enabled: true,
       logo: "/favicon.svg",
       titles: {
@@ -375,6 +380,7 @@ export default defineConfig({
     "block-names": BLOCK_NAMES,
     "editor-min-height": String(EDITOR_MIN_HEIGHT),
     "editor-phone-width": String(EDITOR_PHONE_WIDTH),
+    "editor-version": EDITOR_VERSION,
     "email-width": String(EMAIL_WIDTH),
     "most-columns": COUNTS.mostColumns,
     "package-count": COUNTS.packages,

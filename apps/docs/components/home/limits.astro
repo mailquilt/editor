@@ -4,6 +4,7 @@
 import { withBase } from "blume/components/islands/base-path.ts";
 
 import { kilobytes } from "../../site/measure.ts";
+import { EDITOR_VERSION } from "../../site/package-facts.ts";
 
 interface Props {
   size: { editor: number; htmlMode: number; renderer: number };
@@ -25,12 +26,13 @@ const { size } = Astro.props;
       <ul class="site-list">
         <li>
           <strong>
-            Built by one maintainer, MIT licensed (v1.0.0 semver):
+            Built by one maintainer, MIT licensed (v{EDITOR_VERSION} semver):
           </strong>{" "}
           there is no commercial SLA or hosted SaaS behind it. Instead, you own
-          a published JSON Schema, a readable {kilobytes(size.renderer)}{" "}
-          zero-dependency renderer, and standalone MIT source across all 7
-          packages (separate from the AGPL-3.0 Mailquilt sending platform).
+          a published JSON Schema, a readable direct HTML compiler (+
+          {kilobytes(size.renderer)} gz lazy chunk in the editor, no MJML), and
+          standalone MIT source across all 7 packages (separate from the
+          AGPL-3.0 Mailquilt sending platform).
         </li>
         <li>
           <strong>Bring your own backend:</strong> Mailquilt Editor doesn't send
@@ -46,9 +48,10 @@ const { size } = Astro.props;
         <li>
           <strong>Classic Outlook &amp; screen-reader caveats:</strong> classic
           Outlook for Windows renders emoji in black and white, draws rounded
-          corners square, and forces dark-mode inversion. NVDA and Windows High
-          Contrast have not been checked by hand yet (automated axe-core covers
-          Chromium, Firefox and WebKit).
+          corners square, and forces dark-mode inversion. NVDA, real browser
+          zoom and Windows High Contrast have not been checked by hand yet
+          (Playwright runs in Chromium, Firefox and WebKit; automated axe-core
+          scans run in Chromium).
         </li>
       </ul>
       <div class="site-actions">

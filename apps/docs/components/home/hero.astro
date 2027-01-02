@@ -4,6 +4,7 @@ import { withBase } from "blume/components/islands/base-path.ts";
 
 import { DEFAULT_ACCENT, EDITOR_MIN_HEIGHT } from "../../site/editor-facts.ts";
 import { kilobytes } from "../../site/measure.ts";
+import { EDITOR_VERSION } from "../../site/package-facts.ts";
 import { sitePalette } from "../../site/palette.ts";
 
 interface Props {
@@ -16,11 +17,11 @@ const { size } = Astro.props;
 const facts = [
   {
     name: "License",
-    value: "MIT, no paid tier · v1.0.0",
+    value: `MIT, no paid tier · v${EDITOR_VERSION}`,
   },
   {
     name: "Bundle",
-    value: `${kilobytes(size.editor)} gz editor · ${kilobytes(size.renderer)} gz compiler`,
+    value: `${kilobytes(size.editor)} gz editor · +${kilobytes(size.renderer)} gz lazy HTML compiler`,
   },
   {
     name: "Inboxes",
@@ -68,9 +69,9 @@ const themes = [
       <div>
         <p class="site-lead">
           Drop <code>&lt;mailquilt-editor&gt;</code> into React, Vue, Angular,
-          Svelte, or plain HTML. A {kilobytes(size.renderer)} zero-dependency
-          compiler outputs Email on Acid-checked HTML — WCAG 2.2 AA accessible,
-          white-label, and yours to own.
+          Svelte, or plain HTML. Its built-in direct compiler (+
+          {kilobytes(size.renderer)} gz lazy) outputs client-tested email HTML
+          without MJML — WCAG 2.2 AA accessible, white-label, and yours to own.
         </p>
         <div class="site-actions">
           <a

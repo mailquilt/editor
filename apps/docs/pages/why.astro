@@ -46,7 +46,7 @@ const never = [
     { href: "/", label: "Home" },
     { href: "/why", label: "Why Mailquilt" },
   ]}
-  description="Why Mailquilt Editor exists: an MIT-licensed Web Component email editor with a 10 KB zero-dependency HTML compiler and WCAG 2.2 AA accessibility that you own, not rent."
+  description="Why Mailquilt Editor exists: an MIT-licensed Web Component email editor with a direct email HTML compiler (no MJML) and WCAG 2.2 AA accessibility that you own, not rent."
   structuredDataType="AboutPage"
   title="Why Mailquilt Editor: an email editor you own, not rent"
 >
@@ -58,8 +58,8 @@ const never = [
       <p class="site-lead">
         Sooner or later, an app that sends email needs a way for the people
         using it to design that email. Mailquilt Editor gives you a white-label
-        Web Component, a strict JSON document model and a 10 KB zero-dependency
-        HTML compiler — all MIT licensed and yours to own.
+        Web Component, a strict JSON document model and a direct email HTML
+        compiler (no MJML) — all MIT licensed and yours to own.
       </p>
     </div>
   </header>
@@ -136,11 +136,10 @@ const never = [
             {AUTHOR.name}
           </a>
           . That's why the core stays lean and inspectable: {COUNTS.blocks}{" "}
-          built-in Blocks (extensible with Custom Blocks), a 10 KB gzipped
-          zero-dependency HTML compiler you can read or fork in an afternoon, a
-          published JSON Schema, and automated CI checks that install the packed
-          tarballs into fresh React, Vue, Angular, Svelte and plain HTML
-          projects.
+          built-in Blocks (extensible with Custom Blocks), a direct email HTML
+          compiler (no MJML) you can read or fork in an afternoon, a published
+          JSON Schema, and automated CI checks that install the packed tarballs
+          into fresh React, Vue, Angular, Svelte and plain HTML projects.
         </p>
         <p>
           All 7 <code>@mailquilt/*</code> editor packages are{" "}

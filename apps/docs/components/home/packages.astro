@@ -69,7 +69,7 @@ const levels = [
       "Run on Node 22+, in CI or behind BYO AI agents without loading any browser or editor UI code.",
     href: "/docs/change-emails-in-code",
     link: "Read how to change emails in code",
-    take: "The strict JSON document model (@mailquilt/core) and zero-dependency HTML renderer (@mailquilt/renderer) underneath.",
+    take: "The strict JSON document model (@mailquilt/core) and direct email HTML renderer (@mailquilt/renderer, no MJML) underneath.",
     title: "Render and validate headless",
   },
 ];
@@ -82,9 +82,9 @@ const levels = [
         {capitalized(COUNTS.packages)} core packages, four optional add-ons.
       </h2>
       <p class="site-lead">
-        Install only what your app uses — every optional capability (importers,
-        24 MIT Starter emails, BYO AI visual diffs, Editor CLI, collaboration
-        primitives) ships zero UI and zero bundle weight until you opt in.{" "}
+        Install only what your app uses — optional packages (importers, 24 MIT
+        Starter emails, BYO AI visual diffs, Editor CLI) stay out of your
+        bundle, and built-in collaboration UI loads lazily only when enabled.{" "}
         <a class="site-link" href={withBase("/docs/packages")}>
           See all 7 packages
         </a>

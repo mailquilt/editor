@@ -79,7 +79,7 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/react-email-editor", label: "React Email editor" },
   ]}
-  description="Mailquilt Editor vs React Email editor side by side: drag-and-drop Studio vs Tiptap rich text, multi-framework Shadow DOM vs React-only, zero-dependency HTML compiler, and when to choose each."
+  description="Mailquilt Editor vs React Email editor side by side: drag-and-drop Studio vs Tiptap rich text, multi-framework Shadow DOM vs React-only, direct email HTML compiler (no MJML), and when to choose each."
   title="Mailquilt Editor vs React Email editor"
 >
   <header class="site-intro">
@@ -89,16 +89,16 @@ const sources = [
         Choose React Email's editor if your app is React-only and you want a
         Tiptap document writer integrated with React Email components. Choose
         Mailquilt Editor if you need a full multi-column drag-and-drop Studio
-        canvas (plus Simple and Full HTML modes), Shadow DOM isolation for any
-        framework, a 10 KB zero-dependency HTML compiler, and Unlayer/Beefree
-        import.
+        preset (plus the Simple preset and opt-in Full HTML mode), Shadow DOM
+        isolation for any framework, a direct email HTML compiler (no MJML), and
+        Unlayer/Beefree import.
       </p>
     </div>
   </header>
 
   <Versus
     checked={COMPARED}
-    migrationNote="Have exported HTML from React Email templates? @mailquilt/importers includes importHtml() to bring HTML emails into editable Mailquilt Format v7 blocks."
+    migrationNote="Have exported HTML from React Email templates? @mailquilt/importers includes importHtml() to bring HTML emails into editable Mailquilt Format v7 Blocks."
     ours={ours}
     rows={rows}
     slug="react-email-editor"

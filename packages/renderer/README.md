@@ -2,7 +2,7 @@
 
 Turns a Mailquilt Format `v7` email (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text, and runs pre-flight checks (`checkEmail()`). Runs without a DOM in Node and browsers.
 
-Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, 10 KB zero-dependency HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
 
 ## Prerequisites
 

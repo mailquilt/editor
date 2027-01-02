@@ -24,7 +24,7 @@
 
 > **Epistemic Status:** `hypothesis-only` (technical claims `evidence-verified`; buyer wedge preference pending primary VoC)
 
-Consensus Thesis: Mailquilt Editor is the MIT-licensed Web Component email editor with a 10 KB zero-dependency HTML compiler, verified WCAG 2.2 AA accessibility, and built-in Unlayer and Beefree JSON migration, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
+Consensus Thesis: Mailquilt Editor is the MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), verified WCAG 2.2 AA accessibility, and built-in Unlayer and Beefree JSON migration, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
 
 Keep this thesis aligned verbatim (or with exact factual parity) across the landing page, root `README.md`, `/why`, `/compare`, and launch posts.
 
@@ -39,14 +39,14 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
    - **Commercial Hosted SDKs:** Unlayer (`$250–$2,000+/mo` + AI credits), Beefree SDK (`~$350–$3,000+/mo` with server auth), Stripo Plugin (`$100–$550+/mo` metered per unique email), Topol Plugin (`$70–$300+/mo` metered per active user).
    - **Open-Source Editors:** Templatical (MIT, Vue 3 + TipTap + MJML compiler, imperative `init()`, no CDN build or starter library), GrapesJS + `grapesjs-mjml` (BSD-3 generic builder framework requiring custom panel/RTE assembly), Maily & React Email Editor (MIT React + Tiptap single-flow document editors), Easy Email (MIT OSS lacks React 19 and Safari support; Pro `$99+/mo`), EmailBuilder.js (MIT React 16–18 MUI example app you fork).
 2. **Unique Attributes (Shipped in `1.0.0` Today):**
-   - **10 KB gzipped zero-dependency direct email HTML compiler** (`@mailquilt/renderer`, `10,184` bytes lazy-loaded on Check/export; zero MJML or Cheerio dependency; runs in Node 22+ and browsers).
+   - **Direct email HTML compiler (no MJML or Cheerio):** `@mailquilt/renderer` depends only on `@mailquilt/core` (which uses `valibot` for schema validation), runs in Node 22+ and browsers without a DOM, and adds only `10,184` bytes (`10 KB` gz) as a lazy chunk in the editor's CDN build.
    - **Email on Acid cross-client test receipts** across Gmail, Apple Mail, iOS Mail, Yahoo, European webmail, Classic Outlook 2016–365, dark mode, and Arabic/Hebrew RTL (`apps/docs/docs/email-clients.mdx`).
-   - **Verified WCAG 2.2 AA accessibility including 1.4.10 Reflow at 320 px**, with keyboard and screen-reader parity for every drag action, tested via `axe-core` 4.14 across Chromium, Firefox, and WebKit (`apps/docs/docs/accessibility.mdx`).
+   - **Verified WCAG 2.2 AA accessibility including 1.4.10 Reflow at 320 px**, with keyboard and screen-reader parity for every drag action; Playwright tests run in Chromium, Firefox, and WebKit, with automated `axe-core` 4.14 WCAG 2.2 AA scans in Chromium (`apps/docs/docs/accessibility.mdx`, `packages/editor/browser-tests/helpers.ts`).
    - **Standard Shadow-DOM Web Component** (`<mailquilt-editor>` and `<mailquilt-shell>`) with zero framework wrapper drift — native React 19, Vue, Angular, Svelte, and pinned CDN builds tested as packed tarballs in CI (`packages/install-checks`).
-   - **Studio + Simple (`/`) + Full HTML authoring modes** on one versioned JSON schema (`/schema/v7.json`) with built-in **Unlayer, Beefree, MJML, and HTML importers** (`@mailquilt/importers` + browser-local `/convert`) and 24 MIT Starter emails (`@mailquilt/templates`, zero runtime dependencies).
+   - **Studio & Simple (`/`) Presets plus opt-in Full HTML Mode** on one versioned JSON schema (`/schema/v7.json`) with built-in **Unlayer, Beefree, MJML, and HTML importers** (`@mailquilt/importers` + browser-local `/convert`) and 24 MIT Starter emails (`@mailquilt/templates`, zero runtime dependencies).
 3. **Differentiated Value:**
    - **Stop renting your email editor:** Replace `$3,000–$36,000/yr` hosted SDKs and per-email metering with self-hosted MIT packages and zero external servers.
-   - **Ship emails that hold up in real inboxes without MJML bloat:** Render compact, Outlook-safe HTML in the browser or on Node 22+ servers from one 10 KB zero-dependency compiler.
+   - **Ship emails that hold up in real inboxes without MJML bloat:** Render compact, Outlook-safe HTML in the browser (`+10 KB` gz lazy chunk) or on Node 22+ servers from one direct compiler.
    - **Pass accessibility and framework checks out of the box:** Meet WCAG 2.2 AA / EAA / ADA expectations on desktop and phones, isolate styles via Shadow DOM, and embed directly in React 19, Vue, Angular, Svelte, or plain HTML.
    - **Test migration in 10 seconds with zero upload:** Paste real Unlayer JSON, Beefree JSON, MJML, or HTML into `/convert` locally in the browser before installing a package.
 4. **Best-Fit Target Segment & Explicit Anti-ICP:**
@@ -61,12 +61,12 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 
 - **1 Word:** Ownable.
 - **1 Phrase:** MIT Web Component email editor — zero MJML, WCAG 2.2 AA, Unlayer/Beefree import.
-- **1 Sentence:** The MIT-licensed Web Component email editor with a 10 KB zero-dependency HTML compiler, Email on Acid verification, WCAG 2.2 AA accessibility, and built-in Unlayer/Beefree migration.
-- **1 Paragraph:** Mailquilt Editor drops a white-label drag-and-drop email builder into React 19, Vue, Angular, Svelte, or plain HTML without hosted servers, monthly SDK fees, or MJML runtime bloat. Emails stay in your database as strict, schema-validated JSON and compile through a 10 KB zero-dependency renderer verified in Email on Acid across Gmail, Apple Mail, and Classic Outlook. Test your existing Unlayer JSON, Beefree JSON, MJML, or HTML locally in the browser before installing a single package.
+- **1 Sentence:** The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), Email on Acid verification, WCAG 2.2 AA accessibility, and built-in Unlayer/Beefree migration.
+- **1 Paragraph:** Mailquilt Editor drops a white-label drag-and-drop email builder into React 19, Vue, Angular, Svelte, or plain HTML without hosted servers, monthly SDK fees, or MJML runtime bloat. Emails stay in your database as strict, schema-validated JSON and compile through a direct renderer (`+10 KB` gz lazy chunk in the editor) verified in Email on Acid across Gmail, Apple Mail, and Classic Outlook. Test your existing Unlayer JSON, Beefree JSON, MJML, or HTML locally in the browser before installing a single package.
 
 ### 3 Locked Value Pillars (Vary Proof Order by Role, Never Invent New Pillars)
 
-1. **Zero-Dependency Direct HTML Compiler (No MJML Bloat):** 10 KB gzipped lazy-loaded compiler, zero third-party runtime dependencies, Node 22+ SSR + browser parity, Email on Acid test receipts across desktop/mobile/dark-mode/RTL.
+1. **Direct Email HTML Compiler (No MJML Bloat):** `+10 KB` gzipped lazy chunk in the editor CDN build, `@mailquilt/renderer` depends only on `@mailquilt/core` (zero MJML or DOM deps), Node 22+ SSR + browser parity, Email on Acid test receipts across desktop/mobile/dark-mode/RTL.
 2. **True Ownership & Stack Independence:** Pure MIT across all 7 packages (separate from the AGPL-3.0 Mailquilt platform), Shadow-DOM CSS isolation, typed React 19 / Vue / Svelte / Angular / CDN support, versioned JSON schema (`/schema/v7.json`), and browser-local Unlayer/Beefree/MJML/HTML importers.
 3. **Production-Grade Authoring & Accessibility Out of the Box:** Studio drag-and-drop, distraction-free Simple (`/`) mode, opt-in Full HTML mode, Check Studio (Dark-Mode Simulator, Test Personas, Brand Check, Can I email advisories), WCAG 2.2 AA + 320 px phone Reflow, plus optional Starter templates, BYO AI diffs, CLI, and CRDT-agnostic collaboration primitives.
 
@@ -77,7 +77,7 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 | **Mailquilt Editor** (MIT) | Bare **"Mailquilt"** on first reference | Prevents AGPL-3.0 confusion with `mailquilt/mailquilt` sending platform |
 | **Strict, schema-validated JSON** (mention `Format v7` in docs/schema links) | Bare **"Format v7 JSON (Blocks or HTML)"** in hero facts | Cold buyers read "v7" on a `1.0.0` hero as 6 breaking rewrites |
 | **Ready-made editor page (`<mailquilt-shell>`)** | Unexplained **"Take the Shell"** | Cold buyers mistake "Shell" + browser draft saving for a `localStorage` toy |
-| **10 KB zero-dependency HTML compiler** | **"MJML renderer"** or vague **"HTML export"** | Eliminates legacy MJML confusion and proves architectural edge |
+| **Direct email HTML compiler (no MJML)** | **"MJML renderer"** or conflating **`+10 KB` lazy CDN chunk** with standalone Node package | Eliminates legacy MJML confusion and keeps bundle-size scope exact |
 | **Row / Column / Block / Merge Tag / Inspector / Check** | Section / widget / component / variable / linter | Enforces `GLOSSARY.md` consistency |
 
 ---
@@ -86,9 +86,9 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 
 | ID | Capability / Claim | Grade | Lifecycle | Verdict | Source & Date |
 | --- | --- | --- | --- | --- | --- |
-| `EV-1` | Direct email HTML compiler lazy bundle is `10 KB` gzipped (`10,184` bytes; `9.5 KB` for `compile-html` alone) with zero third-party runtime dependencies | `WORKS` | `current` | `SUPPORTED` | `CODE`: `apps/docs/site/editor-size.ts` & `packages/renderer/package.json` (`2027-01-02`) |
+| `EV-1` | Direct email HTML compiler adds `10 KB` gzipped (`10,184` bytes lazy chunk in the editor CDN build); `@mailquilt/renderer` depends only on `@mailquilt/core` (transitive `valibot`) with zero MJML or DOM dependencies | `WORKS` | `current` | `SUPPORTED` | `CODE`: `apps/docs/site/editor-size.ts`, `packages/renderer/package.json`, `packages/core/package.json` (`2027-01-02`) |
 | `EV-2` | Exported HTML checked in Email on Acid across Gmail, Apple Mail, iOS Mail, Yahoo, European webmail, and Classic Outlook 2016–365 (including Dec 2026 1.0 direct compiler run, dark mode, and Arabic/Hebrew RTL) | `LIMITS` *(Classic Outlook B&W emoji, square corners, forced dark inversion)* | `current` | `SUPPORTED` | `CODE`: `apps/docs/docs/email-clients.mdx` (`2027-01-02`) |
-| `EV-3` | `<mailquilt-editor>` and `<mailquilt-shell>` meet WCAG 2.2 AA including 1.4.10 Reflow at 320 px, verified with `axe-core` 4.14 across Chromium, Firefox, and WebKit | `LIMITS` *(NVDA & Windows High Contrast not yet hand-checked)* | `current` | `SUPPORTED` | `CODE`: `apps/docs/docs/accessibility.mdx` (`2027-01-02`) |
+| `EV-3` | `<mailquilt-editor>` and `<mailquilt-shell>` meet WCAG 2.2 AA including 1.4.10 Reflow at 320 px; Playwright runs in Chromium, Firefox, and WebKit, with automated `axe-core` 4.14 scans in Chromium | `LIMITS` *(NVDA, real browser zoom & Windows High Contrast not yet hand-checked)* | `current` | `SUPPORTED` | `CODE`: `apps/docs/docs/accessibility.mdx` & `packages/editor/browser-tests/helpers.ts` (`2027-01-02`) |
 | `EV-4` | Works in React 19, Vue, Angular, Svelte, plain JS, and pinned CDN — verified by installing packed tarballs into fresh framework projects in CI | `WORKS` | `current` | `SUPPORTED` | `CODE`: `packages/install-checks/` & `docs/agents/decisions.md` (`2027-01-02`) |
 | `EV-5` | Pure TypeScript importers convert Unlayer JSON, Beefree JSON, MJML, and raw HTML into validated JSON locally in Node or browser (`/convert`) | `LIMITS` *(unsupported source widgets emit structured warnings rather than silent loss)* | `current` | `SUPPORTED` | `CODE`: `packages/importers/README.md` & `apps/docs/pages/convert.astro` (`2027-01-02`) |
 | `EV-6` | 24 MIT Starter emails and 20 Saved Rows with `applyBrand()` hydration and zero runtime dependencies | `WORKS` | `current` | `SUPPORTED` | `CODE`: `packages/templates/README.md` & `apps/docs/pages/templates.astro` (`2027-01-02`) |
@@ -114,7 +114,7 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 | --- | --- |
 | We are | Direct, concrete, technically literate, candid about trade-offs, plain-spoken. |
 | We are not | Hype-driven SaaS marketers, coy or punny (*no sewing/quilting puns in copy*, per `docs/agents/design.md`), defensive about rivals, or vague about constraints. |
-| Sounds like | *"Compiles to table-and-MSO email HTML in 10 KB gzipped: no MJML runtime, no hosted server, and verified in Email on Acid."* |
+| Sounds like | *"Compiles to table-and-MSO email HTML directly (+10 KB gz lazy chunk in the editor): no MJML runtime, no hosted server, and verified in Email on Acid."* |
 | Does NOT sound like | *"An AI-powered all-in-one email platform that supercharges customer engagement seamlessly."* |
 | Anti-references | Unverified superlative SaaS hero pages; all-green checkmark comparison tables; passive-aggressive rival takedowns. |
 | Same-Fact Tone Invariance | Whether writing the homepage, GitHub README, Show HN comment, or docs reference, every factual claim (license, bundle size, Outlook limits, solo maintainer, non-goals) stays identical. |

@@ -1,6 +1,6 @@
 # Mailquilt Editor
 
-**The MIT-licensed Web Component email editor with a 10 KB zero-dependency HTML compiler, verified WCAG 2.2 AA accessibility, and built-in Unlayer and Beefree JSON migration**, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
+**The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), verified WCAG 2.2 AA accessibility, and Unlayer/Beefree JSON migration**, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
 
 All 7 `@mailquilt/*` packages are **MIT licensed** and standalone (zero runtime or license dependency on the separate AGPL-3.0 [Mailquilt](https://github.com/mailquilt/mailquilt) sending platform).
 
@@ -8,9 +8,9 @@ All 7 `@mailquilt/*` packages are **MIT licensed** and standalone (zero runtime 
 
 [![Using the Mailquilt 1.0 editor: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
-- **10 KB zero-dependency HTML compiler (no MJML).** Direct table-and-MSO email HTML compilation in Node 22+ and browsers, checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, Classic Outlook 2016–365, dark mode, and Arabic/Hebrew RTL. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
+- **Direct email HTML compiler (no MJML).** Direct table-and-MSO email HTML compilation in Node 22+ and browsers (`+10 KB` gz lazy chunk in the editor CDN build), checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, Classic Outlook 2016–365, dark mode, and Arabic/Hebrew RTL. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
 - **Any framework, or none.** `<mailquilt-editor>` and `<mailquilt-shell>` are white-label Shadow-DOM Web Components used directly in React 19, Vue, Angular, Svelte, or plain HTML via a pinned CDN build, verified by installing packed tarballs into fresh projects in CI.
-- **WCAG 2.2 AA + 320 px phone Reflow.** Every drag action works from the keyboard with screen-reader announcements, tested via `axe-core` across Chromium, Firefox, and WebKit. See [Accessibility statement](https://editor.mailquilt.com/docs/accessibility).
+- **WCAG 2.2 AA + 320 px phone Reflow.** Every drag action works from the keyboard with screen-reader announcements; Playwright runs in Chromium, Firefox, and WebKit, with automated `axe-core` WCAG 2.2 AA scans in Chromium. See [Accessibility statement](https://editor.mailquilt.com/docs/accessibility).
 - **Migrate off Unlayer, Beefree, MJML, or HTML locally.** Test existing exports in the [browser converter](https://editor.mailquilt.com/convert) (nothing uploaded) or use `@mailquilt/importers` in code.
 - **Your database owns the emails.** Emails save as strict, schema-validated JSON ([JSON Schema](https://editor.mailquilt.com/schema/v7.json)), with no paid tier, no account, and no hosted service.
 

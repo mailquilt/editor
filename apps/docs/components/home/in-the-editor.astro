@@ -17,8 +17,8 @@ const widthsOf = (layout: string) => layout.split("/");
       <h2 class="site-h2">Built for real inboxes and every user</h2>
       <p class="site-lead">
         Start customers with {COUNTS.blocks} built-in Blocks ({BLOCK_NAMES}) and
-        your own 1-file Custom Blocks, across a drag-and-drop Studio canvas, a
-        distraction-free Simple (<code>/</code>) writer, or opt-in Full HTML
+        your own 1-file Custom Blocks, across the drag-and-drop Studio preset,
+        the distraction-free Simple (<code>/</code>) preset, or opt-in Full HTML
         mode.
       </p>
     </div>
@@ -81,7 +81,8 @@ const widthsOf = (layout: string) => layout.split("/");
       <p class="site-small">
         Anything that can be dragged works from the keyboard, screen readers
         announce every move, and narrow viewports switch to a touch sheet
-        layout. Verified with axe-core across Chromium, Firefox and WebKit.
+        layout. Playwright tests run in Chromium, Firefox and WebKit, with
+        automated axe-core WCAG 2.2 AA scans in Chromium.
       </p>
       <a class="site-link site-small" href={withBase("/docs/accessibility")}>
         Read the accessibility statement
@@ -95,9 +96,10 @@ const widthsOf = (layout: string) => layout.split("/");
       </p>
       <h3 class="site-h3">Multi-ESP Merge Tags, Conditions &amp; Loops</h3>
       <p class="site-small">
-        Typing <code>{"{{"}</code> opens your app's Merge Tags with fallbacks,
-        display conditions and repeating Row loops — exporting clean Handlebars,
-        Liquid, Jinja or Mailchimp syntax untouched.
+        Typing <code>{"{{"}</code> opens your app's Merge Tags with inline
+        fallbacks, while Display Conditions and Repeating Row Loops configure in
+        the Right Inspector — compiling to Handlebars, Liquid and Jinja (plus
+        Mailchimp for Merge Tags and basic conditions).
       </p>
       <a class="site-link site-small" href={withBase("/docs/dynamic-emails")}>
         Read dynamic emails
