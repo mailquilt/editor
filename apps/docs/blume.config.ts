@@ -472,6 +472,7 @@ export default defineConfig({
       sameAs: [
         "https://mailquilt.com",
         "https://github.com/mailquilt",
+        "https://github.com/mailquilt/mailquilt",
         NPM,
         AUTHOR.url,
       ],
