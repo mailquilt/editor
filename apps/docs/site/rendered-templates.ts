@@ -1,7 +1,8 @@
 // Build-time renderer and static asset emitter for @mailquilt/templates.
-// Emits static .json, .html, and .preview.html files under public/template-assets/
-// so /templates stays lightweight (~25 KB HTML) and scales cleanly as more
-// Starter emails and Saved Rows are added.
+// Emits static .json, .html, and .preview.txt files under public/template-assets/
+// so /templates stays lightweight (~25 KB HTML), never hits Cloudflare's HTML
+// redirect/script-injection pipeline for iframe previews, and scales cleanly as
+// more Starter emails and Saved Rows are added.
 import { mkdir, rm, writeFile } from "node:fs/promises";
 
 import { createEmail, loadBlocksDocument } from "@mailquilt/core";
@@ -118,12 +119,9 @@ const renderBundle = async ({
   const json = `${JSON.stringify(normalized, null, 2)}\n`;
   const html = await renderEmail(normalized);
   const tags = [...new Set(html.match(new RegExp(MERGE_TAG.source, "gu")))];
-  // Preview HTML is loaded inside /templates iframes only (never downloaded as
-  // email source), so mark it noindex/nofollow in addition to _headers.
-  const preview = fillMergeTags(html, TEMPLATE_SAMPLES).replace(
-    "<head>",
-    '<head><meta name="robots" content="noindex, nofollow">'
-  );
+  // Preview payloads are emitted as .preview.txt and injected into /templates
+  // sandboxed iframes via srcdoc (never fetched as .html URLs).
+  const preview = fillMergeTags(html, TEMPLATE_SAMPLES);
 
   return {
     html,
@@ -137,7 +135,7 @@ const renderBundle = async ({
       jsonUrl: `/template-assets/${folder}/${slug}.json`,
       kind,
       name,
-      previewUrl: `/template-assets/${folder}/${slug}.preview.html`,
+      previewUrl: `/template-assets/${folder}/${slug}.preview.txt`,
       rowWidths: normalized.rows.map((r) => r.columns.map((c) => c.width)),
       shape: emailShape(normalized),
       size: htmlSize(html),
@@ -190,7 +188,7 @@ const getRenderedBundles = () => {
   return cachedBundles;
 };
 
-/** Writes all static JSON, HTML, and preview HTML assets into `public/template-assets/`. */
+/** Writes all static JSON, HTML, and `.preview.txt` assets into `public/template-assets/`. */
 export const writeTemplateAssets = async (publicDir: URL) => {
   const { rows, starters } = await getRenderedBundles();
   const rootDir = new URL("template-assets/", publicDir);
@@ -210,7 +208,14 @@ export const writeTemplateAssets = async (publicDir: URL) => {
 
 export const getTemplateGalleryData = async () => {
   const { rows, starters } = await getRenderedBundles();
+  const previewHtmlById: ReadonlyMap<string, string> = new Map(
+    [...starters, ...rows].map(({ item, preview }) => [
+      `${item.kind}-${item.slug}`,
+      preview,
+    ])
+  );
   return {
+    previewHtmlById,
     rowCategories: SAVED_ROW_CATEGORIES,
     rows: rows.map((entry) => entry.item),
     starterCategories: STARTER_EMAIL_CATEGORIES,

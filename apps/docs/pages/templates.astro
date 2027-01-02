@@ -11,7 +11,7 @@ import { SITE_URL } from "../site/project.ts";
 import { getTemplateGalleryData } from "../site/rendered-templates.ts";
 import type { BenchItemData } from "../site/templates-bench.ts";
 
-const { rowCategories, rows, starterCategories, starters } =
+const { previewHtmlById, rowCategories, rows, starterCategories, starters } =
   await getTemplateGalleryData();
 
 const toBenchItem = (item: (typeof starters)[number]): BenchItemData => ({
@@ -68,8 +68,9 @@ const allBenchItems: BenchItemData[] = groupedCollections.flatMap(
 );
 const [first] = allBenchItems;
 const [firstCollection] = collections;
+const firstPreviewHtml = first ? (previewHtmlById.get(first.id) ?? "") : "";
 
-if (!first || !firstCollection) {
+if (!first || !firstCollection || !firstPreviewHtml) {
   throw new Error("@mailquilt/templates exported no Starter emails.");
 }
 const templateListSchema = {
@@ -389,8 +390,9 @@ const templateListSchema = {
               <div class="proof-sheet">
                 <iframe
                   data-desk-frame
+                  data-preview-url={first.previewUrl}
                   sandbox="allow-same-origin"
-                  src={first.previewUrl}
+                  srcdoc={firstPreviewHtml}
                   title={`${first.name} email preview`}
                 />
               </div>
@@ -402,7 +404,7 @@ const templateListSchema = {
                 <a
                   class="site-link"
                   data-desk-error-link
-                  href={first.previewUrl}
+                  href={first.htmlUrl}
                   rel="nofollow noopener noreferrer"
                   target="_blank"
                 >
@@ -497,7 +499,7 @@ const templateListSchema = {
                   <a
                     class="site-link site-small"
                     data-desk-open-html
-                    href={first.previewUrl}
+                    href={first.htmlUrl}
                     rel="nofollow noopener noreferrer"
                     target="_blank"
                   >
@@ -521,7 +523,7 @@ const templateListSchema = {
           {allBenchItems.map((item) => (
             <li>
               <strong>{item.name}</strong> ({item.categoryLabel}, {item.size}) —{" "}
-              <a class="site-link" href={item.previewUrl} rel="nofollow">
+              <a class="site-link" href={item.htmlUrl} rel="nofollow">
                 Preview HTML
               </a>
               ,{" "}

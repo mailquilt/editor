@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { BLOCK_TYPES, loadBlocksDocument, loadDocument } from "@mailquilt/core";
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 
 import {
   DEFAULT_ACCENT,
@@ -901,10 +901,95 @@ test("the sizes and accent the site states are the editor's own", async ({
   }).toStrictEqual(DEFAULT_ACCENT);
 });
 
+const SANDBOX_SRCDOC_MSG =
+  "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed and the 'allow-scripts' permission is not set.";
+
+/**
+ * Playwright's trace snapshotter injects a script into every frame, which
+ * Chromium logs as a sandbox error on `about:srcdoc` even when the iframe has
+ * zero scripts. Detect when trace snapshots are active for the current run so
+ * `--trace=off` runs enforce unfiltered zero console errors.
+ */
+const hasTraceSnapshots = (testInfo: TestInfo): boolean => {
+  const { trace } = testInfo.project.use;
+  if (!trace || trace === "off") {
+    return false;
+  }
+  const mode = typeof trace === "string" ? trace : trace.mode;
+  const snapshots =
+    typeof trace === "string" ? true : trace.snapshots !== false;
+  if (!snapshots || mode === "off") {
+    return false;
+  }
+  if (mode === "retain-on-first-failure") {
+    return testInfo.retry === 0;
+  }
+  if (mode === "on-first-retry") {
+    return testInfo.retry === 1;
+  }
+  if (mode === "on-all-retries") {
+    return testInfo.retry > 0;
+  }
+  return true;
+};
+
+const countPreviewScripts = (frame: ReturnType<Page["locator"]>) =>
+  frame.evaluate((el) => {
+    const doc = (el as HTMLIFrameElement).contentDocument;
+    if (!doc) {
+      return -1;
+    }
+    const inlineHandlers = [...doc.querySelectorAll("*")].filter((node) =>
+      [...node.attributes].some((attr) =>
+        attr.name.toLowerCase().startsWith("on")
+      )
+    ).length;
+    return doc.querySelectorAll("script").length + inlineHandlers;
+  });
+
 test("templates Specimen Bench switches collections, filters, navigates by keyboard, and proofs widths", async ({
   page,
-}) => {
+}, testInfo) => {
+  const pageErrors: string[] = [];
+  const consoleErrors: string[] = [];
+  const previewHtmlRequests: string[] = [];
+  const traceSnapshots = hasTraceSnapshots(testInfo);
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() !== "error") {
+      return;
+    }
+    if (
+      traceSnapshots &&
+      msg.text() === SANDBOX_SRCDOC_MSG &&
+      msg.location().url === "about:srcdoc"
+    ) {
+      return;
+    }
+    consoleErrors.push(msg.text());
+  });
+  page.on("request", (req) => {
+    const { pathname } = new URL(req.url());
+    if (
+      pathname.startsWith("/template-assets/") &&
+      pathname.endsWith(".html")
+    ) {
+      previewHtmlRequests.push(pathname);
+    }
+  });
+
   await page.goto("/templates");
+
+  const frame = page.locator("[data-desk-frame]");
+  await expect(frame).not.toHaveAttribute("src");
+  await expect(frame).toHaveAttribute(
+    "data-preview-url",
+    /\/template-assets\/starters\/.*\.preview\.txt$/u
+  );
+  await expect(frame).toHaveAttribute("srcdoc", /<!doctype html>/iu);
+  expect(await countPreviewScripts(frame)).toBe(0);
 
   const visibleItems = page.locator("button[data-bench-item]:visible");
   await expect(visibleItems).toHaveCount(24);
@@ -951,8 +1036,61 @@ test("templates Specimen Bench switches collections, filters, navigates by keybo
   await page.getByRole("tab", { name: /Saved Rows/u }).click();
   await expect(visibleItems).toHaveCount(20);
   await expect(page.locator("[data-bench-status]")).toHaveText("20 / 20");
-  await expect(page.locator("[data-desk-frame]")).toHaveAttribute(
-    "src",
-    /\/template-assets\/rows\//u
+  await expect(frame).not.toHaveAttribute("src");
+  await expect(frame).toHaveAttribute(
+    "data-preview-url",
+    /\/template-assets\/rows\/.*\.preview\.txt$/u
   );
+  await expect(frame).toHaveAttribute("srcdoc", /<!doctype html>/iu);
+  expect(await countPreviewScripts(frame)).toBe(0);
+  expect(previewHtmlRequests).toStrictEqual([]);
+  expect(pageErrors).toStrictEqual([]);
+  expect(consoleErrors).toStrictEqual([]);
+});
+
+test("templates Specimen Bench cancels stale preview fetches when returning to a loaded specimen", async ({
+  page,
+}) => {
+  await page.goto("/templates");
+
+  const frame = page.locator("[data-desk-frame]");
+  const slot = page.locator("[data-desk-slot]");
+  const initialUrl = await frame.getAttribute("data-preview-url");
+  const rawTitle = await page.locator("[data-desk-title]").textContent();
+  const initialTitle = rawTitle?.trim() ?? "";
+  expect(initialUrl).toMatch(/\/template-assets\/starters\/.*\.preview\.txt$/u);
+
+  const fetchStarted = deferred();
+  const releaseFetch = deferred();
+  let heldUrl: string | undefined;
+
+  await page.route("**/template-assets/**/*.preview.txt", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (!heldUrl) {
+      heldUrl = new URL(route.request().url()).pathname;
+      fetchStarted.resolve();
+      await releaseFetch.promise;
+    }
+    await route.fulfill({ body, response });
+  });
+
+  // Switch A -> uncached B (held past the 150ms loading delay), then back B -> A.
+  await page.getByRole("button", { name: "Next template" }).click();
+  await fetchStarted.promise;
+  expect(heldUrl).toBeDefined();
+  expect(heldUrl).not.toBe(initialUrl);
+  await expect(slot).toHaveAttribute("data-loading", "true");
+
+  await page.getByRole("button", { name: "Previous template" }).click();
+  await expect(page.locator("[data-desk-title]")).toHaveText(
+    initialTitle ?? ""
+  );
+  await expect(slot).not.toHaveAttribute("data-loading");
+
+  // Release B's held response and confirm it cannot overwrite A or re-trigger loading.
+  releaseFetch.resolve();
+  await page.waitForTimeout(250);
+  await expect(frame).toHaveAttribute("data-preview-url", initialUrl ?? "");
+  await expect(slot).not.toHaveAttribute("data-loading");
 });

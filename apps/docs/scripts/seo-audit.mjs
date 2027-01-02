@@ -1,7 +1,7 @@
 // Verifies built docs SEO invariants via `blume audit --json` plus targeted
 // checks on `_headers` and JSON-LD schema for interactive pages.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const docsDir = path.resolve(import.meta.dirname, "..");
@@ -111,6 +111,26 @@ const rootRules = headerRoutes.get("/*") ?? [];
 if (rootRules.some((rule) => /^X-Robots-Tag:.*noindex/iu.test(rule))) {
   failures.push(
     "[error] GLOBAL_NOINDEX (dist/_headers): /* must never set X-Robots-Tag: noindex."
+  );
+}
+
+const previewHtmlFiles = globSync("template-assets/**/*.preview.html", {
+  cwd: distDir,
+});
+if (previewHtmlFiles.length > 0) {
+  failures.push(
+    `[error] PREVIEW_HTML_EMITTED (dist/template-assets): Expected .preview.txt instead of .preview.html (found ${previewHtmlFiles.length} file(s)).`
+  );
+}
+
+const notFoundHtml = readFileSync(path.join(distDir, "404.html"), "utf-8");
+if (
+  !/<meta\s+(?:content=["'][^"']*noindex[^"']*["']\s+name=["']robots["']|name=["']robots["']\s+content=["'][^"']*noindex[^"']*["'])/iu.test(
+    notFoundHtml
+  )
+) {
+  failures.push(
+    "[error] NOT_FOUND_INDEXABLE (dist/404.html): 404.html must include <meta name='robots' content='noindex'>."
   );
 }
 

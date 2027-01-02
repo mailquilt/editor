@@ -1,5 +1,7 @@
 export const DEFAULT_SITE_URL = "https://editor.mailquilt.com";
 export const INDEXNOW_ENDPOINT = "https://api.indexnow.org/indexnow";
+export const INDEXNOW_WAIT_ATTEMPTS = 24;
+export const INDEXNOW_WAIT_INTERVAL_MS = 20_000;
 
 const INDEXNOW_KEY_RE = /^[A-Za-z0-9-]{8,128}$/u;
 const SITEMAP_LOC_RE = /<loc>(?<url>[^<]+)<\/loc>/gu;

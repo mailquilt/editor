@@ -230,10 +230,16 @@ const start = () => {
   }
 
   let starting = false;
+  let nearViewport = typeof IntersectionObserver === "undefined";
   let cleanupWatch: (() => void) | undefined;
 
   const tryStartEditor = () => {
-    if (starting || !stage.isConnected || !isWideEnough(stage)) {
+    if (
+      starting ||
+      !nearViewport ||
+      !stage.isConnected ||
+      !isWideEnough(stage)
+    ) {
       return;
     }
     starting = true;
@@ -245,20 +251,46 @@ const start = () => {
     });
   };
 
-  // The home page's editor is the desktop one, beside its code. A scrollbar
-  // can take the stage under that width at the breakpoint, and a visitor may
-  // load the page narrow and later widen or rotate it.
-  tryStartEditor();
+  // Defer downloading @mailquilt/editor until the stage is near the viewport
+  // and wide enough for the desktop editor. A scrollbar can take the stage
+  // under that width at the breakpoint, and a visitor may load the page narrow
+  // and later widen or rotate it.
+  const media = window.matchMedia("(min-width: 44rem)");
+  const resizeObserver = new ResizeObserver(tryStartEditor);
+  const intersectionObserver =
+    typeof IntersectionObserver === "undefined"
+      ? undefined
+      : new IntersectionObserver(
+          (entries) => {
+            const latest = entries.at(-1);
+            if (!latest) {
+              return;
+            }
+            nearViewport = latest.isIntersecting;
+            if (nearViewport) {
+              tryStartEditor();
+            }
+          },
+          { rootMargin: "300px" }
+        );
+
+  const disconnectWatch = () => {
+    intersectionObserver?.disconnect();
+    resizeObserver.disconnect();
+    media.removeEventListener("change", tryStartEditor);
+    document.removeEventListener("astro:before-swap", disconnectWatch);
+  };
+  cleanupWatch = disconnectWatch;
+
+  if (intersectionObserver) {
+    intersectionObserver.observe(stage);
+  } else {
+    tryStartEditor();
+  }
   if (!starting) {
-    const media = window.matchMedia("(min-width: 44rem)");
-    const observer = new ResizeObserver(tryStartEditor);
-    observer.observe(stage);
+    resizeObserver.observe(stage);
     media.addEventListener("change", tryStartEditor);
-    cleanupWatch = () => {
-      observer.disconnect();
-      media.removeEventListener("change", tryStartEditor);
-    };
-    document.addEventListener("astro:before-swap", cleanupWatch, {
+    document.addEventListener("astro:before-swap", disconnectWatch, {
       once: true,
     });
   }

@@ -21,15 +21,19 @@ jobs:
   submit:
     name: Submit sitemap URLs to IndexNow
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Check INDEXNOW_KEY secret
         id: check_key
         env:
+          EVENT_NAME: ${{ github.event_name }}
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
         run: |
           if [ -n "$INDEXNOW_KEY" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::INDEXNOW_KEY secret is not configured (--strict on workflow_dispatch)."
+            exit 1
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "INDEXNOW_KEY secret is not configured yet; skipping IndexNow submission."
@@ -54,5 +58,11 @@ jobs:
       - if: steps.check_key.outputs.configured == 'true'
         name: Submit live sitemap URLs to IndexNow
         env:
+          EVENT_NAME: ${{ github.event_name }}
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
-        run: node apps/docs/scripts/submit-indexnow.ts --wait
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            node apps/docs/scripts/submit-indexnow.ts --wait --strict
+          else
+            node apps/docs/scripts/submit-indexnow.ts --wait
+          fi
