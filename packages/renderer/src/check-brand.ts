@@ -22,8 +22,19 @@ import {
 import type { Rgba } from "@mailquilt/core/internal";
 
 import type { BrandFinding, CheckEmailFix, Problem } from "./check-email.js";
-import { parseHttpUrl } from "./check-links.js";
-import { htmlToPlainText } from "./render-text.js";
+import { parseHttpUrl, stripNonRenderedHtmlElements } from "./check-links.js";
+import { decodeHtmlAttributeEntities } from "./escape.js";
+import {
+  asciiLowerCase,
+  htmlToPlainText,
+  isHtmlWhitespace,
+  isTagNameBoundary,
+  skipHtmlWhitespace,
+} from "./render-text.js";
+import {
+  isDefaultSocialIconsUrl,
+  isMailquiltJsDelivrIconUrl,
+} from "./social-icons.js";
 
 /** An approved brand color: a CSS color string, or an object with a display name. */
 export type BrandColor =
@@ -45,6 +56,13 @@ export interface BrandCheckOptions {
   readonly allowedLinkDomains?: readonly string[] | undefined;
   /** Optional stricter maximum HTML size in kilobytes (defaults to Gmail's 102 KB limit). */
   readonly maxHtmlKilobytes?: number | undefined;
+  /**
+   * When `true`, emits a non-blocking `severity: "advisory"` finding
+   * (`code: "custom-rule"`, `customCode: "brand-self-hosted-social-icons"`)
+   * if the email loads Social Block icons from the default jsDelivr CDN
+   * instead of a host-configured `socialIconsUrl`. Defaults to `false`.
+   */
+  readonly requireSelfHostedSocialIcons?: boolean | undefined;
 }
 
 interface NormalizedBrandColor {
@@ -684,6 +702,272 @@ const collectBrandFontProblems = (
     }
   }
   return problems;
+};
+
+const SELF_HOSTED_SOCIAL_ICONS_CODE = "brand-self-hosted-social-icons";
+const SELF_HOSTED_SOCIAL_ICONS_TITLE = "Default jsDelivr social icon CDN";
+
+const readImgAttrNameEnd = (lower: string, start: number): number => {
+  let index = start;
+  while (
+    index < lower.length &&
+    !isHtmlWhitespace(lower[index]) &&
+    lower[index] !== "=" &&
+    lower[index] !== ">" &&
+    lower[index] !== "/"
+  ) {
+    index += 1;
+  }
+  return index;
+};
+
+const readImgAttrValue = (
+  source: string,
+  start: number
+): { readonly nextIndex: number; readonly value: string } | null => {
+  const quote = source[start];
+  if (quote === '"' || quote === "'") {
+    const closeIndex = source.indexOf(quote, start + 1);
+    if (closeIndex === -1) {
+      return null;
+    }
+    return {
+      nextIndex: closeIndex + 1,
+      value: source.slice(start + 1, closeIndex),
+    };
+  }
+  let index = start;
+  while (
+    index < source.length &&
+    !isHtmlWhitespace(source[index]) &&
+    source[index] !== ">"
+  ) {
+    index += 1;
+  }
+  let value = source.slice(start, index);
+  if (source[index] === ">" && value.endsWith("/")) {
+    value = value.slice(0, -1);
+  }
+  return { nextIndex: index, value };
+};
+
+const scanImgTagSrc = (
+  source: string,
+  lower: string,
+  start: number
+): {
+  readonly closed: boolean;
+  readonly nextIndex: number;
+  readonly src?: string;
+} => {
+  let index = start;
+  let src: string | undefined;
+
+  while (index < lower.length) {
+    index = skipHtmlWhitespace(lower, index);
+    if (index >= lower.length) {
+      return { closed: false, nextIndex: lower.length };
+    }
+    if (lower[index] === ">") {
+      return {
+        closed: true,
+        nextIndex: index + 1,
+        ...(src === undefined ? {} : { src }),
+      };
+    }
+    if (lower[index] === "/") {
+      index += 1;
+      continue;
+    }
+    const nameEnd = readImgAttrNameEnd(lower, index);
+    if (nameEnd === index) {
+      index += 1;
+      continue;
+    }
+    const attrName = lower.slice(index, nameEnd);
+    index = skipHtmlWhitespace(lower, nameEnd);
+    if (lower[index] !== "=") {
+      continue;
+    }
+    const parsed = readImgAttrValue(
+      source,
+      skipHtmlWhitespace(lower, index + 1)
+    );
+    if (!parsed) {
+      return { closed: false, nextIndex: lower.length };
+    }
+    if (attrName === "src" && src === undefined) {
+      src = parsed.value;
+    }
+    index = parsed.nextIndex;
+  }
+
+  return { closed: false, nextIndex: lower.length };
+};
+
+const countDefaultSocialIconImgs = (rawHtml: string | undefined): number => {
+  if (rawHtml === undefined || rawHtml === "") {
+    return 0;
+  }
+  const cleaned = stripNonRenderedHtmlElements(rawHtml);
+  const lower = asciiLowerCase(cleaned);
+  let count = 0;
+  let cursor = 0;
+
+  while (cursor < lower.length) {
+    const tagStart = lower.indexOf("<img", cursor);
+    if (tagStart === -1) {
+      break;
+    }
+    if (!isTagNameBoundary(lower[tagStart + 4])) {
+      cursor = tagStart + 4;
+      continue;
+    }
+    const scanned = scanImgTagSrc(cleaned, lower, tagStart + 4);
+    cursor = scanned.nextIndex;
+    if (scanned.closed && scanned.src !== undefined) {
+      const decoded = decodeHtmlAttributeEntities(scanned.src).trim();
+      if (isMailquiltJsDelivrIconUrl(decoded)) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+};
+
+const htmlUsesDefaultSocialIcons = (
+  renderedHtml: string | undefined
+): boolean => countDefaultSocialIconImgs(renderedHtml) > 0;
+
+export interface SelfHostedSocialIconsContext {
+  readonly hasSuppliedHtml?: boolean | undefined;
+  readonly renderedHtml?: string | undefined;
+  readonly socialIconsUrl?: string | undefined;
+}
+
+const socialBlocksUseDefaultCdn = (
+  context: SelfHostedSocialIconsContext | undefined,
+  htmlBlockJsDelivrImgs: number
+): boolean => {
+  const configuredUrl = context?.socialIconsUrl;
+  const hasExplicitUrl =
+    configuredUrl !== undefined && configuredUrl.trim() !== "";
+  if (hasExplicitUrl && isMailquiltJsDelivrIconUrl(configuredUrl)) {
+    return true;
+  }
+  const renderedHtml = context?.renderedHtml;
+  const hasNonEmptySuppliedHtml =
+    context?.hasSuppliedHtml === true &&
+    renderedHtml !== undefined &&
+    renderedHtml.trim() !== "";
+  if (!hasExplicitUrl && !hasNonEmptySuppliedHtml) {
+    return isDefaultSocialIconsUrl(configuredUrl);
+  }
+  return countDefaultSocialIconImgs(renderedHtml) > htmlBlockJsDelivrImgs;
+};
+
+/**
+ * Evaluates opt-in `brand.requireSelfHostedSocialIcons` advisories against a
+ * `BlocksDocument` (both Social Blocks and raw `html` blocks).
+ */
+export const collectSelfHostedSocialIconAdvisories = (
+  document: BlocksDocument,
+  brand: BrandCheckOptions,
+  socialIconsContext?: SelfHostedSocialIconsContext
+): Problem[] => {
+  if (brand.requireSelfHostedSocialIcons !== true) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  const linkedSocialBlocks: {
+    readonly blockId: string;
+    readonly columnId: string;
+    readonly rowId: string;
+  }[] = [];
+  let htmlBlockJsDelivrImgs = 0;
+
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (block.type === "html") {
+          const hits = countDefaultSocialIconImgs(block.props.html);
+          if (hits > 0) {
+            htmlBlockJsDelivrImgs += hits;
+            problems.push({
+              blockId: block.id,
+              code: "custom-rule",
+              columnId: column.id,
+              customCode: SELF_HOSTED_SOCIAL_ICONS_CODE,
+              field: "html",
+              message:
+                "HTML block loads Social Block icons from jsDelivr by default. Copy the PNGs with `mailquilt-editor copy-icons <dir>` and host them yourself.",
+              rowId: row.id,
+              severity: "advisory",
+              title: SELF_HOSTED_SOCIAL_ICONS_TITLE,
+            });
+          }
+        } else if (
+          block.type === "social" &&
+          block.props.links.some((link) => link.url !== undefined)
+        ) {
+          linkedSocialBlocks.push({
+            blockId: block.id,
+            columnId: column.id,
+            rowId: row.id,
+          });
+        }
+      }
+    }
+  }
+
+  if (
+    linkedSocialBlocks.length > 0 &&
+    socialBlocksUseDefaultCdn(socialIconsContext, htmlBlockJsDelivrImgs)
+  ) {
+    for (const target of linkedSocialBlocks) {
+      problems.push({
+        blockId: target.blockId,
+        code: "custom-rule",
+        columnId: target.columnId,
+        customCode: SELF_HOSTED_SOCIAL_ICONS_CODE,
+        field: "links",
+        message:
+          "Social Block icons load from jsDelivr by default. Copy the PNGs with `mailquilt-editor copy-icons <dir>` and pass `socialIconsUrl` to self-host them.",
+        rowId: target.rowId,
+        severity: "advisory",
+        title: SELF_HOSTED_SOCIAL_ICONS_TITLE,
+      });
+    }
+  }
+
+  return problems;
+};
+
+/**
+ * Evaluates opt-in `brand.requireSelfHostedSocialIcons` advisories against an
+ * `HtmlDocument`.
+ */
+export const collectHtmlSelfHostedSocialIconAdvisories = (
+  brand: BrandCheckOptions,
+  renderedHtml: string | undefined
+): Problem[] => {
+  if (
+    brand.requireSelfHostedSocialIcons !== true ||
+    !htmlUsesDefaultSocialIcons(renderedHtml)
+  ) {
+    return [];
+  }
+  return [
+    {
+      code: "custom-rule",
+      customCode: SELF_HOSTED_SOCIAL_ICONS_CODE,
+      field: "html",
+      message:
+        "Email HTML loads Social Block icons from jsDelivr by default. Copy the PNGs with `mailquilt-editor copy-icons <dir>` and pass `socialIconsUrl` to self-host them.",
+      severity: "advisory",
+      title: SELF_HOSTED_SOCIAL_ICONS_TITLE,
+    },
+  ];
 };
 
 /**

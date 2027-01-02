@@ -42,6 +42,8 @@ import {
 import {
   collectBrandProblems,
   collectHtmlBrandProblems,
+  collectHtmlSelfHostedSocialIconAdvisories,
+  collectSelfHostedSocialIconAdvisories,
 } from "./check-brand.js";
 import type { BrandCheckOptions } from "./check-brand.js";
 import {
@@ -2010,13 +2012,16 @@ const collectExtendedProblems = async (
     | "subject"
   > & {
     readonly checkableLinks: ReturnType<typeof collectCheckableLinks>;
+    readonly hasSuppliedHtml: boolean;
     readonly renderOptions: RenderEmailOptions;
   }
 ): Promise<{
+  brandAdvisories: Problem[];
   builtInProblems: Problem[];
   customRuleProblems: Problem[];
   deliverabilityProblems: Problem[];
 }> => {
+  const brandAdvisories: Problem[] = [];
   const builtInProblems: Problem[] = [];
   const deliverabilityProblems: Problem[] = [];
   const {
@@ -2026,6 +2031,7 @@ const collectExtendedProblems = async (
     compatibility,
     deliverability,
     disabledChecks,
+    hasSuppliedHtml,
     renderOptions,
     rules,
     signal,
@@ -2043,6 +2049,13 @@ const collectExtendedProblems = async (
         subject,
         customBlockMap
       )
+    );
+    brandAdvisories.push(
+      ...collectSelfHostedSocialIconAdvisories(document, brand, {
+        hasSuppliedHtml,
+        renderedHtml,
+        socialIconsUrl: renderOptions.socialIconsUrl,
+      })
     );
   }
   if (compatibility === true || typeof compatibility === "object") {
@@ -2100,7 +2113,12 @@ const collectExtendedProblems = async (
           signal
         )
       : [];
-  return { builtInProblems, customRuleProblems, deliverabilityProblems };
+  return {
+    brandAdvisories,
+    builtInProblems,
+    customRuleProblems,
+    deliverabilityProblems,
+  };
 };
 
 const translatableBlockField = (block: Block): string => {
@@ -2536,6 +2554,7 @@ const checkHtmlDocument = async (
     ),
   ];
 
+  const brandAdvisories: Problem[] = [];
   if (brand !== undefined) {
     const htmlBodyText = htmlToPlainText(renderedHtml, { includeLinks: false });
     const combinedText =
@@ -2550,6 +2569,9 @@ const checkHtmlDocument = async (
         checkableLinks,
         subject
       )
+    );
+    brandAdvisories.push(
+      ...collectHtmlSelfHostedSocialIconAdvisories(brand, renderedHtml)
     );
   }
   if (compatibility === true || typeof compatibility === "object") {
@@ -2590,6 +2612,7 @@ const checkHtmlDocument = async (
       : [];
   return [
     ...filterDisabledProblems(builtInProblems, disabledChecks),
+    ...brandAdvisories,
     ...deliverabilityProblems,
     ...customRuleProblems,
   ];
@@ -2819,31 +2842,41 @@ export const checkEmail = async (
       requireMergeTagFallbacks,
     })
   );
-  const { builtInProblems, customRuleProblems, deliverabilityProblems } =
-    await collectExtendedProblems(
-      loaded.document,
-      targetDocument,
-      renderedHtml,
-      customBlocks,
-      {
-        brand,
-        checkableLinks,
-        checkLinks,
-        compatibility,
-        deliverability,
-        disabledChecks,
-        renderOptions,
-        rules,
-        signal,
-        subject,
-      }
-    );
+  const {
+    brandAdvisories,
+    builtInProblems,
+    customRuleProblems,
+    deliverabilityProblems,
+  } = await collectExtendedProblems(
+    loaded.document,
+    targetDocument,
+    renderedHtml,
+    customBlocks,
+    {
+      brand,
+      checkableLinks,
+      checkLinks,
+      compatibility,
+      deliverability,
+      disabledChecks,
+      hasSuppliedHtml: html !== undefined,
+      renderOptions,
+      rules,
+      signal,
+      subject,
+    }
+  );
   const filteredBuiltIn = filterDisabledProblems(
     [...problems, ...builtInProblems],
     disabledChecks
   );
   return remapExpandedLoopProblems(
-    [...filteredBuiltIn, ...deliverabilityProblems, ...customRuleProblems],
+    [
+      ...filteredBuiltIn,
+      ...brandAdvisories,
+      ...deliverabilityProblems,
+      ...customRuleProblems,
+    ],
     expandedRowSourceIds
   );
 };

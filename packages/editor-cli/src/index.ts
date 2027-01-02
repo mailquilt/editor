@@ -1,5 +1,6 @@
 export { runCli } from "./cli.js";
 export { runCheck } from "./commands/check.js";
+export { runCopyIcons } from "./commands/copy-icons.js";
 export { runDev } from "./commands/dev.js";
 export { runImport } from "./commands/import.js";
 export { runRender } from "./commands/render.js";

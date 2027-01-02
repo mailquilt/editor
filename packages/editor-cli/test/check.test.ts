@@ -326,4 +326,84 @@ describe("mailquilt-editor check", () => {
       unknownBrandExit: 1,
     });
   });
+
+  it("supports brand.requireSelfHostedSocialIcons as a non-blocking advisory and validates its type", async () => {
+    const dir = createTempDir();
+    const editor = createEditor({ document: buildCleanEmail() });
+    editor.apply({
+      blockType: "social",
+      props: {
+        links: [{ network: "website", url: "https://example.com" }],
+      },
+      rowIndex: 2,
+      type: "insertBlockInNewRow",
+    });
+    writeFileSync(
+      path.join(dir, "social.json"),
+      JSON.stringify(editor.getDocument())
+    );
+
+    const advisoryRun = createBufferIo(dir);
+    const advisoryExit = await runCheck(
+      [
+        "social.json",
+        "--brand",
+        '{"requireSelfHostedSocialIcons":true}',
+        "--json",
+      ],
+      advisoryRun.io
+    );
+    const advisoryReport = JSON.parse(advisoryRun.getStdout()) as {
+      advisoryCount?: number;
+      passed: boolean;
+      problemCount: number;
+      problems: { code: string; customCode?: string; severity?: string }[];
+    };
+
+    const customUrlRun = createBufferIo(dir);
+    const customUrlExit = await runCheck(
+      [
+        "social.json",
+        "--brand",
+        '{"requireSelfHostedSocialIcons":true}',
+        "--social-icons-url",
+        "https://cdn.example.com/email-icons",
+        "--json",
+      ],
+      customUrlRun.io
+    );
+    const customUrlReport = JSON.parse(customUrlRun.getStdout()) as {
+      passed: boolean;
+      problems: unknown[];
+    };
+
+    const invalidTypeRun = createBufferIo(dir);
+    const invalidTypeExit = await runCheck(
+      ["social.json", "--brand", '{"requireSelfHostedSocialIcons":"yes"}'],
+      invalidTypeRun.io
+    );
+
+    expect({
+      advisoryCount: advisoryReport.advisoryCount,
+      advisoryExit,
+      advisoryPassed: advisoryReport.passed,
+      advisoryProblemCount: advisoryReport.problemCount,
+      customCodes: advisoryReport.problems.map((p) => p.customCode),
+      customUrlExit,
+      customUrlProblems: customUrlReport.problems,
+      invalidTypeExit,
+    }).toStrictEqual({
+      advisoryCount: 1,
+      advisoryExit: 0,
+      advisoryPassed: true,
+      advisoryProblemCount: 0,
+      customCodes: ["brand-self-hosted-social-icons"],
+      customUrlExit: 0,
+      customUrlProblems: [],
+      invalidTypeExit: 1,
+    });
+    expect(invalidTypeRun.getStderr()).toContain(
+      "requireSelfHostedSocialIcons must be a boolean"
+    );
+  });
 });
