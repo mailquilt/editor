@@ -1,0 +1,155 @@
+---
+// Commercial solution page: BYO AI email builder SDK with validated canvas diffs.
+import SolutionPage from "../../components/solution-page.astro";
+
+const integrationCode = `import { createAiClient, createFetchAiAdapter } from "@mailquilt/ai";
+import "@mailquilt/editor";
+
+const adapter = createFetchAiAdapter("/api/ai", {
+  credentials: "same-origin",
+});
+
+const editor = document.querySelector("mailquilt-editor");
+editor.ai = createAiClient(adapter, { maxRetries: 1 });`;
+---
+
+<SolutionPage
+  breadcrumbLabel="AI email builder"
+  comparison={{
+    aspectHeader: "AI workflow",
+    heading: "BYO AI architecture vs. vendor-locked AI add-ons",
+    lead: "How `@mailquilt/ai` keeps model selection, API keys, and document safety inside your stack instead of behind metered vendor credits.",
+    oursHeader: "Mailquilt + @mailquilt/ai",
+    rows: [
+      {
+        aspect: "Model & API keys",
+        ours: 'Provider-agnostic with zero bundled LLM SDKs. `createFetchAiAdapter("/api/ai")` routes prompts through your server so API keys never enter browser code.',
+        theirs:
+          "Tied to the vendor's model proxy and billed through separate monthly AI credit add-ons.",
+      },
+      {
+        aspect: "Output validation",
+        ours: "Every response validates through `@mailquilt/core` (`loadBlocksDocument()` and `createEditor().apply()`), retrying automatically with exact validation diagnostics.",
+        theirs:
+          "Raw HTML output or opaque server transforms that can break table layouts or drop inline styles.",
+      },
+      {
+        aspect: "Canvas review & undo",
+        ours: "Proposed edits render as Added, Modified (with inline word diffs), and Removed visual canvas diffs, committed atomically in a single undo step.",
+        theirs:
+          "Whole-template overwrites or chat sidebars with limited per-Block review.",
+      },
+      {
+        aspect: "Locks & Merge Tags",
+        ours: "Respects Format v7 Row and Block `lock` rules, rejects fabricated image URLs (`unsafe-url`), and fails with `merge-tags-lost` if existing Merge Tags are dropped.",
+        theirs:
+          "Prompt-only guardrails that can overwrite locked footers or break ESP Merge Tags.",
+      },
+      {
+        aspect: "Zero-AI footprint",
+        ours: "Opt-in via `editor.ai`. When omitted, zero AI controls render and zero `@mailquilt/ai` code enters your bundle.",
+        theirs:
+          "Vendor-controlled UI toggles baked into hosted editor bundles.",
+      },
+    ],
+    theirsHeader: "Hosted SDK AI add-ons",
+  }}
+  description="Add prompt-to-email drafting, lock-aware canvas diffs, inline rewrite, brand style extraction, and Check auto-fix using your own LLM and server API keys."
+  finale={{
+    heading: "Ship AI email editing on your terms",
+    lead: "Read the `/api/ai` proxy contract, inspect Format v7 JSON in the Playground, or install `@mailquilt/ai` with your existing model provider.",
+    primaryCta: {
+      href: "/docs/ai-assistant",
+      label: "Read the AI assistant guide",
+    },
+    secondaryCta: { href: "/playground", label: "Try the Playground" },
+  }}
+  hero={{
+    heading: "An AI email builder SDK powered by your own LLM",
+    lead: "Connect `@mailquilt/ai` to OpenAI, Anthropic, Gemini, or local models through your own server route. Every draft and edit validates against Format v7 JSON and renders as reviewable canvas diffs.",
+    primaryCta: {
+      href: "/docs/ai-assistant",
+      label: "Read the AI assistant guide",
+    },
+    secondaryCta: { href: "/playground", label: "Try the Playground" },
+  }}
+  integration={{
+    code: integrationCode,
+    codeLang: "ts",
+    codeTitle: "BYO AI client setup",
+    heading: "Connect your own /api/ai route",
+    installCommand: "npm install @mailquilt/editor @mailquilt/ai",
+    lead: "Install `@mailquilt/ai` alongside `@mailquilt/editor`, point `createFetchAiAdapter()` at your backend endpoint, and assign the client to `editor.ai`.",
+  }}
+  limits={{
+    heading: "What you run yourself",
+    items: [
+      {
+        label: "Server-side LLM proxy and rate limits",
+        text: "expose a `/api/ai` route that forwards `systemPrompt` and `userPrompt` to OpenAI, Anthropic, Gemini, Ollama, or your internal gateway using server-side keys, with your own per-tenant quotas and spend caps.",
+      },
+      {
+        label: "Model quality and latency",
+        text: "drafting quality and speed depend on the model you choose; schema retries catch invalid JSON and refused Commands, not weak copy.",
+      },
+      {
+        label: "Image generation",
+        text: "`@mailquilt/ai` blocks invented image URLs (`unsafe-url`) instead of generating images; pass real assets via `allowedImageUrls` or your media library.",
+      },
+      {
+        label: "Observability",
+        text: "Mailquilt sends no prompts or usage logs anywhere; log token usage and latency on your own server route.",
+      },
+    ],
+    lead: "Keeping AI provider-agnostic means your backend owns model selection, spend limits, and prompt policies.",
+  }}
+  pillars={{
+    heading: "Six validated AI workflows, zero vendor lock-in",
+    items: [
+      {
+        text: "`generateEmail()` drafts full Format v7 emails from a prompt, while `proposeEdits()` returns typed `Command[]` arrays plus a visual diff plan (`computeDiffPlan` and `applyAcceptedDiffs`) so users accept or reject changes per Block.",
+        title: "Prompt-to-email & canvas diffs",
+      },
+      {
+        text: "`rewriteText()` adds shorten, expand, clearer, friendly, formal, grammar, and translate rewrites inside the text format bar with word diffs. `extractEmailStyle()` pulls an `EmailStyle` from pasted CSS, HTML, or brand notes.",
+        title: "Inline rewrite & brand style extraction",
+      },
+      {
+        text: "`fixProblem()` adds 1-click Auto-fix on fixable Check Problems (missing alt text, empty preheader, low contrast, vague link text, missing language), and `translateEmail()` returns a validated `setTranslation` Command with automatic RTL direction.",
+        title: "Check auto-fix & translation",
+      },
+    ],
+    lead: "Built on Format v7 JSON Schema and typed Commands so models edit structure safely instead of guessing raw email HTML.",
+  }}
+  related={{
+    items: [
+      {
+        description:
+          "Full `/api/ai` contract, all six `MailquiltAiClient` methods, `AiErrorCode` values, and SSE streaming.",
+        href: "/docs/ai-assistant",
+        title: "AI assistant reference",
+      },
+      {
+        description:
+          "Run the editor and Node 22+ renderer inside your own origin and VPC with zero vendor iframes.",
+        href: "/solutions/self-hosted-email-editor",
+        title: "Self-hosted email editor",
+      },
+      {
+        description:
+          "Match your product with neutral chrome, `--mq-*` tokens, template locks, and Brand Check.",
+        href: "/solutions/white-label-email-editor",
+        title: "White-label email editor",
+      },
+      {
+        description:
+          "Validate, import, render, and check Format v7 JSON emails in CI or agent pipelines.",
+        href: "/docs/cli",
+        title: "Editor CLI & automation",
+      },
+    ],
+    lead: "See how AI workflows connect with self-hosting, white-label theming, and CLI automation.",
+  }}
+  slug="ai-email-builder"
+  title="BYO AI email builder SDK & canvas diffs — Mailquilt Editor"
+/>

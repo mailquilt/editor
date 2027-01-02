@@ -1,0 +1,155 @@
+---
+// Commercial solution page: self-hosted email editor for strict-CSP and private-network teams.
+import SolutionPage from "../../components/solution-page.astro";
+
+const integrationCode = `import { createEmail } from "@mailquilt/editor";
+
+const el = document.querySelector("mailquilt-shell");
+el.socialIconsUrl = "https://cdn.example.com/mail-icons/";
+el.value = createEmail();
+el.addEventListener("mq-change", (e) => {
+  saveToYourDb(e.detail.document);
+});`;
+---
+
+<SolutionPage
+  breadcrumbLabel="Self-hosted email editor"
+  comparison={{
+    aspectHeader: "Architecture",
+    heading: "Self-hosted bundle vs. hosted vendor iframe",
+    lead: "What changes in security reviews, network architecture, and licensing when the editor ships from npm instead of a remote vendor host.",
+    oursHeader: "Mailquilt Web Component",
+    rows: [
+      {
+        aspect: "Network calls",
+        ours: "Zero outbound runtime requests when Social icons are self-hosted via `socialIconsUrl`. Editor UI, document schema, and direct HTML compiler bundle with your app and work offline.",
+        theirs:
+          "Fetches editor scripts, assets, and license checks from third-party vendor origins on every session (on-premise is typically Enterprise-only).",
+      },
+      {
+        aspect: "CSP headers",
+        ours: "Edit canvas and `exportHtml()` run under strict `script-src 'self'` and `style-src 'self'` without `'unsafe-inline'`. Check Mode and Full HTML live preview render inside sandboxed script-free `srcdoc` iframes and need `style-src 'unsafe-inline'`.",
+        theirs:
+          "Requires loosening `script-src`, `frame-src`, and `connect-src` to permit vendor domains.",
+      },
+      {
+        aspect: "Data residency",
+        ours: "Email JSON documents, Merge Tags, and preview renders stay inside your origin and database; nothing touches a vendor server.",
+        theirs:
+          "Templates, exports, or session auth tokens transit vendor infrastructure unless deployed on-premise.",
+      },
+      {
+        aspect: "License & cost",
+        ours: "MIT across all 7 packages ($0). No monthly active user caps, production domain allowlists, or gated features.",
+        theirs:
+          "Monthly tiered SDK fees ($70–$2,500+/mo), domain allowlists, and Enterprise tiers for self-hosted builds.",
+      },
+      {
+        aspect: "Style isolation",
+        ours: "Standard Shadow DOM Custom Element (`<mailquilt-editor>`) styled through `--mq-*` CSS theme tokens.",
+        theirs:
+          "Cross-origin iframe bridge with `postMessage` serialization and vendor-controlled chrome.",
+      },
+    ],
+    theirsHeader: "Hosted vendor iframe SDK",
+  }}
+  description="Embed an MIT drag-and-drop email editor in your own origin. Zero vendor iframes, strict CSP canvas, allowlist sanitization, and Node 22+ HTML rendering."
+  finale={{
+    heading: "Own your app's email editor",
+    lead: "Try it live in the Playground, or paste an existing Unlayer, Beefree, MJML or HTML email into the browser-local converter before installing a package.",
+    primaryCta: { href: "/playground", label: "Try the Playground" },
+    secondaryCta: {
+      href: "/docs/api#content-security-policy",
+      label: "Read CSP & API docs",
+    },
+  }}
+  hero={{
+    heading: "A self-hosted email editor you bundle with your app",
+    lead: "Embed a visual drag-and-drop email editor inside your own origin as a standard Web Component. No vendor iframes, no outbound runtime calls, and MIT licensing across all 7 packages.",
+    primaryCta: { href: "/playground", label: "Try the Playground" },
+    secondaryCta: { href: "/convert", label: "Test a template in /convert" },
+  }}
+  integration={{
+    code: integrationCode,
+    codeLang: "ts",
+    codeTitle: "Host app integration",
+    heading: "Add it to your app",
+    installCommand: "npm install @mailquilt/editor",
+    lead: "Install the Web Component package, mount `<mailquilt-shell>` in React, Vue, Angular, Svelte, or plain HTML, and store Format v7 JSON in your own database.",
+  }}
+  limits={{
+    heading: "What you run yourself",
+    items: [
+      {
+        label: "Image storage and media library",
+        text: "wire `uploadImage` (and optionally `media` or `pickImage`) to your own bucket or CDN.",
+      },
+      {
+        label: "Database and email delivery",
+        text: "store Format v7 JSON in your own database and send exported HTML through Resend, AWS SES, Postmark, SendGrid, or SMTP.",
+      },
+      {
+        label: "Social Block icons",
+        text: "icons load from jsDelivr by default unless you copy them from `@mailquilt/renderer` to your own storage and set `socialIconsUrl`.",
+      },
+      {
+        label: "Collaboration transport and AI proxy",
+        text: "bring your own WebSocket or CRDT transport for multiplayer editing, and your own backend route if you enable the opt-in AI bar.",
+      },
+      {
+        label: "Commercial SLA",
+        text: "Mailquilt Editor is maintained in the open under MIT with no paid support tier.",
+      },
+    ],
+    lead: "Self-hosting means owning the surrounding backend. Choose a hosted vendor SDK if you want these pieces managed under a commercial contract.",
+  }}
+  pillars={{
+    heading: "Security and architecture, built in",
+    items: [
+      {
+        text: "The Edit canvas (including HTML and Custom Blocks) and `exportHtml()` work under strict `script-src 'self'` and `style-src 'self'` without `'unsafe-inline'`. Only Check Mode and Full HTML live preview need `style-src 'unsafe-inline'`, because their sandboxed script-free `srcdoc` iframes render email inline styles.",
+        title: "Content Security Policy",
+      },
+      {
+        text: "`sanitizeEmailHtml()` in `@mailquilt/core` strips `<script>` tags, inline event handlers, and `javascript:` URLs from HTML Blocks and Custom Blocks on canvas preview and export, and from HTML fallback blocks created by `@mailquilt/importers` (Full HTML mode previews run inside sandboxed script-free `srcdoc` iframes).",
+        title: "Allowlist HTML sanitization",
+      },
+      {
+        text: "`@mailquilt/core` and `@mailquilt/renderer` run in Node 22+ with zero DOM or MJML dependencies. Validate Format v7 JSON, run `checkEmail()`, and render HTML and plain text inside your own VPC.",
+        title: "Zero-DOM server compilation",
+      },
+    ],
+    lead: "Three parts of the library that matter when your app runs behind strict headers or inside a private network.",
+  }}
+  related={{
+    items: [
+      {
+        description:
+          "Neutral default chrome and full `--mq-*` CSS theme tokens in light and dark mode.",
+        href: "/solutions/white-label-email-editor",
+        title: "White-label email editor",
+      },
+      {
+        description:
+          "Bring your own LLM with Format v7 JSON Schema, typed Commands, and canvas diffs.",
+        href: "/solutions/ai-email-builder",
+        title: "AI email builder",
+      },
+      {
+        description:
+          "MIT self-hosted bundle vs. hosted SDK plans, plus local `importUnlayer()` migration.",
+        href: "/compare/unlayer",
+        title: "Mailquilt vs. Unlayer",
+      },
+      {
+        description:
+          "Zero server auth tokens or hosted dependencies, plus local `importBeefree()` migration.",
+        href: "/compare/beefree",
+        title: "Mailquilt vs. Beefree SDK",
+      },
+    ],
+    lead: "Read how Mailquilt handles theming, AI, and side-by-side differences with hosted SDKs.",
+  }}
+  slug="self-hosted-email-editor"
+  title="Self-hosted email editor Web Component — Mailquilt Editor"
+/>

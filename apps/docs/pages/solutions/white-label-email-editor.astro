@@ -1,0 +1,154 @@
+---
+// Commercial solution page: white-label email editor for multi-tenant SaaS products.
+import SolutionPage from "../../components/solution-page.astro";
+
+const integrationCode = `import "@mailquilt/editor";
+import { fr } from "@mailquilt/editor/locales/fr";
+
+const editor = document.querySelector("mailquilt-editor");
+editor.style.setProperty("--mq-accent", "#0f766e");
+editor.chrome = "docked";
+editor.blocks = ["heading", "text", "image", "button", "divider"];
+editor.brand = {
+  colors: [{ name: "Teal", value: "#0f766e" }],
+  allowedLinkDomains: ["acme.example"],
+};
+editor.strings = fr;`;
+---
+
+<SolutionPage
+  breadcrumbLabel="White-label email editor"
+  comparison={{
+    aspectHeader: "Capability",
+    heading: "White-label Web Component vs. branded SDK tiers",
+    lead: "What your customers see—and what stays locked behind paid tiers—when you embed an email builder inside a SaaS product.",
+    oursHeader: "Mailquilt Editor (MIT)",
+    rows: [
+      {
+        aspect: "Vendor branding",
+        ours: "Zero Mailquilt logos, watermarks, or attribution links in the editor UI or exported email HTML from day one.",
+        theirs:
+          "Free and entry tiers display vendor branding; removing badges typically requires paid Launch or Startup tiers ($100–$350+/mo).",
+      },
+      {
+        aspect: "Theme & chrome",
+        ours: 'Set `--mq-accent` to derive light and dark accent tokens automatically, override any `--mq-*` token, pick `chrome="docked"`, or pass `hideTopBar` and `hideEmailStyle`.',
+        theirs:
+          "CSS styling and custom top bars are constrained by cross-origin iframes or reserved for higher plans.",
+      },
+      {
+        aspect: "Presets & Blocks",
+        ours: 'Switch between `preset="studio"` and distraction-free `preset="simple"`, restrict `blocks` and `modes`, or register Custom Blocks and host slots.',
+        theirs:
+          "Custom Blocks, restricted palettes, and simplified authoring modes often sit behind Scale or Enterprise plans.",
+      },
+      {
+        aspect: "Governance",
+        ours: "Format v7 Row and Block `lock` rules (`canLock` / `canUnlock`), Synced Rows (`updateSyncedRow`), and Check Mode `brand` guardrails with 1-click fixes.",
+        theirs:
+          "Template locking, synced modules, and brand guardrails are commonly Enterprise add-ons.",
+      },
+      {
+        aspect: "UI localization",
+        ours: "8 built-in tree-shakeable UI locales (`en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`) with automatic RTL chrome mirroring and `strings` overrides.",
+        theirs: "Fixed vendor language packs or paid localization add-ons.",
+      },
+    ],
+    theirsHeader: "Tiered commercial SDKs",
+  }}
+  description="Embed a white-label email builder with neutral chrome, --mq-* tokens, template locks, Synced Rows, Brand Check, and 8 UI locales. Zero vendor branding."
+  finale={{
+    heading: "Match your product, not a vendor",
+    lead: "Inspect neutral default chrome in the Playground, or check the full CSS token reference before wiring it into your app.",
+    primaryCta: { href: "/playground", label: "Try the Playground" },
+    secondaryCta: {
+      href: "/docs/theme-the-editor",
+      label: "Read theming guide",
+    },
+  }}
+  hero={{
+    heading: "A white-label email editor that fits your product",
+    lead: "Neutral default chrome, zero Mailquilt branding in the UI or exported HTML, and full CSS token control. Ship it inside a SaaS product without paying a higher tier to hide a vendor logo.",
+    primaryCta: { href: "/playground", label: "Try the Playground" },
+    secondaryCta: { href: "/docs/theme-tokens", label: "Browse theme tokens" },
+  }}
+  integration={{
+    code: integrationCode,
+    codeLang: "ts",
+    codeTitle: "White-label SaaS setup",
+    heading: "Style and scope it to your app",
+    installCommand: "npm install @mailquilt/editor",
+    lead: "Set `--mq-*` theme tokens directly on `<mailquilt-editor>`, restrict the Blocks and Preset your workflow needs, and pass customer `brand` guardrails and UI strings.",
+  }}
+  limits={{
+    heading: "What you run yourself",
+    items: [
+      {
+        label: "Role checks and permissions",
+        text: "your app decides which users receive `canLock`, `canUnlock`, `readOnly`, or `hideEmailStyle` from your own auth system.",
+      },
+      {
+        label: "Saved Rows, Synced Rows, and media",
+        text: "persist `saveRow` payloads, run `applySyncedRowUpdate()` across stored emails on your server when `updateSyncedRow` fires, and wire `uploadImage`, `media`, or `pickImage` to tenant storage.",
+      },
+      {
+        label: "Custom host toolbars",
+        text: "pass `hideTopBar` and wire your own header to `undo()`, `redo()`, `setMode()`, `setDevice()`, and `mq-view-change` when you want full chrome ownership.",
+      },
+      {
+        label: "Starter template catalog",
+        text: "24 MIT Starter emails and 20 Saved Rows ship in `@mailquilt/templates`; larger industry catalogs are yours to create or import.",
+      },
+    ],
+    lead: "Mailquilt supplies the white-label editor surface and governance primitives; your app owns tenancy, permissions, and asset storage.",
+  }}
+  pillars={{
+    heading: "Built for multi-tenant SaaS products",
+    items: [
+      {
+        text: "The default theme uses neutral chrome so it sits quietly inside any Host app. Set `--mq-accent` to derive focus rings, outlines, and hover tints across `light` and `dark` themes, or style surfaces via CSS `::part(...)` and six host slots.",
+        title: "Neutral theme & CSS tokens",
+      },
+      {
+        text: "Lock shared headers or footers with `canLock` and `canUnlock`, propagate shared Row edits via `updateSyncedRow`, and pass `brand` rules (`colors`, `fonts`, `disallowedWords`, `allowedLinkDomains`) for 1-click fixes in Check Mode.",
+        title: "Locks, Synced Rows & Brand Check",
+      },
+      {
+        text: 'Use `preset="studio"` for multi-column campaigns or `preset="simple"` with `/` block insertion for focused messages. Restrict `blocks`, `modes`, or `hideEmailStyle`, and import tree-shakeable locales from `@mailquilt/editor/locales` including RTL Arabic and Hebrew.',
+        title: "Scoped presets & 8 UI locales",
+      },
+    ],
+    lead: "Three controls for matching your design system, protecting customer templates, and speaking your users' language.",
+  }}
+  related={{
+    items: [
+      {
+        description:
+          "Bundle inside your own origin with zero vendor iframes or outbound runtime calls.",
+        href: "/solutions/self-hosted-email-editor",
+        title: "Self-hosted email editor",
+      },
+      {
+        description:
+          "Add prompt-to-email drafting and lock-aware canvas diffs using your own LLM.",
+        href: "/solutions/ai-email-builder",
+        title: "AI email builder",
+      },
+      {
+        description:
+          'Configure `studio` vs. `simple`, `chrome="docked"`, `blocks`, `hideTopBar`, and CSS `::part(...)`.',
+        href: "/docs/presets-and-chrome",
+        title: "Presets, chrome & slots",
+      },
+      {
+        description:
+          "Enforce Row and Block locks, sync shared footers, and manage multi-language translations.",
+        href: "/docs/governance",
+        title: "Governance, Synced Rows & RTL",
+      },
+    ],
+    lead: "Explore self-hosting guarantees, BYO AI workflows, and styling references.",
+  }}
+  slug="white-label-email-editor"
+  title="White-label email editor for SaaS apps — Mailquilt Editor"
+/>
