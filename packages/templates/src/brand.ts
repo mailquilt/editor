@@ -129,8 +129,11 @@ const linearize = (channel: number): number => {
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 };
 
-const relativeLuminance = (color: string): number | null => {
-  const rgb = parseColorRgb(color);
+const relativeLuminance = (
+  color: string,
+  backdropRgb: readonly [number, number, number] = WHITE_RGB
+): number | null => {
+  const rgb = parseColorRgb(color, backdropRgb);
   if (!rgb) {
     return null;
   }
@@ -148,7 +151,11 @@ const contrastRatio = (l1: number, l2: number): number => {
 };
 
 const hexContrast = (a: string, b: string): number | null => {
-  const la = relativeLuminance(a);
+  const bgRgb = parseColorRgb(b);
+  if (!bgRgb) {
+    return null;
+  }
+  const la = relativeLuminance(a, bgRgb);
   const lb = relativeLuminance(b);
   if (la === null || lb === null) {
     return null;
@@ -202,12 +209,14 @@ const validFontFamily = (value: string | undefined): string | undefined => {
 
 const sanitizeBrandTokens = (brand: BrandTokens): BrandTokens => ({
   accentColor: validSolidColor(brand.accentColor),
+  buttonBackgroundColor: validSolidColor(brand.buttonBackgroundColor),
   buttonBorderRadius: sanitizeRadius(brand.buttonBorderRadius),
   canvasBackgroundColor: validColor(brand.canvasBackgroundColor),
   darkSurfaceColor: validColor(brand.darkSurfaceColor),
   emailBackgroundColor: validColor(brand.emailBackgroundColor),
   fontFamily: validFontFamily(brand.fontFamily),
   headingFontFamily: validFontFamily(brand.headingFontFamily),
+  linkColor: validColor(brand.linkColor),
   textColor: validColor(brand.textColor),
   values: brand.values,
 });
@@ -398,6 +407,7 @@ interface BlockBrandContext {
   readonly onDarkRow: boolean;
   readonly paperSwitchedToDark: boolean;
   readonly previousAccent?: string | undefined;
+  readonly previousLinkColor?: string | undefined;
   readonly previousTextColor?: string | undefined;
   readonly radius: number | undefined;
   readonly surfaceBg: string;
@@ -444,14 +454,16 @@ const brandTextColor = (
     }
     return undefined;
   }
+  const linkColor = context.brand.linkColor ?? context.brand.accentColor;
   if (
-    context.brand.accentColor &&
-    matchesColor(currentColor, context.previousAccent) &&
+    linkColor &&
+    (matchesColor(currentColor, context.previousLinkColor) ||
+      matchesColor(currentColor, context.previousAccent)) &&
     !matchesColor(currentColor, context.previousTextColor)
   ) {
-    const accentRatio = hexContrast(context.brand.accentColor, surface);
-    if (accentRatio === null || accentRatio >= 4.5) {
-      return context.brand.accentColor;
+    const linkRatio = hexContrast(linkColor, surface);
+    if (linkRatio === null || linkRatio >= 4.5) {
+      return linkColor;
     }
   }
   if (surfaceChanged) {
@@ -480,13 +492,14 @@ const brandButtonProps = (
   ) {
     next.borderRadius = radius;
   }
-  if (!brand.accentColor || onDarkRow) {
+  const buttonColor = brand.buttonBackgroundColor ?? brand.accentColor;
+  if (!buttonColor || onDarkRow) {
     return next;
   }
   if (mode === "row") {
     if (next.backgroundColor === undefined) {
-      next.backgroundColor = brand.accentColor;
-      next.color = contrastTextColor(brand.accentColor);
+      next.backgroundColor = buttonColor;
+      next.color = contrastTextColor(buttonColor);
     }
     return next;
   }
@@ -495,10 +508,10 @@ const brandButtonProps = (
     previousAccent !== undefined &&
     matchesColor(next.backgroundColor, previousAccent)
   ) {
-    next.backgroundColor = brand.accentColor;
-    next.color = contrastTextColor(brand.accentColor);
+    next.backgroundColor = buttonColor;
+    next.color = contrastTextColor(buttonColor);
   } else if (next.backgroundColor === undefined) {
-    next.color = contrastTextColor(brand.accentColor);
+    next.color = contrastTextColor(buttonColor);
   }
   return next;
 };
@@ -543,12 +556,13 @@ const brandVideoProps = (
       next.label = replaceNonEmptyString(next.label, context.brand.values);
     }
   }
-  if (context.brand.accentColor && next.color !== undefined) {
+  const linkColor = context.brand.linkColor ?? context.brand.accentColor;
+  if (linkColor && next.color !== undefined) {
     const { hex: surface } = resolveEffectiveSurface(
       next.boxBackgroundColor,
       context
     );
-    next.color = readableColorOn(context.brand.accentColor, surface);
+    next.color = readableColorOn(linkColor, surface);
   }
   return next;
 };
@@ -637,7 +651,8 @@ const applyBrandToBlock = (
   context: BlockBrandContext
 ): TemplateBlock => {
   const { brand, previousAccent } = context;
-  const { accentColor, values } = brand;
+  const { values } = brand;
+  const linkColor = brand.linkColor ?? brand.accentColor;
 
   switch (block.type) {
     case "text": {
@@ -675,8 +690,12 @@ const applyBrandToBlock = (
     }
     case "divider": {
       const nextProps = { ...block.props };
-      if (accentColor && matchesColor(nextProps.color, previousAccent)) {
-        nextProps.color = accentColor;
+      if (
+        linkColor &&
+        (matchesColor(nextProps.color, context.previousLinkColor) ||
+          matchesColor(nextProps.color, previousAccent))
+      ) {
+        nextProps.color = linkColor;
       }
       return { ...block, props: nextProps };
     }
@@ -724,6 +743,7 @@ interface RowHydrationOptions {
   readonly mode: "document" | "row";
   readonly paperBg: string;
   readonly previousAccent?: string | undefined;
+  readonly previousLinkColor?: string | undefined;
   readonly previousTextColor?: string | undefined;
 }
 
@@ -772,6 +792,7 @@ const hydrateRowInternal = (
           paperSwitchedToDark:
             paperSwitchedToDark && column.props.backgroundColor === undefined,
           previousAccent: options.previousAccent,
+          previousLinkColor: options.previousLinkColor,
           previousTextColor: options.previousTextColor,
           radius,
           surfaceBg: rgbToHex(columnSurfaceRgb),
@@ -781,6 +802,27 @@ const hydrateRowInternal = (
     };
   });
   return cloned;
+};
+
+const resolveBrandedLinkColor = (
+  currentLinkColor: string | undefined,
+  linkColor: string | undefined,
+  textColor: string | undefined,
+  paperBg: string,
+  emailBackgroundChanged: boolean
+): string | undefined => {
+  if (linkColor) {
+    return readableColorOn(linkColor, paperBg) === linkColor
+      ? linkColor
+      : readableColorOn(textColor, paperBg);
+  }
+  if (emailBackgroundChanged && currentLinkColor) {
+    const linkRatio = hexContrast(currentLinkColor, paperBg);
+    if (linkRatio !== null && linkRatio < 4.5) {
+      return readableColorOn(textColor, paperBg);
+    }
+  }
+  return currentLinkColor;
 };
 
 const buildBrandedStyle = (
@@ -805,17 +847,20 @@ const buildBrandedStyle = (
   }
   const inheritedTextColor = nextStyle.textColor ?? "#1a1a1a";
 
-  if (brand.accentColor) {
-    nextStyle.buttonBackgroundColor = brand.accentColor;
-    nextStyle.linkColor =
-      readableColorOn(brand.accentColor, paperBg) === brand.accentColor
-        ? brand.accentColor
-        : readableColorOn(nextStyle.textColor, paperBg);
-  } else if (brand.emailBackgroundColor && nextStyle.linkColor) {
-    const linkRatio = hexContrast(nextStyle.linkColor, paperBg);
-    if (linkRatio !== null && linkRatio < 4.5) {
-      nextStyle.linkColor = readableColorOn(nextStyle.textColor, paperBg);
-    }
+  const buttonColor = brand.buttonBackgroundColor ?? brand.accentColor;
+  if (buttonColor) {
+    nextStyle.buttonBackgroundColor = buttonColor;
+  }
+
+  const nextLinkColor = resolveBrandedLinkColor(
+    nextStyle.linkColor,
+    brand.linkColor ?? brand.accentColor,
+    nextStyle.textColor,
+    paperBg,
+    brand.emailBackgroundColor !== undefined
+  );
+  if (nextLinkColor !== undefined) {
+    nextStyle.linkColor = nextLinkColor;
   }
 
   if (brand.headingFontFamily) {
@@ -848,6 +893,7 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
   const previousAccent =
     cloned.settings.style?.buttonBackgroundColor ??
     cloned.settings.style?.linkColor;
+  const previousLinkColor = cloned.settings.style?.linkColor;
   const previousTextColor = cloned.settings.style?.textColor;
 
   if (cleanBrand.canvasBackgroundColor) {
@@ -875,6 +921,7 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
       mode: "document",
       paperBg,
       previousAccent,
+      previousLinkColor,
       previousTextColor,
     })
   );
@@ -907,7 +954,9 @@ export const applyBrandToRow = (
 ): TemplateSavedRow => {
   const cleanBrand = sanitizeBrandTokens(brand);
   const bakesButtonStyle = Boolean(
-    cleanBrand.accentColor || cleanBrand.buttonBorderRadius !== undefined
+    cleanBrand.buttonBackgroundColor ||
+    cleanBrand.accentColor ||
+    cleanBrand.buttonBorderRadius !== undefined
   );
   const paperBg = cleanBrand.emailBackgroundColor ?? "#ffffff";
   const inheritedTextColor =

@@ -499,6 +499,10 @@ export interface BrandableDocument {
 export interface BrandTokens {
   /** Primary brand accent color (`#rgb`, `#rrggbb`, or `rgb()`) for buttons and links. */
   readonly accentColor?: string | undefined;
+  /** Optional button fill color (`#rgb`, `#rrggbb`, or `rgb()`). Overrides `accentColor` for buttons. */
+  readonly buttonBackgroundColor?: string | undefined;
+  /** Optional link and accent highlight color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). Overrides `accentColor` for links and accents. */
+  readonly linkColor?: string | undefined;
   /** Primary body and heading text color (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
   readonly textColor?: string | undefined;
   /** Outer workspace canvas background behind the email (`#rgb`, `#rrggbb`, `rgb()`, or `rgba()`). */
