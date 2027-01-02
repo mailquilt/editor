@@ -9,7 +9,7 @@ Mailquilt ships with built-in Blocks for text, headings, images, buttons, tables
 
 One definition gives you:
 
-- A tile in the editor's Add panel, insert picker, and Simple mode `/` menu
+- A tile in the editor's Add panel, insert picker, and Simple preset `/` menu
 - An Inspector form generated from its `fields`, with undo, validation, and phone sheet support
 - Live sanitized preview on the canvas (isolated in its own Shadow DOM)
 - Email-safe HTML and plain-text export in both the browser and Node
@@ -154,7 +154,7 @@ Host-registered Custom Blocks appear in their own **Custom** section of the Add 
 
 ## Field types
 
-Every entry in `fields` renders a matching Studio control in the Right Inspector (and phone More sheet), using plain `label` strings with no internal translation keys required:
+Every entry in `fields` renders a matching Studio control in the Inspector (and phone Inspector sheet), using plain `label` strings with no internal translation keys required:
 
 | `type` | Options | Control in the Inspector |
 | --- | --- | --- |
@@ -171,18 +171,27 @@ Every entry in `fields` renders a matching Studio control in the Right Inspector
 
 Every field also accepts `description?`, `default?`, `required?`, `group?`, and `when?`:
 
-- **`group?: string`** — groups consecutive fields under a clean section heading in the Right Inspector (for example `"Content"`, `"Button"`, `"Style"`).
+- **`group?: string`** — groups consecutive fields under a clean section heading in the Inspector (for example `"Content"`, `"Button"`, `"Style"`).
 - **`when?: (props: Props) => boolean`** — conditionally shows or hides a field based on the Block's live props (useful for showing fields only when a toggle or select option is active).
 
 ### Block-level async actions (`actions`)
 
-When a Custom Block needs to pull structured data from your app — such as picking a product from your catalog modal, fetching a live Shopify item, or resetting fields — add `actions` to `defineCustomBlock()`. Each action renders a button in the Right Inspector, handles busy/error states automatically, and commits the returned partial props atomically as one undo step:
+When a Custom Block needs to pull structured data from your app — such as picking a product from your catalog modal, fetching a live Shopify item, or resetting fields — add `actions` to `defineCustomBlock()`. Each action renders a button in the Inspector, handles busy/error states automatically, and commits the returned partial props atomically as one undo step:
 
 ```ts
-export const productCardBlock = defineCustomBlock<ProductCardProps>({
-  type: "product-card",
-  label: "Product card",
-  defaults: {/* ... */},
+export const catalogProductBlock = defineCustomBlock<
+  ProductCardProps & { showBadge?: boolean }
+>({
+  type: "catalog-product",
+  label: "Catalog product",
+  defaults: {
+    title: "Ethiopia Yirgacheffe",
+    price: "$18",
+    ctaLabel: "Shop now",
+    ctaUrl: "https://example.com/shop/yirgacheffe",
+    showBadge: false,
+    badge: "New roast",
+  },
   fields: [
     {
       key: "title",
@@ -220,7 +229,11 @@ export const productCardBlock = defineCustomBlock<ProductCardProps>({
     },
   ],
   renderHtml(props, ctx) {
-    /* ... */
+    const { badge, showBadge, ...rest } = props;
+    return productCardBlock.renderHtml(
+      showBadge && badge ? { ...rest, badge } : rest,
+      ctx
+    );
   },
 });
 ```

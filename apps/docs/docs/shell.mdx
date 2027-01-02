@@ -16,7 +16,15 @@ On the left of the top bar, before Undo and Redo, are the heading, which names t
 - **Export** opens a menu of two files. **HTML file** downloads the email as `email.html`, ready to send. **JSON file** downloads it as `email.json`, the [document format](./document-format) the editor saves. With nothing in the email, Export is off, and its tooltip says to add something first.
 - **More** opens a menu with **Not on this device**, how the email shows a Block or Row that isn't on the device being viewed: **Fold**, a thin strip that can still be selected, the default; **Fade**, full size and faded, with a tag; or **Hide**, not drawn, while the Rows list still marks it. With `save-key`, the browser keeps the choice for every Shell on the site. Then comes **Import JSON…**, which opens a saved Mailquilt JSON email in place of the current one, which undo can't bring back, and with `save-key` it's saved straight away. If the editor refuses it, the message bar says why and the current email stays.
 
-The message bar shows emails the editor refuses, exports that fail and saves that fail. When the browser can't save, its message has an Export JSON button, while JSON file is in the Export menu. Screen readers announce each message. Ordinary notices (about a refused `value`, an import or an export) clear on the person's next edit—including edits made while a refused `value` holds back `mq-change`, which mark the email "Not saved" instead—or on an import that changes the email; setting an accepted `value` resumes `mq-change` and clears "Not saved", while a notice already in the bar clears on the next edit or working import. A message about an import also goes once an import works, one about an export once either export works, and one that the browser can't save stays until a change saves or `save-key` changes. The [Playground](/playground) is a Shell.
+The message bar shows refused emails, failed exports, and failed saves. When the browser can't save, the message includes an **Export JSON** button (when `export-json` is enabled in `actions`). Screen readers announce every message.
+
+Notice clearing rules:
+
+- **Ordinary notices** (a refused `value`, an import, or an export) clear on the next edit or working import. Edits made while a refused `value` withholds `mq-change` mark the email "Not saved"; setting an accepted `value` resumes `mq-change` and clears "Not saved".
+- **Import and export notices** also clear as soon as a subsequent import or export succeeds.
+- **Storage errors** (when the browser can't save) stay visible until a change saves or `save-key` changes.
+
+The [Playground](/playground) is a Shell.
 
 ## With a bundler
 
@@ -63,7 +71,9 @@ With `save-key`, the Shell keeps the email in the browser's `localStorage` under
 - If the saved email can't be opened, such as one saved by a newer version of Mailquilt, the message bar says why and `value` opens instead. The person's next change is saved over it, so its text is first copied to `<save-key>:unopened`, where nothing saves, and your app can still read it. If that already holds a different email, it goes to `<save-key>:unopened:2`, then `:3` and on, so no copy is lost. The same email opened again isn't copied twice. If the browser can't copy it there, such as when storage is full, no change is saved over it, and the message bar says the browser can't save.
 - Each change is saved under the key. With the Shell open in two tabs, each saves over the other, so the last change wins. If the browser can't save, because storage is blocked or full, the message bar says so, and suggests Export JSON while that button shows.
 
-Use a key of its own for each email and each person. Two emails under one key open as one, and on a shared browser one person's email opens for the next. Start the key with your app's name, so no other app on the same origin uses it, and add the IDs your app already has, such as `my-app:${userId}:${emailId}`. The examples above have one email and one key. Set the key before the Shell opens, as the examples do. If you change it later, the email saved under the new key opens. With nothing saved there, the current email stays and is saved under the new key from its next change. A message that the browser can't save, or that the saved email couldn't be opened, goes when the key changes, until the new key fails too. Removing the key stops the saving, and setting the starter email again still leaves the open email.
+Use a key of its own for each email and each person, prefixed with your app's name so nothing else on the same origin collides—for example `my-app:${userId}:${emailId}`. Sharing one key opens two emails as one, or shows one person's draft to the next on a shared browser.
+
+Set `save-key` before the Shell opens, as the examples do. Changing it later opens whatever email is saved under the new key (or keeps the current email and saves it under the new key on the next change if nothing is saved there), clearing any prior storage or load error until the new key fails too. Removing the key stops saving while keeping the open email intact even if the starter email is passed again.
 
 Opening the saved email doesn't fire `mq-change`, because the person hasn't changed anything. If your app keeps its own copy of the email, read `value` from the element once it has loaded, such as from the `ref` in React, rather than assuming it's the email you passed.
 

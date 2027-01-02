@@ -38,7 +38,7 @@ Mailquilt is a set of free, MIT-licensed packages for adding a drag-and-drop ema
 
 The editor is a Web Component, so it works directly in React, Vue, Angular, Svelte, or plain HTML without framework wrapper packages (with type-only JSX/template augmentations from `@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`). `@mailquilt/core` and `@mailquilt/renderer` are the headless email engine underneath: they run on servers, in CI, and behind AI tools without a DOM, while `<mailquilt-editor>` is designed to be extended through providers, slots, presets and custom Blocks rather than rebuilt from scratch.
 
-Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in distraction-free Simple mode (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or locally via `@mailquilt/editor-cli` (`mailquilt-editor dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, headless extensibility primitives, and opt-in real-time collaboration & review comment primitives all shipped in `1.0.0`.
+Today, people build emails by dragging Blocks into Rows and Columns, from the keyboard, in the distraction-free Simple preset (`preset="simple"`), in Full HTML mode (`allowHtmlMode`), through BYO AI visual Command diffs (`@mailquilt/ai`), or locally via `@mailquilt/editor-cli` (`mailquilt-editor dev`), with starter templates (`@mailquilt/templates`), multi-format importers (`@mailquilt/importers`), dynamic display rules/loops/personas, template governance/locks/RTL/translations, Check Studio (dark-mode simulation, brand guardrails, Can I email advisories, custom rules), Custom Blocks, Media Library, headless extensibility primitives, and opt-in real-time collaboration & review comment primitives all shipped in `1.0.0`.
 
 ### Who it's for
 
@@ -91,8 +91,8 @@ Drag and drop, the keyboard, the path from Commands to HTML, the email checker, 
 - **Commands are plain JSON.** Setting properties merges their top-level keys, so a nested value is replaced whole, and `null` removes one where the schema allows it.
 - **There's one undo history.** Typing in a Block merges into one undo step until the user pauses or leaves it.
 - **`core` and `renderer` need no browser.** They run on a server without a DOM or a UI framework, and a server can render an email without loading any editor code.
-- **The interface is written once.** The editor is a Web Component, and each framework wrapper stays thin.
-- **Email HTML compilation stays inside `renderer`.** A zero-dependency direct compiler (`compile-html.ts`) emits the table, Outlook MSO/VML, and responsive CSS markup on servers and in browsers alike, loaded lazily only for Check and export.
+- **The interface is written once.** The editor is a Web Component used directly in every framework, with type-only template declarations for React, Vue, and Svelte.
+- **Email HTML compilation stays inside `renderer`.** A built-in direct compiler (`compile-html.ts`, no MJML or third-party HTML parser) emits the table, Outlook MSO/VML, and responsive CSS markup on servers and in browsers alike, loaded lazily only for Check and export.
 - **The canvas doesn't run the email HTML compiler.** It's a fast Lit view, while Check shows the real exported HTML in a sandboxed iframe. Both get each Block's styles from one shared function.
 - **Documents are versioned.** Every saved format has a version, and older versions are migrated as they load.
 - **Layouts are constrained.** Rows, Columns and Blocks only allow layouts that email clients can render.
@@ -157,7 +157,7 @@ The [document format reference](apps/docs/docs/document-format.mdx) lists every 
 ### Rules
 
 - **IDs are stable and unique,** which AI diffs, review comments, and real-time collaboration rely on.
-- **`kind` distinguishes `"blocks"` and `"html"` documents** (Full HTML Mode, shipped in Format `v7`).
+- **`kind` distinguishes `"blocks"` and `"html"` documents** (Full HTML mode, shipped in Format `v7`).
 - **A Row has 1 to 4 Columns,** chosen from preset layouts such as equal widths or ⅓ + ⅔. Columns can't be resized by dragging.
 - **A Column can be empty.** Moving its last Block out leaves it in place until the Row's layout changes.
 - **Text and Heading Blocks store limited ProseMirror JSON** ([ADR 0001](docs/adr/0001-store-rich-text-as-limited-json.md)). A Heading has a level from 1 to 3, and exports as one heading however many lines it has.
@@ -174,7 +174,7 @@ The [document format reference](apps/docs/docs/document-format.mdx) lists every 
 | **Blocks** | Text (with Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu, Video, Table, opt-in sanitized HTML, Custom Blocks (`defineCustomBlock`, including built-in `countdownBlock`) |
 | **Settings** | Alignment, colors, font size, sizes, links and alt text. Email width, background, font, preheader, language, `direction` (`ltr`/`rtl`), `mergeTagSyntax`, custom `plainText`, Email style, web fonts, and multi-language `translations`. Padding, background, Row/Column background images (CSS + VML), borders, corners, Column vertical alignment, showing on all devices / desktop only / phones only, and Phone values for alignment, font size, padding, Spacer height, and Image width |
 
-Settings are defined as data (`SettingsField`, using `labelId` and `invalidMessageId` for `strings.ts`) and drawn by the docked Right Inspector (and bottom sheets on phones):
+Settings are defined as data (`SettingsField`, using `labelId` and `invalidMessageId` for `strings.ts`) and drawn by the docked Inspector (and bottom sheets on phones):
 
 ```ts
 {
@@ -291,7 +291,7 @@ Framework wrapper packages are intentionally omitted: `<mailquilt-editor>` and `
 | Rich text | ProseMirror ([ADR 0003](docs/adr/0003-edit-text-with-prosemirror-directly.md)) |
 | Drag and drop | The editor's own pointer events |
 | Validation | Valibot |
-| Email output | Zero-dependency HTML and plain-text renderer (`@mailquilt/renderer`) |
+| Email output | Direct HTML and plain-text renderer (`@mailquilt/renderer`, no MJML) |
 | Builds | tsdown |
 | Docs and Playground | Blume |
 | Tests | Vitest and Playwright |
@@ -304,17 +304,17 @@ Ultracite's framework rules are set per package, because the rules of different 
 
 - The packages `core`, `renderer`, `editor` (with a CDN build and typed React, Vue, and Svelte bindings), `importers` (Unlayer JSON, Beefree JSON, MJML, and raw HTML), `templates` (24 Starter emails and 20 Saved Rows), `editor-cli` (`import`, `render`, `check`, and localhost `mailquilt-editor dev`) and `ai` (BYO model engine backed by `core` schemas), plus React, Vue, Angular and Svelte tested in `install-checks` with types for the element
 - Opt-in Multiplayer & Review primitives (staying cleanly on Format `v7` with zero bundled CRDT dependency): validated `applyRemote()` on `Editor`, `HtmlEditor`, `<mailquilt-editor>`, and `<mailquilt-shell>` without touching local undo history or focus, `ChangeMeta.origin` on `subscribe()` / `subscribeOperations()`, `loadOperations()` / `loadHtmlOperations()` / `validateOperation()` for untrusted network payloads, live collaborator presence (`presence`, `setPresence()`, `clearPresence()`, `mq-presence`, top-bar avatar stack + Collaborators popover + WCAG-contrasted canvas peer pills), host-owned threaded review comments (`comments`, `currentUser`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`, desktop margin pins, floating/docked Comments card, phone sheets), and `richTextPlugins` ProseMirror (`y-prosemirror`) seam
-- Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`) and opt-in Full HTML Mode (`allowHtmlMode`, lazy-loaded HTML code editor + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion)
+- Format `v7` (`EmailDocument = BlocksDocument | HtmlDocument`, `/schema/v7.json` `oneOf` alongside frozen `v4`–`v6`) and opt-in Full HTML mode (`allowHtmlMode`, lazy-loaded HTML code editor + live sandboxed split preview, Gmail 102 KB byte gauge, anchored `HTML settings`, Check Studio support, safe `Blocks ↔ HTML` switching with lossless `previousBlocks` restore or `importHtml` conversion)
 - 1-file declarative Custom Blocks API (`defineCustomBlock`, `customBlocks`, 10 plain-label `PublicSettingsField` variants, dynamic `renderCanvas`, SSR `renderHtml`/`renderText`/`check`, automatic `@mailquilt/ai` schema discovery), plus the built-in `countdownBlock` (`BUILTIN_CUSTOM_BLOCKS`)
 - Table Block (inline cell editing, row/column controls, header/striped styles), opt-in sanitized HTML Block (`allowHtmlBlock`, `sanitizeEmailHtml`, nested Shadow DOM isolation), Row and Column background images (CSS + Outlook VML), reversing stacked Columns on phones (`reverseOnPhone`), expanded Phone values (`align`, Spacer `height`, Video & Table `fontSize`), and editable custom plain text (`settings.plainText`) in Check
 - Opt-in Visual AI Command Diffs (`ai` property): floating bottom AI command bar (drafting empty emails, iterative edits, and matching brand styles), paper-native per-Block/Row visual diffs with 1-undo-step commits, inline text Rewrite in the format bar, and 1-click Auto-fix on fixable Check Problems (zero UI or runtime dependency when unset)
-- Pluggable Media Library picker modal (`media` provider with search, folders, pagination and upload) and `pickImage` host override across Image Blocks, Video thumbnails, empty Image placeholders and Simple mode's quick bar
+- Pluggable Media Library picker modal (`media` provider with search, folders, pagination and upload) and `pickImage` host override across Image Blocks, Video thumbnails, empty Image placeholders and the Simple preset's quick bar
 - Save Row from the editor (`saveRow` callback) in the Row Inspector and Rows list
-- Simple writing mode (`preset="simple"`) with a distraction-free canvas, inline `/` slash command block insertion in text, floating contextual quick bar, on-demand Right Inspector toggle, and `Simple | Studio` switcher
+- Simple preset (`preset="simple"`) with a distraction-free canvas, inline `/` slash command block insertion in text, floating contextual quick bar, on-demand Inspector toggle, and `Simple | Studio` switcher
 - Programmatic `<mailquilt-editor>` and `<mailquilt-shell>` API (`apply()`, `select()`, `getSelection()`, `subscribeOperations()`, `SelectionTarget`) with live `TextBlockView` Operation reconciliation
 - Text (with one-level bulleted and numbered Lists), Heading, Image (with Decorative image), Button, Divider, Spacer, Social, Menu, Video, Table, opt-in HTML and Custom (including Countdown) Blocks
 - Rows of 1 to 4 Columns, from preset layouts, with padding, background, and settings to show on all devices, desktop only or phones only, or keep Columns side by side on phones
-- Two Modes: Edit (with Email style in the Right Inspector) and Check, with a floating left rail, a docked Right Inspector, and full editing on phones (meeting WCAG 2.2 AA including 1.4.10 Reflow)
+- Two Modes: Edit (with Email style in the Inspector) and Check, with a floating left rail, a docked Inspector, and full editing on phones (meeting WCAG 2.2 AA including 1.4.10 Reflow)
 - Email style (page and email colors, heading and body fonts including web fonts from the Host app, text sizes and button corners)
 - Fuller settings for every Block, Row and Column: padding, background, borders, corners, Column vertical alignment, showing on one device, and Phone values for font size, padding and Image width
 - Drag and drop, with a keyboard path for every drag action
@@ -328,7 +328,7 @@ Ultracite's framework rules are set per package, because the rules of different 
 - Check Mode: desktop and phone inbox previews, plain-text version (`renderText` / `exportText`), read-only HTML, `checkEmail` Problems with fixes, and sending a test email through a Host app callback
 - HTML export, tested in Gmail, Apple Mail, Outlook and other major email clients
 - Theme tokens, 1-line `--mq-accent` theming, and a built-in dark theme (`theme="dark"` / `"auto"`)
-- All editor English strings in one place (`STRINGS`), replaceable through `strings`, plus 8 shipped UI translations (`@mailquilt/editor/locales`: `en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`) with tree-shakable per-locale subpaths
+- All editor English strings in one place (`STRINGS`), replaceable through `strings`, plus 8 shipped UI translations (`@mailquilt/editor/locales`: `en`, `es`, `fr`, `de`, `pt-BR`, `ja`, `ar`, `he`) with lowercase tree-shakeable per-locale subpaths (for example `@mailquilt/editor/locales/pt-br`)
 - Check Studio & Dark-Mode Simulator (`Light | Darken | Invert`) in Check Mode, Brand Check guardrails (`brand`) with nearest-color/font 1-click atomic fixes, offline Can I email advisories (`compatibility` / collapsible Client notes), opt-in async broken-link checking (`checkLinks`), and custom host rules (`checkRules` / `rules`) across the editor, renderer, and editor CLI
 - Host-app controls (`blocks`, `modes`, `chrome`) and Shell header slots (`header-start`, `header-end`)
 - An editor that works on a page with a strict Content Security Policy
@@ -417,10 +417,7 @@ What's built:
 - The renderer escapes what it writes in one place. Any `&`, `<` or `>` in a Merge Tag is escaped, and a `"` too in a link or image URL. The value a sending service fills a Merge Tag with is the service's to escape.
 - Preview runs in a sandboxed iframe, with no scripts.
 - Commands from code and AI (`@mailquilt/ai`), and remote Operations via `loadOperations()` / `loadHtmlOperations()` / `applyRemote()` are validated through `@mailquilt/core` exactly like the editor's own.
-
-Planned:
-
-- The Playground never stores or logs anyone's AI keys or prompts.
+- The Playground is a static browser-only page with no backend storage, accounts, or server-side logging.
 
 ## 12. Risks and open questions
 
@@ -428,10 +425,10 @@ Planned:
 |---|---|
 | Rich text or dragging misbehaves in Shadow DOM | Tested early ([ADR 0002](docs/adr/0002-build-the-editor-with-lit-in-shadow-dom.md)). If text editing fails in a later case, the fallbacks are an iframe canvas, then light DOM |
 | The canvas and the exported HTML differ | Preview shows the real export, and tests compare the two |
-| Email client quirks, Outlook especially | `@mailquilt/renderer` compiles directly to table-based HTML, VML backgrounds, and MSO conditional comments with zero runtime dependencies. The export is checked in Email on Acid, and the docs list the known limits |
+| Email client quirks, Outlook especially | `@mailquilt/renderer` compiles directly to table-based HTML, VML backgrounds, and MSO conditional comments with no MJML or third-party HTML parser dependencies. The export is checked in Email on Acid, and the docs list the known limits |
 | API changes hurt users | Semantic versioning (`1.x`), versioned documents with lossless upgrades, and clear changelogs |
 | AI writes invalid or poor emails | Schemas, validation, previews and a fixed set of test prompts |
-| The project is large for one maintainer | Small releases that each work on their own, thin wrappers, and Block definitions that drive the interface |
+| The project is large for one maintainer | Small releases that each work on their own, one Web Component (zero framework wrappers), and Block definitions that drive the interface |
 
 Ongoing verification items:
 

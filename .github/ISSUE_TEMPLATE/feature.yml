@@ -5,7 +5,7 @@ labels: [enhancement, needs-triage]
 body:
   - type: markdown
     attributes:
-      value: The [roadmap](https://editor.mailquilt.com/roadmap) lists what's planned. If your idea is there, add to its issue instead.
+      value: Check [open issues](https://github.com/mailquilt/editor/issues) and [Why Mailquilt](https://editor.mailquilt.com/why) (scope and non-goals) first. If your idea already has an issue, add to it instead.
   - type: textarea
     id: goal
     attributes:

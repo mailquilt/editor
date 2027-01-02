@@ -1,6 +1,6 @@
 ---
 title: Localization & UI strings
-description: Translate the editor UI into 8 built-in locales with tree-shakable imports, resolve BCP 47 browser tags, and customize labels or plurals.
+description: Translate the editor UI into 8 built-in locales with tree-shakeable imports, resolve BCP 47 browser tags, and customize labels or plurals.
 seo:
   title: "Localize the editor: 8 UI locales and custom strings"
 ---
@@ -13,7 +13,7 @@ For authoring right-to-left (RTL) emails or storing multi-language translations 
 
 `@mailquilt/editor` ships eight complete, tested UI locales (English plus seven translations), including Arabic (6-category CLDR plurals) and Hebrew. When `strings.language` is a right-to-left language (such as `ar` or `he`), `<mailquilt-editor>` and `<mailquilt-shell>` automatically mirror their chrome (`dir="rtl"`): the Add rail moves to the right, the Inspector moves to the left, and switches, menus, popovers, and tooltips follow RTL flow. The authored email canvas keeps its own independent reading direction from `settings.direction` (so an English LTR email stays LTR inside Arabic chrome, and an Arabic RTL email stays RTL inside English chrome), while geometric controls (HSV color picker, HTML code views) stay LTR:
 
-| Locale | Language | Tree-shakable subpath import |
+| Locale | Language | Tree-shakeable subpath import |
 | --- | --- | --- |
 | `en` | English | `@mailquilt/editor/locales/en` |
 | `es` | Spanish | `@mailquilt/editor/locales/es` |

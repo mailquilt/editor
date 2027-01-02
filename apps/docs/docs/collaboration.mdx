@@ -326,18 +326,13 @@ import { loadOperations } from "@mailquilt/core";
 import "@mailquilt/editor";
 import type {
   CollaboratorPresence,
+  CommentTarget,
   CommentThread,
   EmailDocument,
   LocalPresenceState,
   MailquiltEditor,
 } from "@mailquilt/editor";
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 export function CollaborativeEmailEditor({
   currentUser,
@@ -426,10 +421,8 @@ export function CollaborativeEmailEditor({
     [threads]
   );
 
-  useLayoutEffect(() => {
-    const el = editorRef.current;
-    if (!el) return;
-    el.createComment = async ({ body, target }) => {
+  const handleCreateComment = useCallback(
+    async ({ body, target }: { body: string; target: CommentTarget }) => {
       createThread({
         body: {
           content: [{ children: [{ text: body }], type: "paragraph" }],
@@ -442,12 +435,14 @@ export function CollaborativeEmailEditor({
               ? { rowId: target.rowId }
               : {},
       });
-    };
-  }, [createThread]);
+    },
+    [createThread]
+  );
 
   return (
     <mailquilt-editor
       comments={comments}
+      createComment={handleCreateComment}
       currentUser={currentUser}
       onmq-change={(event) => onChange(event.detail.document)}
       onmq-presence={(event) => handlePresenceChange(event.detail)}

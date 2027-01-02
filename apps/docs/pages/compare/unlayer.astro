@@ -95,7 +95,7 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/unlayer", label: "Unlayer" },
   ]}
-  description="Mailquilt Editor vs Unlayer side by side: cost, self-hosting, frameworks, direct email HTML compiler (no MJML), direct Unlayer JSON import, and when Unlayer is the better choice."
+  description="Mailquilt Editor vs Unlayer side by side: MIT licensing vs monthly SDK fees, self-hosting, frameworks, WCAG 2.2 AA, direct Unlayer JSON import, and when Unlayer is the better choice."
   title="Unlayer open-source alternative: Mailquilt Editor vs Unlayer"
 >
   <header class="site-intro">
@@ -104,16 +104,16 @@ const sources = [
       <p class="site-lead">
         Choose Unlayer if you need page, popup or document builders, hosted
         templates, or a vendor support contract. Choose Mailquilt Editor if you
-        want a self-hosted MIT Web Component with a direct email HTML compiler
-        (no MJML), WCAG 2.2 AA accessibility, and local Unlayer JSON import with
-        zero monthly SDK fees.
+        want a self-hosted MIT Web Component you bundle in your own app, WCAG
+        2.2 AA accessibility, and local Unlayer JSON import with zero monthly
+        SDK fees.
       </p>
     </div>
   </header>
 
   <Versus
     checked={COMPARED}
-    migrationNote="Already have templates in Unlayer? @mailquilt/importers includes importUnlayer() (and npx @mailquilt/editor-cli import --from unlayer) to convert Unlayer JSON into editable Mailquilt Format v7 blocks."
+    migrationNote="Already have templates in Unlayer? @mailquilt/importers includes importUnlayer() (and npx @mailquilt/editor-cli import --from unlayer) to convert Unlayer JSON into editable Mailquilt Format v7 Blocks."
     ours={ours}
     rows={rows}
     slug="unlayer"

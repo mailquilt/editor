@@ -48,7 +48,7 @@ if (!result.ok) {
 }
 ```
 
-### Use format-specific entrypoints (tree-shakable & subpath exports)
+### Use format-specific entrypoints (tree-shakeable & subpath exports)
 
 Import a single parser directly from its subpath (`@mailquilt/importers/html`, `/mjml`, `/unlayer`, `/beefree`) so bundlers and Node.js only load the format you need:
 
@@ -77,7 +77,7 @@ const heading = htmlToHeadingText("Spring <em>release</em>");
 
 ### Wire into `<mailquilt-editor>` / `<mailquilt-shell>`
 
-Call `importEmail()` in your host app's template picker or migration flow and pass the returned `document` as `value`. Pass `importHtml` to enable **Convert HTML to Blocks** when leaving Full HTML Mode:
+Call `importEmail()` in your host app's template picker or migration flow and pass the returned `document` as `value`. Pass `importHtml` to enable **Convert HTML to Blocks** when leaving Full HTML mode:
 
 ```tsx
 import "@mailquilt/editor";
