@@ -375,22 +375,75 @@ describe(parseAnthropicResponse, () => {
     });
   });
 
-  it("throws non-retryable AiAdapterError on Anthropic error payloads", () => {
-    let caught: unknown;
+  it("classifies Anthropic error payload retryability accurately", () => {
+    let overloaded: unknown;
     try {
       parseAnthropicResponse({
         error: { message: "Overloaded", type: "overloaded_error" },
         type: "error",
       });
     } catch (error) {
-      caught = error;
+      overloaded = error;
     }
 
-    expect(caught).toBeInstanceOf(AiAdapterError);
-    expect((caught as AiAdapterError).message).toBe(
+    let invalidRequest: unknown;
+    try {
+      parseAnthropicResponse({
+        error: { message: "Invalid API key", type: "authentication_error" },
+        type: "error",
+      });
+    } catch (error) {
+      invalidRequest = error;
+    }
+
+    expect(overloaded).toBeInstanceOf(AiAdapterError);
+    expect((overloaded as AiAdapterError).message).toBe(
       "Anthropic API error: Overloaded"
     );
-    expect((caught as AiAdapterError).retryable).toBe(false);
+    expect((overloaded as AiAdapterError).retryable).toBe(true);
+    expect(invalidRequest).toBeInstanceOf(AiAdapterError);
+    expect((invalidRequest as AiAdapterError).retryable).toBe(false);
+  });
+
+  it("throws non-retryable AiAdapterError on Anthropic stop_reason refusal and normalizes maxTokens/object schemas", () => {
+    const flooredOpenAi = buildOpenAiRequest(schemaRequest, {
+      maxTokens: 1024.7,
+      model: "gpt-4o-mini",
+    });
+    const subOneOpenAi = buildOpenAiRequest(schemaRequest, {
+      maxTokens: 0.5,
+      model: "gpt-4o-mini",
+    });
+    const nonObjectAnthropic = buildAnthropicRequest(
+      { ...schemaRequest, jsonSchema: { type: "array" } },
+      { maxTokens: 512.9, model: "claude-sonnet" }
+    );
+
+    let refusalErr: unknown;
+    try {
+      parseAnthropicResponse({
+        content: [{ text: "Cannot assist with that", type: "text" }],
+        stop_reason: "refusal",
+      });
+    } catch (error) {
+      refusalErr = error;
+    }
+
+    expect({
+      flooredMax: flooredOpenAi.max_tokens,
+      nonObjectHasTools: "tools" in nonObjectAnthropic,
+      nonObjectMax: nonObjectAnthropic.max_tokens,
+      refusalMessage: (refusalErr as AiAdapterError).message,
+      refusalRetryable: (refusalErr as AiAdapterError).retryable,
+      subOneHasMax: "max_tokens" in subOneOpenAi,
+    }).toStrictEqual({
+      flooredMax: 1024,
+      nonObjectHasTools: false,
+      nonObjectMax: 512,
+      refusalMessage: "Anthropic refused request: Cannot assist with that",
+      refusalRetryable: false,
+      subOneHasMax: false,
+    });
   });
 
   it.each([

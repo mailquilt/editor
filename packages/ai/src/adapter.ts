@@ -1,52 +1,26 @@
+import { AiAdapterError } from "./shared.js";
+import type {
+  AiCompletionRequest,
+  AiCompletionResponse,
+  AiUsage,
+} from "./shared.js";
+
+export { AI_TASK_KINDS, AiAdapterError } from "./shared.js";
+export type {
+  AiCompletionRequest,
+  AiCompletionResponse,
+  AiTaskKind,
+  AiUsage,
+} from "./shared.js";
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** Supported AI task kinds sent to the Host app's BYO model adapter. */
-export const AI_TASK_KINDS = [
-  "generate-email",
-  "propose-edits",
-  "rewrite-text",
-  "extract-email-style",
-  "fix-problem",
-  "translate-email",
-] as const;
-
-/** The AI task kind sent to the Host app's BYO model adapter. */
-export type AiTaskKind = (typeof AI_TASK_KINDS)[number];
 
 /** Standard `fetch` function signature accepted by `createFetchAiAdapter`. */
 export type FetchLike = (
   input: string | URL | Request,
   init?: RequestInit
 ) => Promise<Response>;
-
-/** Structured completion request handed to an `AiAdapter`. */
-export interface AiCompletionRequest {
-  readonly task: AiTaskKind;
-  readonly systemPrompt: string;
-  readonly userPrompt: string;
-  readonly schemaName: string;
-  readonly jsonSchema?: unknown;
-  readonly context?: Record<string, unknown>;
-}
-
-/** Optional token usage reported by the Host app's model endpoint. */
-export interface AiUsage {
-  readonly inputTokens?: number;
-  readonly outputTokens?: number;
-}
-
-/** Completion response returned by an `AiAdapter`. */
-export interface AiCompletionResponse {
-  /** Model output text (raw JSON or fenced JSON block). */
-  readonly text: string;
-  /** Optional pre-parsed structured JSON if the adapter already parsed it. */
-  readonly json?: unknown;
-  /** Optional model identifier returned by the Host app's endpoint. */
-  readonly model?: string;
-  /** Optional token usage metadata. */
-  readonly usage?: AiUsage;
-}
 
 /** Event emitted by an `AiAdapter.stream` implementation. */
 export type AiStreamEvent =
@@ -73,43 +47,6 @@ export interface AiAdapter {
     request: AiCompletionRequest,
     options?: AiAdapterCallOptions
   ) => AsyncIterable<AiStreamEvent>;
-}
-
-/**
- * Error thrown by `createFetchAiAdapter()` (or custom `AiAdapter`s) when an
- * HTTP or transport failure occurs. Carries `status` and `retryable` so
- * `createAiClient()` does not retry non-retryable client/auth failures (such as
- * HTTP `400`, `401`, `403`, `404`, or `422`).
- */
-export class AiAdapterError extends Error {
-  /** HTTP status code returned by the endpoint, when applicable. */
-  readonly status?: number | undefined;
-  /** Whether `createAiClient()` should retry this error (defaults to `true` for 408, 429, and 5xx). */
-  readonly retryable: boolean;
-
-  constructor(
-    message: string,
-    options?: ErrorOptions & {
-      status?: number | undefined;
-      retryable?: boolean | undefined;
-    }
-  ) {
-    super(
-      message,
-      options?.cause === undefined ? undefined : { cause: options.cause }
-    );
-    this.name = "AiAdapterError";
-    if (options?.status !== undefined) {
-      this.status = options.status;
-    }
-    this.retryable =
-      options?.retryable ??
-      (options?.status === undefined
-        ? true
-        : options.status === 408 ||
-          options.status === 429 ||
-          options.status >= 500);
-  }
 }
 
 /** Options for `createFetchAiAdapter`. */

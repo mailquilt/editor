@@ -1,9 +1,9 @@
-import { AiAdapterError } from "./adapter.js";
+import { AiAdapterError } from "./shared.js";
 import type {
   AiCompletionRequest,
   AiCompletionResponse,
   AiUsage,
-} from "./adapter.js";
+} from "./shared.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -127,8 +127,10 @@ const sanitizeIdentifier = (
   return sanitized.length > 0 ? sanitized : fallback;
 };
 
-const isPositiveFinite = (value: number | undefined): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value > 0;
+const normalizeMaxTokens = (value: number | undefined): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : undefined;
 
 const normalizeTokenCount = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -291,10 +293,10 @@ export const buildOpenAiRequest = (
     responseFormat = { type: "json_object" };
   }
 
+  const maxTokens = normalizeMaxTokens(options.maxTokens);
+
   return {
-    ...(isPositiveFinite(options.maxTokens)
-      ? { max_tokens: options.maxTokens }
-      : {}),
+    ...(maxTokens === undefined ? {} : { max_tokens: maxTokens }),
     messages: [
       { content: request.systemPrompt, role: "system" },
       { content: request.userPrompt, role: "user" },
@@ -361,11 +363,11 @@ export const buildAnthropicRequest = (
   request: AiCompletionRequest,
   options: AnthropicRequestOptions
 ): AnthropicMessagesRequest => {
-  const hasSchema = isRecord(request.jsonSchema);
+  const hasSchema =
+    isRecord(request.jsonSchema) && request.jsonSchema.type === "object";
   const mode = options.structuredOutput ?? (hasSchema ? "tool" : "none");
-  const maxTokens = isPositiveFinite(options.maxTokens)
-    ? options.maxTokens
-    : DEFAULT_ANTHROPIC_MAX_TOKENS;
+  const maxTokens =
+    normalizeMaxTokens(options.maxTokens) ?? DEFAULT_ANTHROPIC_MAX_TOKENS;
 
   const toolFields =
     mode === "tool" && hasSchema
@@ -405,6 +407,24 @@ export const buildAnthropicRequest = (
   };
 };
 
+const throwAnthropicApiError = (errorField: unknown): never => {
+  const errorType =
+    isRecord(errorField) && typeof errorField.type === "string"
+      ? errorField.type
+      : undefined;
+  const retryable =
+    errorType === "overloaded_error" ||
+    errorType === "rate_limit_error" ||
+    errorType === "api_error";
+  const message =
+    isRecord(errorField) &&
+    typeof errorField.message === "string" &&
+    errorField.message.trim().length > 0
+      ? `Anthropic API error: ${errorField.message.trim()}`
+      : "Anthropic API returned an error response.";
+  throw new AiAdapterError(message, { retryable });
+};
+
 /**
  * Parses an Anthropic `/v1/messages` JSON response into a Mailquilt
  * `AiCompletionResponse`. Prefers `tool_use` blocks when present and falls back
@@ -422,13 +442,7 @@ export const parseAnthropicResponse = (
     );
   }
   if (payload.type === "error") {
-    const message =
-      isRecord(payload.error) &&
-      typeof payload.error.message === "string" &&
-      payload.error.message.trim().length > 0
-        ? `Anthropic API error: ${payload.error.message.trim()}`
-        : "Anthropic API returned an error response.";
-    throw new AiAdapterError(message, { retryable: false });
+    throwAnthropicApiError(payload.error);
   }
   if (!Array.isArray(payload.content)) {
     throw new AiAdapterError(
@@ -471,6 +485,15 @@ export const parseAnthropicResponse = (
   }
 
   const combined = textParts.join("");
+  if (payload.stop_reason === "refusal") {
+    const reason = combined.trim();
+    throw new AiAdapterError(
+      reason.length > 0
+        ? `Anthropic refused request: ${reason}`
+        : "Anthropic refused request.",
+      { retryable: false }
+    );
+  }
   if (combined.trim().length === 0) {
     throw new AiAdapterError(
       "Anthropic response contained no usable text or tool_use content."
