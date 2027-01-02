@@ -415,21 +415,54 @@ export const cloneRowColumnsWithFreshIds = (sourceRow: Row): Row["columns"] =>
   }));
 
 /**
+ * Returns a deep-cloned Row with `syncedRowId` and `syncedRowName` removed from
+ * `props`, leaving `lock` and all other properties intact.
+ */
+export const stripSyncedRowIdentity = (row: Row): Row => {
+  const cloned = structuredClone(row);
+  delete cloned.props.syncedRowId;
+  delete cloned.props.syncedRowName;
+  return cloned;
+};
+
+/**
+ * Returns a deep-cloned BlocksDocument with `syncedRowId` and `syncedRowName`
+ * removed from every Row, leaving `lock` and all other properties intact.
+ */
+export const stripSyncedRowReferences = (
+  document: BlocksDocument
+): BlocksDocument => {
+  const next = structuredClone(document);
+  for (const row of next.rows) {
+    delete row.props.syncedRowId;
+    delete row.props.syncedRowName;
+  }
+  return next;
+};
+
+/**
  * Pure helper for hosts propagating a Synced Row change across other emails in storage.
  * Replaces every Row matching `syncedRowId` with a fresh-ID clone of `sourceRow`.
+ * Pass `{ preserveRowId }` to keep `sourceRow`'s column and block IDs intact on
+ * the row being actively edited so editor selection and focus stay attached.
  */
 export const applySyncedRowUpdate = (
   document: BlocksDocument,
   syncedRowId: string,
-  sourceRow: Row
+  sourceRow: Row,
+  options?: { readonly preserveRowId?: string | undefined }
 ): BlocksDocument => {
   const next = structuredClone(document);
   next.rows = next.rows.map((row) => {
     if (row.props.syncedRowId !== syncedRowId) {
       return row;
     }
+    const columns =
+      options?.preserveRowId !== undefined && row.id === options.preserveRowId
+        ? structuredClone(sourceRow.columns)
+        : cloneRowColumnsWithFreshIds(sourceRow);
     return {
-      columns: cloneRowColumnsWithFreshIds(sourceRow),
+      columns,
       id: row.id,
       props: structuredClone({
         ...sourceRow.props,

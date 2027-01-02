@@ -94,7 +94,11 @@ test.describe("Save Row (saveRow)", () => {
         },
       ],
       id: "row-sp",
-      props: {},
+      props: {
+        lock: { design: true },
+        syncedRowId: "spacer-sync",
+        syncedRowName: "Shared spacer",
+      },
     };
     await openBlank(page);
     await setValue(page, { ...email, rows: [...email.rows, spacerRow] });
@@ -138,6 +142,16 @@ test.describe("Save Row (saveRow)", () => {
 
     const saved = await readSavedRows(page);
     expect(saved.map((item) => item.name)).toStrictEqual(["Row 2"]);
+    expect(saved[0]?.row).toMatchObject({
+      props: { lock: { design: true } },
+    });
+    const savedRow = saved[0]?.row as
+      | { props: Record<string, unknown> }
+      | undefined;
+    expect(savedRow ? "syncedRowId" in savedRow.props : undefined).toBe(false);
+    expect(savedRow ? "syncedRowName" in savedRow.props : undefined).toBe(
+      false
+    );
   });
 
   test("validates blank names, passes dark theme axe checks, shows busy state, guards double clicks, reports host rejection, and allows retry", async ({

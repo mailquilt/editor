@@ -54,6 +54,7 @@ export interface AvailableLocale {
 export interface SyncedRowChangeDetail {
   readonly syncedRowId: string;
   readonly row: Row;
+  readonly version: number;
 }
 
 /** One non-fatal warning produced while converting HTML into Blocks. */

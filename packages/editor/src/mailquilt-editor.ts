@@ -5735,10 +5735,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         const currentDoc = this.#editor?.getDocument();
         const row = currentDoc?.rows.find((r) => r.id === rowId);
         const handler = this.updateSyncedRow;
-        if (row?.props.syncedRowId && handler) {
+        if (currentDoc && row?.props.syncedRowId && handler) {
           const payload = {
             row: structuredClone(row),
             syncedRowId: row.props.syncedRowId,
+            version: currentDoc.version,
           };
           void (async () => {
             try {

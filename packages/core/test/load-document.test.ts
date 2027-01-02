@@ -9,6 +9,7 @@ import {
   isSameDocument,
   loadBlocksDocument,
   loadDocument,
+  loadRow,
 } from "../src/index.js";
 import { DOCUMENT_VERSION } from "../src/internal.js";
 import { createDocumentLoader } from "../src/load-document.js";
@@ -942,5 +943,88 @@ describe(isSameDocument, () => {
   ])("tells non-plain objects apart (%s)", (_name, first, second) => {
     expect(isSameDocument(first, second)).toBe(false);
     expect(isSameDocument(second, first)).toBe(false);
+  });
+});
+
+describe(loadRow, () => {
+  it("loads a valid current-version Row without migrating when version is omitted", () => {
+    const [raw] = readFixture("version-7").rows;
+    const [expected] = readFixture("version-7").rows;
+    const result = loadRow(raw);
+
+    expect(result).toStrictEqual({
+      migrated: false,
+      ok: true,
+      row: expected,
+    });
+  });
+
+  it("migrates an older standalone Row without mutating the input", () => {
+    const [rawV3] = readFixture("version-3").rows;
+    rawV3.props.hideOnPhone = true;
+    const before = structuredClone(rawV3);
+
+    const result = loadRow(rawV3, 3);
+
+    expect({
+      hasHideOnPhone: result.ok && "hideOnPhone" in result.row.props,
+      migrated: result.ok ? result.migrated : undefined,
+      ok: result.ok,
+      showOn: result.ok ? result.row.props.showOn : undefined,
+    }).toStrictEqual({
+      hasHideOnPhone: false,
+      migrated: true,
+      ok: true,
+      showOn: "desktop",
+    });
+    expect(rawV3).toStrictEqual(before);
+  });
+
+  it("refuses non-object inputs and invalid versions", () => {
+    const [validRow] = readFixture("version-7").rows;
+
+    expect({
+      array: loadRow([]),
+      float: loadRow(validRow, 6.5),
+      future: loadRow(validRow, DOCUMENT_VERSION + 1),
+      nan: loadRow(validRow, Number.NaN),
+      nullInput: loadRow(null),
+      stringVersion: loadRow(validRow, "7" as any),
+      unmigratable: loadRow(validRow, 0),
+    }).toMatchObject({
+      array: { code: "not-an-object", ok: false },
+      float: { code: "unsupported-version", ok: false },
+      future: { code: "unsupported-version", ok: false },
+      nan: { code: "unsupported-version", ok: false },
+      nullInput: { code: "not-an-object", ok: false },
+      stringVersion: { code: "unsupported-version", ok: false },
+      unmigratable: { code: "migration-failed", ok: false },
+    });
+  });
+
+  it("refuses invalid schemas with row-relative paths, duplicate IDs, and bad column widths", () => {
+    const [badProp] = readFixture("version-7").rows;
+    badProp.props.unknownField = true;
+    const badPropResult = loadRow(badProp);
+
+    const [duplicateId] = readFixture("version-7").rows;
+    duplicateId.columns[0].id = duplicateId.id;
+
+    const [badWidths] = readFixture("version-7").rows;
+    badWidths.columns = [{ blocks: [], id: "only", props: {}, width: 50 }];
+
+    expect({
+      badPropCode: badPropResult.ok ? undefined : badPropResult.code,
+      badPropMentionsRows0: badPropResult.ok
+        ? undefined
+        : badPropResult.reason.includes("rows.0"),
+      badWidths: loadRow(badWidths),
+      duplicateId: loadRow(duplicateId),
+    }).toMatchObject({
+      badPropCode: "invalid-schema",
+      badPropMentionsRows0: false,
+      badWidths: { code: "invalid-column-widths", ok: false },
+      duplicateId: { code: "duplicate-id", ok: false },
+    });
   });
 });
