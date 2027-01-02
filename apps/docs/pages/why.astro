@@ -39,6 +39,27 @@ const never = [
   "Charge for a feature, or keep one back for a paid plan",
   "Host your emails, or need an account",
 ];
+
+const solutions = [
+  {
+    description:
+      "Bundle inside your own origin with zero vendor iframes, a strict-CSP Edit canvas, allowlist HTML sanitization, and Node 22+ rendering.",
+    href: "/solutions/self-hosted-email-editor",
+    title: "Self-hosted email editor",
+  },
+  {
+    description:
+      "Neutral default chrome, --mq-* CSS theme tokens, Row and Block locks, Synced Rows, Brand Check, and 8 UI locales with zero vendor branding.",
+    href: "/solutions/white-label-email-editor",
+    title: "White-label email editor",
+  },
+  {
+    description:
+      "Connect your own LLM via /api/ai for prompt-to-email drafts, lock-aware visual canvas diffs, inline rewrite, and 1-click Check auto-fix.",
+    href: "/solutions/ai-email-builder",
+    title: "AI email builder",
+  },
+];
 ---
 
 <SitePage
@@ -126,6 +147,28 @@ const never = [
     </div>
   </section>
 
+  <section class="site-section" id="solutions">
+    <div class="site-wrap site-split">
+      <div>
+        <h2 class="site-h2">Where teams embed it</h2>
+        <p>
+          Three guides covering how Mailquilt fits strict-CSP self-hosting,
+          white-label SaaS products, and BYO AI workflows.
+        </p>
+      </div>
+      <ul class="site-list why-solutions">
+        {solutions.map(({ description, href, title }) => (
+          <li>
+            <a class="site-link" href={withBase(href)}>
+              {title}
+            </a>
+            <p class="site-small site-muted">{description}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
   <section class="site-section">
     <div class="site-wrap site-split">
       <h2 class="site-h2">Who makes it</h2>
@@ -176,3 +219,9 @@ const never = [
     </div>
   </section>
 </SitePage>
+
+<style>
+  .why-solutions p {
+    margin-top: 0.375rem;
+  }
+</style>

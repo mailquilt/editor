@@ -420,6 +420,12 @@ export default defineConfig({
         "/compare/unlayer": "An MIT alternative to Unlayer",
         "/convert": "Convert Unlayer, Beefree & MJML to HTML",
         "/playground": "Mailquilt Editor Playground — try it live",
+        "/solutions/ai-email-builder":
+          "BYO AI email builder SDK with validated diffs",
+        "/solutions/self-hosted-email-editor":
+          "Self-hosted email editor you bundle with your app",
+        "/solutions/white-label-email-editor":
+          "White-label email editor for SaaS products",
         "/templates": "24 MIT Starter emails & 20 Saved Rows",
         "/why": "Why Mailquilt Editor — an email editor you own, not rent",
       },

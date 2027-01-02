@@ -1,0 +1,499 @@
+---
+// Shared layout for commercial solution pages under /solutions/*.
+// Uses the site's grid, split, columns, table, card, and Finale primitives.
+import { codeBlockHtml } from "blume/components/content/code-block.ts";
+import { withBase } from "blume/components/islands/base-path.ts";
+import data from "blume:data";
+
+import { REPO } from "../site/project.ts";
+import Finale from "./finale.astro";
+import SitePage from "./site-page.astro";
+
+export interface SolutionCta {
+  href: string;
+  label: string;
+}
+
+export interface SolutionComparisonRow {
+  aspect: string;
+  ours: string;
+  theirs: string;
+}
+
+export interface SolutionPillar {
+  text: string;
+  title: string;
+}
+
+export interface SolutionLimit {
+  label: string;
+  text: string;
+}
+
+export interface SolutionRelatedLink {
+  description: string;
+  href: string;
+  title: string;
+}
+
+interface Props {
+  breadcrumbLabel: string;
+  comparison: {
+    aspectHeader: string;
+    heading: string;
+    lead: string;
+    oursHeader: string;
+    rows: SolutionComparisonRow[];
+    theirsHeader: string;
+  };
+  description: string;
+  finale: {
+    heading: string;
+    lead: string;
+    primaryCta: SolutionCta;
+    secondaryCta: SolutionCta;
+  };
+  hero: {
+    heading: string;
+    lead: string;
+    primaryCta: SolutionCta;
+    secondaryCta: SolutionCta;
+  };
+  integration: {
+    code: string;
+    codeLang: string;
+    codeTitle: string;
+    heading: string;
+    installCommand: string;
+    lead: string;
+  };
+  limits: {
+    heading: string;
+    items: SolutionLimit[];
+    lead: string;
+  };
+  pillars: {
+    heading: string;
+    items: SolutionPillar[];
+    lead: string;
+  };
+  related: {
+    heading?: string;
+    items: SolutionRelatedLink[];
+    lead: string;
+  };
+  slug: string;
+  title: string;
+}
+
+const {
+  breadcrumbLabel,
+  comparison,
+  description,
+  finale,
+  hero,
+  integration,
+  limits,
+  pillars,
+  related,
+  slug,
+  title,
+} = Astro.props;
+
+const parseInlineCode = (value: string) =>
+  value
+    .split(/(?<code>`[^`]+`)/gu)
+    .filter(Boolean)
+    .map((segment) =>
+      segment.startsWith("`") && segment.endsWith("`")
+        ? { code: true, text: segment.slice(1, -1) }
+        : { code: false, text: segment }
+    );
+
+const highlightedCode = await codeBlockHtml(
+  { code: integration.code, lang: integration.codeLang },
+  data.config.codeThemes
+);
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/why#solutions", label: "Solutions" },
+    { href: `/solutions/${slug}`, label: breadcrumbLabel },
+  ]}
+  description={description}
+  structuredDataType="WebPage"
+  title={title}
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">{hero.heading}</h1>
+      <p class="site-lead">
+        {parseInlineCode(hero.lead).map((part) =>
+          part.code ? <code>{part.text}</code> : part.text
+        )}
+      </p>
+      <div class="site-actions">
+        <a
+          class="site-button"
+          data-tone="accent"
+          href={withBase(hero.primaryCta.href)}
+        >
+          {hero.primaryCta.label}
+        </a>
+        <a
+          class="site-button"
+          data-tone="quiet"
+          href={withBase(hero.secondaryCta.href)}
+        >
+          {hero.secondaryCta.label}
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <section class="site-section">
+    <div class="site-wrap">
+      <h2 class="site-h2" id="comparison">
+        {comparison.heading}
+      </h2>
+      <p class="site-lead">
+        {parseInlineCode(comparison.lead).map((part) =>
+          part.code ? <code>{part.text}</code> : part.text
+        )}
+      </p>
+      <p aria-hidden="true" class="solution-scroll-hint site-mono">
+        Scroll table horizontally to compare &rarr;
+      </p>
+      <div
+        aria-labelledby="comparison"
+        class="site-scroll solution-table-wrap"
+        role="region"
+        tabindex="0"
+      >
+        <table class="site-table solution-table">
+          <thead>
+            <tr>
+              <th scope="col">{comparison.aspectHeader}</th>
+              <th scope="col">
+                <span class="ours solution-ours-head">
+                  {comparison.oursHeader}
+                </span>
+              </th>
+              <th scope="col">{comparison.theirsHeader}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {comparison.rows.map(({ aspect, ours, theirs }) => (
+              <tr>
+                <th scope="row">{aspect}</th>
+                <td>
+                  {parseInlineCode(ours).map((part) =>
+                    part.code ? <code>{part.text}</code> : part.text
+                  )}
+                </td>
+                <td>
+                  {parseInlineCode(theirs).map((part) =>
+                    part.code ? <code>{part.text}</code> : part.text
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap">
+      <h2 class="site-h2">{pillars.heading}</h2>
+      <p class="site-lead">
+        {parseInlineCode(pillars.lead).map((part) =>
+          part.code ? <code>{part.text}</code> : part.text
+        )}
+      </p>
+    </div>
+    <div class="site-columns">
+      {pillars.items.map(({ text, title: itemTitle }) => (
+        <div>
+          <h3 class="site-h3">{itemTitle}</h3>
+          <p class="site-small">
+            {parseInlineCode(text).map((part) =>
+              part.code ? <code>{part.text}</code> : part.text
+            )}
+          </p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <div>
+        <h2 class="site-h2">{integration.heading}</h2>
+        <p>
+          {parseInlineCode(integration.lead).map((part) =>
+            part.code ? <code>{part.text}</code> : part.text
+          )}
+        </p>
+      </div>
+      <div class="solution-code-stack">
+        <div class="site-command solution-command">
+          <code tabindex="0">{integration.installCommand}</code>
+          <button data-solution-copy={integration.installCommand} type="button">
+            Copy
+          </button>
+          <span class="site-visually-hidden" role="status"></span>
+        </div>
+        <div class="site-card solution-code-card">
+          <div class="site-card-head">
+            <span>{integration.codeTitle}</span>
+          </div>
+          <div class="solution-code-body">
+            <div class="solution-code-frame prose max-w-none">
+              {highlightedCode && <Fragment set:html={highlightedCode} />}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <div>
+        <h2 class="site-h2">{limits.heading}</h2>
+        <p>
+          {parseInlineCode(limits.lead).map((part) =>
+            part.code ? <code>{part.text}</code> : part.text
+          )}
+        </p>
+      </div>
+      <dl class="solution-limits">
+        {limits.items.map(({ label, text }) => (
+          <div>
+            <dt>{label}:</dt>{" "}
+            <dd>
+              {parseInlineCode(text).map((part) =>
+                part.code ? <code>{part.text}</code> : part.text
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <div>
+        <h2 class="site-h2">
+          {related.heading ?? "Related guides and comparisons"}
+        </h2>
+        <p>{related.lead}</p>
+      </div>
+      <ul class="site-list solution-related">
+        {related.items.map(
+          ({ description: itemDescription, href, title: itemTitle }) => (
+            <li>
+              <a class="site-link" href={withBase(href)}>
+                {itemTitle}
+              </a>
+              <p class="site-small site-muted">
+                {parseInlineCode(itemDescription).map((part) =>
+                  part.code ? <code>{part.text}</code> : part.text
+                )}
+              </p>
+            </li>
+          )
+        )}
+      </ul>
+    </div>
+  </section>
+
+  <Finale>
+    <h2 class="site-h1">
+      {finale.heading}
+      <span aria-hidden="true" class="site-period"></span>
+    </h2>
+    <p class="site-lead">
+      {parseInlineCode(finale.lead).map((part) =>
+        part.code ? <code>{part.text}</code> : part.text
+      )}
+    </p>
+    <div class="site-actions">
+      <a
+        class="site-button"
+        data-tone="accent"
+        href={withBase(finale.primaryCta.href)}
+      >
+        {finale.primaryCta.label}
+      </a>
+      <a
+        class="site-button"
+        data-tone="quiet"
+        href={withBase(finale.secondaryCta.href)}
+      >
+        {finale.secondaryCta.label}
+      </a>
+    </div>
+    <p class="site-small site-muted">
+      MIT licensed across all 7 packages.{" "}
+      <a class="site-link" href={withBase("/templates")}>
+        Browse 24 MIT templates
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare")}>
+        compare with alternatives
+      </a>
+      , or{" "}
+      <a class="site-link" href={REPO} rel="noopener noreferrer">
+        view on GitHub
+      </a>
+      .
+    </p>
+  </Finale>
+</SitePage>
+
+<script>
+  import { wireCopyButton } from "../site/copy-button.ts";
+
+  let controller: AbortController | undefined;
+
+  const wireSolutionCopy = () => {
+    controller?.abort();
+    controller = new AbortController();
+    for (const button of document.querySelectorAll<HTMLButtonElement>(
+      "[data-solution-copy]"
+    )) {
+      wireCopyButton(
+        button,
+        () => button.dataset.solutionCopy ?? "",
+        controller.signal
+      );
+    }
+  };
+
+  document.addEventListener("astro:before-swap", () => {
+    controller?.abort();
+    controller = undefined;
+  });
+  document.addEventListener("astro:page-load", wireSolutionCopy);
+</script>
+
+<style>
+  .solution-scroll-hint {
+    display: block;
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+    color: var(--blume-muted-foreground);
+    font-size: 0.75rem;
+  }
+
+  .solution-table-wrap {
+    margin-top: 0.5rem;
+  }
+
+  @media (min-width: 48rem) {
+    .solution-scroll-hint {
+      display: none;
+    }
+
+    .solution-table-wrap {
+      margin-top: 2.25rem;
+    }
+  }
+
+  .solution-table {
+    min-width: 44rem;
+  }
+
+  .solution-table thead th:first-child {
+    width: 11.5rem;
+  }
+
+  .solution-table thead th:nth-child(2) {
+    width: 46%;
+  }
+
+  .solution-table tbody th {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .solution-ours-head {
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  .solution-code-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .solution-command {
+    align-self: flex-start;
+  }
+
+  .solution-code-card {
+    overflow: hidden;
+  }
+
+  .solution-code-body {
+    padding: 1.125rem;
+  }
+
+  .solution-code-frame {
+    border: 1px solid var(--blume-border);
+    border-radius: 0.625rem;
+    background: var(--site-surface);
+  }
+
+  .solution-code-frame :global(pre) {
+    margin: 0;
+    padding: 1rem 1.125rem;
+    overflow-x: auto;
+    border: 0;
+    border-radius: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.7;
+  }
+
+  .solution-code-frame :global(pre > code) {
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .solution-limits {
+    margin: 0;
+  }
+
+  .solution-limits > div {
+    padding: 0.9375rem 0;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  .solution-limits > div:last-child {
+    border-bottom: 1px solid var(--blume-border);
+  }
+
+  .solution-limits dt {
+    display: inline;
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  .solution-limits dd {
+    display: inline;
+    margin: 0;
+  }
+
+  .solution-related p {
+    margin-top: 0.375rem;
+  }
+</style>

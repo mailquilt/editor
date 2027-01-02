@@ -89,6 +89,14 @@ const dependenciesFor = (name: string): readonly string[] => {
       "site/template-detail.ts",
     ];
   }
+  if (name.startsWith("/solutions/")) {
+    return [
+      "components/finale.astro",
+      "components/solution-page.astro",
+      "site/copy-button.ts",
+      "site/project.ts",
+    ];
+  }
   return PAGE_DEPENDENCIES[name] ?? [];
 };
 
