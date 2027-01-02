@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir } from "node:fs/promises";
+import { copyFile, mkdir, readdir, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -8,8 +8,9 @@ import type { CliIo } from "./io.js";
 
 const COPY_ICONS_HELP = `Usage: mailquilt-editor copy-icons <destDir> [options]
 
-Copy @mailquilt/renderer's packaged social icon PNG files into <destDir>
-so you can serve them from your own storage or CDN instead of jsDelivr.
+Copy @mailquilt/renderer's packaged social icon PNG files and NOTICE.md into
+<destDir> so you can serve them from your own storage or CDN instead of
+jsDelivr.
 
 Options:
   --json        Emit machine-readable JSON output
@@ -98,13 +99,17 @@ export const runCopyIcons = async (
     );
   }
 
-  let files: string[];
+  let pngFiles: string[];
+  let hasNotice = false;
   try {
     const entries = await readdir(iconsDir, { withFileTypes: true });
-    files = entries
+    pngFiles = entries
       .filter((entry) => entry.isFile() && entry.name.endsWith(".png"))
       .map((entry) => entry.name)
       .toSorted();
+    hasNotice = entries.some(
+      (entry) => entry.isFile() && entry.name === "NOTICE.md"
+    );
   } catch (error) {
     return emitCopyIconsFailure(
       io,
@@ -113,7 +118,7 @@ export const runCopyIcons = async (
     );
   }
 
-  if (files.length === 0) {
+  if (pngFiles.length === 0) {
     return emitCopyIconsFailure(
       io,
       asJson,
@@ -121,8 +126,21 @@ export const runCopyIcons = async (
     );
   }
 
+  const files = hasNotice ? [...pngFiles, "NOTICE.md"].toSorted() : pngFiles;
+
   try {
     await mkdir(destination, { recursive: true });
+    const [resolvedSource, resolvedDest] = await Promise.all([
+      realpath(iconsDir),
+      realpath(destination),
+    ]);
+    if (resolvedSource === resolvedDest) {
+      return emitCopyIconsFailure(
+        io,
+        asJson,
+        `<destDir> resolves to the source @mailquilt/renderer icons directory; choose a separate output directory.`
+      );
+    }
     await Promise.all(
       files.map((file) =>
         copyFile(path.join(iconsDir, file), path.join(destination, file))
@@ -154,9 +172,11 @@ export const runCopyIcons = async (
     return 0;
   }
 
-  const noun = count === 1 ? "file" : "files";
+  const pngCount = pngFiles.length;
+  const noun = pngCount === 1 ? "file" : "files";
+  const noticeSuffix = hasNotice ? " (and NOTICE.md)" : "";
   io.stdout.write(
-    `✓ Copied ${count} social icon PNG ${noun} to ${destination}\n${SOCIAL_ICONS_HINT}\n`
+    `✓ Copied ${pngCount} social icon PNG ${noun}${noticeSuffix} to ${destination}\n${SOCIAL_ICONS_HINT}\n`
   );
   return 0;
 };

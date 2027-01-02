@@ -51,12 +51,13 @@ const rendererIconsDir = () => {
 };
 
 describe("mailquilt-editor copy-icons", () => {
-  it("copies all packaged PNG icons byte-for-byte into a nested destination and prints the wiring hint", async () => {
+  it("copies all packaged PNG icons and NOTICE.md byte-for-byte into a nested destination and prints the wiring hint", async () => {
     const dir = createTempDir();
     const iconsDir = rendererIconsDir();
-    const expectedFiles = readdirSync(iconsDir)
+    const pngFiles = readdirSync(iconsDir)
       .filter((name) => name.endsWith(".png"))
       .toSorted();
+    const expectedFiles = [...pngFiles, "NOTICE.md"].toSorted();
 
     const run = createBufferIo(dir);
     const code = await runCopyIcons(["assets/email-icons"], run.io);
@@ -73,11 +74,11 @@ describe("mailquilt-editor copy-icons", () => {
     }).toStrictEqual({
       code: 0,
       copiedFiles: expectedFiles,
-      hasNotice: false,
+      hasNotice: true,
       stderr: "",
       stdout: expect.stringMatching(
         new RegExp(
-          `${expectedFiles.length}[\\s\\S]*${destDir.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)}[\\s\\S]*socialIconsUrl[\\s\\S]*renderEmail`,
+          `${pngFiles.length}[\\s\\S]*NOTICE\\.md[\\s\\S]*${destDir.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`)}[\\s\\S]*socialIconsUrl[\\s\\S]*renderEmail`,
           "u"
         )
       ),
@@ -91,11 +92,11 @@ describe("mailquilt-editor copy-icons", () => {
     ).toBe(true);
   });
 
-  it("supports --json output with copied files, count, destination, and hint", async () => {
+  it("supports --json output with copied PNGs and NOTICE.md, count, destination, and hint", async () => {
     const dir = createTempDir();
     const iconsDir = rendererIconsDir();
     const expectedFiles = readdirSync(iconsDir)
-      .filter((name) => name.endsWith(".png"))
+      .filter((name) => name.endsWith(".png") || name === "NOTICE.md")
       .toSorted();
 
     const run = createBufferIo(dir);
@@ -117,6 +118,20 @@ describe("mailquilt-editor copy-icons", () => {
       hint: expect.stringContaining("socialIconsUrl"),
       ok: true,
     });
+  });
+
+  it("refuses to overwrite the source @mailquilt/renderer icons directory", async () => {
+    const iconsDir = rendererIconsDir();
+    const sampleBefore = readFileSync(path.join(iconsDir, "x-color.png"));
+    const run = createBufferIo(iconsDir);
+
+    const code = await runCopyIcons(["."], run.io);
+
+    expect(code).toBe(1);
+    expect(run.getStderr()).toContain("source @mailquilt/renderer icons");
+    expect(readFileSync(path.join(iconsDir, "x-color.png"))).toStrictEqual(
+      sampleBefore
+    );
   });
 
   it("shows help for copy-icons --help via runCli and rejects missing destination, extra args, invalid flags, and file targets", async () => {

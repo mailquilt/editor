@@ -381,4 +381,136 @@ describe("brand.requireSelfHostedSocialIcons", () => {
       })
     ).resolves.toStrictEqual([]);
   });
+
+  it("respects pre-rendered HTML with custom socialIconsUrl when socialIconsUrl is omitted (Check Mode flow)", async () => {
+    const email = readyEmail(
+      social({ links: [{ network: "x", url: "https://x.com/shop" }] })
+    );
+    const selfHostedHtml = await renderEmail(email, {
+      socialIconsUrl: "https://cdn.example.com/email-icons",
+    });
+    const defaultCdnHtml = await renderEmail(email);
+
+    await expect(
+      checkEmail(email, {
+        brand: { requireSelfHostedSocialIcons: true },
+        html: selfHostedHtml,
+      })
+    ).resolves.toStrictEqual([]);
+    await expect(
+      checkEmail(email, {
+        brand: { requireSelfHostedSocialIcons: true },
+        html: defaultCdnHtml,
+      })
+    ).resolves.toStrictEqual([
+      expect.objectContaining({
+        code: "custom-rule",
+        customCode: "brand-self-hosted-social-icons",
+        field: "links",
+        severity: "advisory",
+      }),
+    ]);
+  });
+
+  it("keeps opt-in brand-self-hosted-social-icons advisories even when disabledChecks includes custom-rule", async () => {
+    const blocksDoc = readyEmail(
+      social({ links: [{ network: "x", url: "https://x.com/shop" }] })
+    );
+    const htmlDoc = createHtmlEmail({
+      html: `<html lang="en"><body><img src="https://cdn.jsdelivr.net/npm/@mailquilt/renderer@${packageJson.version}/icons/x-color.png" alt="X"></body></html>`,
+      settings: { language: "en", preheader: "Ready" },
+    });
+
+    await expect(
+      checkEmail(blocksDoc, {
+        brand: { requireSelfHostedSocialIcons: true },
+        disabledChecks: ["custom-rule"],
+      })
+    ).resolves.toStrictEqual([
+      expect.objectContaining({
+        customCode: "brand-self-hosted-social-icons",
+      }),
+    ]);
+    await expect(
+      checkEmail(htmlDoc, {
+        brand: { requireSelfHostedSocialIcons: true },
+        disabledChecks: ["custom-rule"],
+      })
+    ).resolves.toStrictEqual([
+      expect.objectContaining({
+        customCode: "brand-self-hosted-social-icons",
+      }),
+    ]);
+  });
+
+  it("attributes jsDelivr icons in html blocks to the html block without blaming a self-hosted Social Block", async () => {
+    const htmlBlock = {
+      props: {
+        html: `<img src="https://cdn.jsdelivr.net/npm/@mailquilt/renderer@${packageJson.version}/icons/x-color.png" alt="X">`,
+      },
+      type: "html" as const,
+    };
+    const email = readyEmail(
+      social({ links: [{ network: "x", url: "https://x.com/shop" }] }),
+      htmlBlock
+    );
+    const htmlBlockId = email.rows[0]?.columns[0]?.blocks[1]?.id;
+    const htmlRowId = email.rows[0]?.id;
+
+    const problems = await checkEmail(email, {
+      brand: { requireSelfHostedSocialIcons: true },
+      socialIconsUrl: "https://cdn.example.com/email-icons",
+    });
+
+    expect(problems).toStrictEqual([
+      expect.objectContaining({
+        blockId: htmlBlockId,
+        code: "custom-rule",
+        customCode: "brand-self-hosted-social-icons",
+        field: "html",
+        rowId: htmlRowId,
+        severity: "advisory",
+      }),
+    ]);
+  });
+
+  it("parses real img src attributes linearly (ignores alt text, decodes HTML entities, handles Turkish İ and 20k unclosed tags)", async () => {
+    const fakeAltDoc = createHtmlEmail({
+      html: '<html lang="en"><body><img alt="use src=https://cdn.jsdelivr.net/npm/@mailquilt/renderer/icons/x-color.png" src="https://cdn.example.com/x.png"></body></html>',
+      settings: { language: "en", preheader: "Ready" },
+    });
+    const entityDoc = createHtmlEmail({
+      html: '<html lang="en"><body>İ<IMG SRC="https://cdn.jsdelivr.net/npm/&#64;mailquilt/renderer/icons/x-color.png" alt="X"></body></html>',
+      settings: { language: "en", preheader: "Ready" },
+    });
+    const adversarialDoc = createHtmlEmail({
+      html: `<html lang="en"><body>${"<img ".repeat(20_000)}<p>Done</p></body></html>`,
+      settings: { language: "en", preheader: "Ready" },
+    });
+
+    await expect(
+      checkEmail(fakeAltDoc, {
+        brand: { requireSelfHostedSocialIcons: true },
+      })
+    ).resolves.toStrictEqual([]);
+    await expect(
+      checkEmail(entityDoc, {
+        brand: { requireSelfHostedSocialIcons: true },
+      })
+    ).resolves.toStrictEqual([
+      expect.objectContaining({
+        customCode: "brand-self-hosted-social-icons",
+      }),
+    ]);
+
+    const start = performance.now();
+    const adversarialResult = await checkEmail(adversarialDoc, {
+      brand: { requireSelfHostedSocialIcons: true },
+      disabledChecks: ["image-without-src"],
+    });
+    const elapsedMs = performance.now() - start;
+
+    expect(adversarialResult).toStrictEqual([]);
+    expect(elapsedMs).toBeLessThan(200);
+  });
 });
