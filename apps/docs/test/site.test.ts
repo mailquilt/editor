@@ -13,6 +13,12 @@ import {
   convertEmailInput,
   MAX_IMPORT_BYTES,
 } from "../site/converter.ts";
+import {
+  buildIndexNowPayloads,
+  DEFAULT_SITE_URL,
+  extractSitemapUrls,
+  parseIndexNowKey,
+} from "../site/indexnow.ts";
 import { pageLastModified, pagePublished } from "../site/last-modified.ts";
 import {
   formatDisplayHtml,
@@ -341,5 +347,58 @@ describe("docs site Node checks", () => {
       "<table><tr><td>{{order_id}}</td></tr></table>"
     );
     assert.ok(painted.includes('<span class="t">{{order_id}}</span>'));
+  });
+
+  it("declares INDEXNOW_KEY in turbo.json docs#build env and validates/batches IndexNow payloads", () => {
+    const turboConfig = JSON.parse(
+      readFileSync(path.join(repoRoot, "turbo.json"), "utf-8")
+    ) as { tasks?: Record<string, { env?: string[] }> };
+    assert.ok(
+      turboConfig.tasks?.["docs#build"]?.env?.includes("INDEXNOW_KEY"),
+      "turbo.json tasks['docs#build'].env must include INDEXNOW_KEY"
+    );
+
+    const projectSource = readFileSync(
+      path.join(repoRoot, "apps/docs/site/project.ts"),
+      "utf-8"
+    );
+    assert.ok(
+      projectSource.includes(`export const SITE_URL = "${DEFAULT_SITE_URL}";`),
+      "DEFAULT_SITE_URL in site/indexnow.ts must match SITE_URL in site/project.ts"
+    );
+    assert.equal(parseIndexNowKey("test-key-1111"), "test-key-1111");
+    assert.equal(parseIndexNowKey("  valid-key-0000  "), "valid-key-0000");
+    assert.equal(parseIndexNowKey("short"), null);
+    assert.equal(parseIndexNowKey("bad/key/path"), null);
+    assert.equal(parseIndexNowKey(undefined), null);
+
+    const urls = extractSitemapUrls(
+      `<?xml version="1.0"?>
+      <urlset>
+        <url><loc>https://editor.mailquilt.com/</loc></url>
+        <url><loc>https://editor.mailquilt.com/compare/unlayer?a=1&amp;b=2</loc></url>
+        <url><loc>https://editor.mailquilt.com/compare/unlayer?a=1&amp;b=2</loc></url>
+        <url><loc>https://other.example.com/ignored</loc></url>
+      </urlset>`,
+      "https://editor.mailquilt.com///"
+    );
+    assert.deepEqual(urls, [
+      "https://editor.mailquilt.com/",
+      "https://editor.mailquilt.com/compare/unlayer?a=1&b=2",
+    ]);
+
+    const batches = buildIndexNowPayloads({
+      key: "test-key-1111",
+      siteUrl: "https://editor.mailquilt.com///",
+      urls: [...urls, "https://other.example.com/drop", "not-a-url"],
+    });
+    assert.deepEqual(batches, [
+      {
+        host: "editor.mailquilt.com",
+        key: "test-key-1111",
+        keyLocation: "https://editor.mailquilt.com/test-key-1111.txt",
+        urlList: urls,
+      },
+    ]);
   });
 });

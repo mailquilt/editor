@@ -4,7 +4,7 @@
 // site/project.ts. Check them again before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -59,12 +59,26 @@ const theirs = [
   "You want output tied directly to React Email templates and components.",
 ];
 
+const differences = [
+  {
+    text: "React Email's visual editor focuses on a Tiptap/ProseMirror rich-text composer that outputs React Email components—ideal for writing-first product emails inside a React codebase. Mailquilt Editor provides a multi-column drag-and-drop Studio canvas, a Simple (/) writing preset, and opt-in Full HTML mode.",
+    title: "Visual layout Studio vs. Tiptap rich-text composer",
+  },
+  {
+    text: "React Email's editor targets React 18–19 apps and renders through React Email JSX. Mailquilt Editor is a standalone Shadow-DOM Web Component that works in React 19, Vue, Angular, Svelte, or a static HTML page, and @mailquilt/renderer compiles Format v7 JSON to email HTML in Node 22+ with zero React or DOM dependency.",
+    title: "Zero-React server rendering and Web Components",
+  },
+  {
+    text: "If your customers are migrating from Unlayer, Beefree, MJML, or legacy HTML templates, @mailquilt/importers and /convert turn those files directly into editable Format v7 Blocks without rewriting them into React Email components.",
+    title: "Direct migration from Unlayer, Beefree, and MJML",
+  },
+];
+
 const ours = [
   "You need a multi-column drag-and-drop Studio canvas alongside a distraction-free Simple (/) preset and opt-in Full HTML mode.",
-  "Your app uses Vue, Angular, Svelte, plain HTML/CDN, or you want Shadow DOM style isolation with zero host CSS bleed.",
-  REASONS.saved,
-  REASONS.keyboard,
-  REASONS.importers,
+  "Your app uses Vue, Angular, Svelte, or plain HTML—or you want Shadow DOM isolation with zero host CSS bleed.",
+  "You want a standalone Node 22+ HTML compiler (@mailquilt/renderer) backed by a published JSON Schema with no React runtime required on the server.",
+  "You need built-in Unlayer, Beefree, MJML, and HTML importers plus verified WCAG 2.2 AA accessibility.",
 ];
 
 const sources = [
@@ -79,8 +93,8 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/react-email-editor", label: "React Email editor" },
   ]}
-  description="Mailquilt Editor vs React Email editor side by side: drag-and-drop Studio vs Tiptap rich text, multi-framework Shadow DOM vs React-only, Unlayer/Beefree import, and when to choose each."
-  title="Mailquilt Editor vs React Email editor"
+  description="Compare Mailquilt Editor and React Email editor: drag-and-drop Studio vs Tiptap rich text, Shadow DOM vs React-only, importers, and when each fits."
+  title="Mailquilt Editor vs React Email editor: side by side"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -97,6 +111,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     migrationNote="Have exported HTML from React Email templates? @mailquilt/importers includes importHtml() to bring HTML emails into editable Mailquilt Format v7 Blocks."
     ours={ours}
     rows={rows}

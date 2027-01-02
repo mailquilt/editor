@@ -8,6 +8,7 @@ import { filesystem } from "blume/sources";
 
 import { codeDark, codeLight } from "./site/code-themes";
 import { EDITOR_MIN_HEIGHT, EDITOR_PHONE_WIDTH } from "./site/editor-facts";
+import { parseIndexNowKey } from "./site/indexnow";
 import {
   BLOCK_NAMES,
   COUNTS,
@@ -36,11 +37,9 @@ const SECURITY_AND_CACHE_HEADERS = `
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
-/og/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
 /template-assets/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  X-Robots-Tag: noindex, nofollow
 
 /schema/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
@@ -62,6 +61,17 @@ const securityHeaders: AstroIntegration = {
   hooks: {
     "astro:build:done": async ({ dir }) => {
       await appendFile(new URL("_headers", dir), SECURITY_AND_CACHE_HEADERS);
+      const rawKey = process.env.INDEXNOW_KEY?.trim() ?? "";
+      if (!rawKey) {
+        return;
+      }
+      const key = parseIndexNowKey(rawKey);
+      if (!key) {
+        throw new Error(
+          "INDEXNOW_KEY is invalid (expected 8–128 ASCII letters, digits, or hyphens)."
+        );
+      }
+      await writeFile(new URL(`${key}.txt`, dir), `${key}\n`, "utf-8");
     },
   },
   name: "mailquilt-security-headers",
@@ -314,18 +324,21 @@ export default defineConfig({
   ],
   seo: {
     datePublished: "git",
+    jsonLd: {
+      author: { "@id": "https://mailquilt.com/authors/vishal-lohar#person" },
+      organizationId: "https://mailquilt.com#organization",
+      publisher: { "@id": "https://mailquilt.com#organization" },
+    },
     og: {
       description:
-        "MIT Web Component email editor: direct HTML compiler (no MJML), WCAG 2.2 AA, and Unlayer/Beefree JSON import.",
+        "MIT drag-and-drop email editor Web Component: direct HTML compiler (no MJML), WCAG 2.2 AA, and Unlayer/Beefree import.",
       enabled: true,
       logo: "/favicon.svg",
       titles: {
-        "/": "Mailquilt Editor — MIT Web Component email editor (no MJML)",
-        "/compare":
-          "Mailquilt Editor vs Unlayer, Beefree, Stripo, Templatical & others",
+        "/": "Mailquilt Editor: Open-source drag-and-drop email editor",
+        "/compare": "Mailquilt Editor vs Unlayer, Beefree, Stripo & others",
         "/compare/beefree": "An MIT alternative to Beefree SDK",
-        "/compare/easy-email":
-          "Mailquilt Editor vs Easy Email (React 19 & Safari)",
+        "/compare/easy-email": "Mailquilt Editor vs Easy Email (React 19)",
         "/compare/emailbuilder-js": "Mailquilt Editor vs EmailBuilder.js",
         "/compare/grapesjs": "Mailquilt Editor vs GrapesJS for email",
         "/compare/maily": "Mailquilt Editor vs Maily",
@@ -334,22 +347,30 @@ export default defineConfig({
         "/compare/templatical": "Mailquilt Editor vs Templatical",
         "/compare/topol": "An MIT alternative to Topol Plugin",
         "/compare/unlayer": "An MIT alternative to Unlayer",
-        "/convert": "Convert Unlayer, Beefree, MJML & HTML to email HTML",
-        "/playground": "Mailquilt Editor Playground — try it in your browser",
+        "/convert": "Convert Unlayer, Beefree & MJML to HTML",
+        "/playground": "Mailquilt Editor Playground — try it live",
         "/templates": "24 MIT Starter emails & 20 Saved Rows",
         "/why": "Why Mailquilt Editor — an email editor you own, not rent",
       },
     },
-    // Who publishes the site, cited as publisher on every page.
+    // Who publishes the site, linked into mailquilt.com's Organization @id.
     organization: {
       logo: "/logo.svg",
-      sameAs: ["https://github.com/mailquilt", NPM, AUTHOR.url],
+      name: "Mailquilt",
+      sameAs: [
+        "https://mailquilt.com",
+        "https://github.com/mailquilt",
+        NPM,
+        AUTHOR.url,
+      ],
+      url: "https://mailquilt.com",
     },
-    // What Mailquilt is, on the home page: a free, MIT-licensed library.
+    // What Mailquilt Editor is, on the home page: a free, MIT-licensed library.
     software: {
       downloadUrl: "https://www.npmjs.com/package/@mailquilt/editor",
       installUrl: `${SITE_URL}/docs/quick-start`,
       license: `${REPO}/blob/main/LICENSE`,
+      name: "Mailquilt Editor",
       operatingSystem: "Web, macOS, Linux, Windows",
       price: 0,
       sameAs: [REPO, NPM],

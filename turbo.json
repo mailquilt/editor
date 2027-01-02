@@ -6,6 +6,11 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "docs#build": {
+      "dependsOn": ["^build"],
+      "env": ["INDEXNOW_KEY"],
+      "outputs": ["dist/**"]
+    },
     "check-types": {
       "dependsOn": ["^build"]
     },

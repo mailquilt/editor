@@ -21,6 +21,7 @@
     ".blume/.astro/types.d.ts",
     "components",
     "pages",
+    "scripts",
     "site",
     "test",
     "browser-tests",

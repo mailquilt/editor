@@ -3,7 +3,7 @@
 // own site, docs or code on COMPARED, in site/project.ts. Check them again before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -71,13 +71,26 @@ const theirs = [
   "You want a company behind the editor, with a contract and support.",
 ];
 
+const differences = [
+  {
+    text: "Beefree SDK requires a server-side authentication endpoint to exchange your client ID and secret before the browser can open app-rsrc.getbee.io. Mailquilt Editor mounts <mailquilt-editor> straight from your frontend bundle with zero auth handshake, API keys, or third-party session tokens.",
+    title: "Zero server auth handshake",
+  },
+  {
+    text: "Beefree SDK meters monthly active users (10 on Free, 100 on Essentials around $350–$400/mo, 800 on Core around $1,000–$1,200/mo, unlimited on Superpowers around $2,500–$3,000/mo). Mailquilt Editor has no user counter or overage billing—10 users or 100,000 users cost $0 under MIT.",
+    title: "No active-user metering or overages",
+  },
+  {
+    text: "Beefree exports HTML plus AMP HTML alongside its proprietary JSON, while Mailquilt focuses strictly on standard responsive HTML compiled directly without MJML. Existing Beefree JSON templates convert locally via importBeefree() in @mailquilt/importers or in the browser-local /convert workbench.",
+    title: "Beefree JSON import and AMP tradeoff",
+  },
+];
+
 const ours = [
-  REASONS.noFee,
-  REASONS.importers,
-  "You'd rather not run a sign-in step on your server before the editor can open.",
-  REASONS.saved,
-  REASONS.keyboard,
-  REASONS.fewBlocks,
+  "You want zero active-user metering, zero overage fees, and zero dependency on Beefree's servers.",
+  "You would rather mount a Web Component directly in the browser than run a server-side token exchange before every editor session.",
+  "You have existing Beefree JSON designs and want local conversion into validated Format v7 Blocks via importBeefree() or /convert.",
+  "You need verified WCAG 2.2 AA accessibility and 320 px phone Reflow across React 19, Vue, Angular, Svelte, or plain HTML.",
 ];
 
 const sources = [
@@ -100,8 +113,8 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/beefree", label: "Beefree SDK" },
   ]}
-  description="Mailquilt Editor vs Beefree SDK side by side: MIT vs user-tiered pricing, no server auth step, self-hosting, WCAG 2.2 AA, direct Beefree JSON import, and when Beefree is the better choice."
-  title="Beefree SDK open-source alternative: Mailquilt Editor vs Beefree"
+  description="Compare Mailquilt Editor and Beefree SDK: MIT vs active-user tiers, zero server auth, self-hosting, Beefree JSON import, and when Beefree fits best."
+  title="Beefree SDK open-source alternative: Mailquilt vs Beefree"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -118,6 +131,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     migrationNote="Already have templates in Beefree? @mailquilt/importers includes importBeefree() (and npx @mailquilt/editor-cli import --from beefree) to convert Beefree JSON into editable Mailquilt Format v7 Blocks."
     ours={ours}
     rows={rows}

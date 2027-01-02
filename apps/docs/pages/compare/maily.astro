@@ -3,7 +3,7 @@
 // or repository on COMPARED, in site/project.ts. Check them again before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -51,11 +51,26 @@ const theirs = [
   "Your emails are mostly text-first transactional or personal updates rather than multi-column marketing layouts.",
 ];
 
+const differences = [
+  {
+    text: "Maily is built around a Notion-style Tiptap document flow for text-first transactional and newsletter writing. Mailquilt Editor gives you both modes in one package: a full multi-column drag-and-drop Studio canvas (Rows, Columns, Inspector, Rows list) and a distraction-free Simple preset with inline / slash commands.",
+    title: "Multi-column Studio + Simple (/) vs. document-only",
+  },
+  {
+    text: "Maily requires React and Tailwind CSS classes configured in the host application. Mailquilt Editor encapsulates its interface inside Shadow DOM with --mq-* CSS theme tokens, so it embeds into React 19, Vue, Angular, Svelte, or plain HTML without Tailwind or CSS cascade collisions.",
+    title: "Shadow DOM isolation vs. React + Tailwind",
+  },
+  {
+    text: "Mailquilt pairs its editor with Check Studio (desktop/phone inbox preview, dark-mode simulation, and pre-export Problem checks), 24 MIT Starter emails, Full HTML mode, and local Unlayer/Beefree/MJML/HTML importers—useful when customers migrate existing marketing campaigns.",
+    title: "Check Studio, Starter emails, and importers",
+  },
+];
+
 const ours = [
-  "Your app isn't built with React and Tailwind, or you want Shadow DOM CSS isolation.",
-  "You want both a full drag-and-drop Studio canvas and a distraction-free Simple preset with / slash commands in one package.",
-  REASONS.importers,
-  REASONS.keyboard,
+  "Your app does not run React and Tailwind CSS, or you need Shadow DOM CSS isolation from host styles.",
+  "Your users need both a multi-column drag-and-drop Studio canvas and a distraction-free Simple (/) writing preset in one element.",
+  "You need built-in Check Studio proofing, Email on Acid-checked Outlook HTML, and 24 MIT Starter emails.",
+  "You need Unlayer, Beefree, MJML, or HTML import and verified WCAG 2.2 AA accessibility.",
 ];
 
 const sources = [
@@ -74,8 +89,8 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/maily", label: "Maily" },
   ]}
-  description="Mailquilt Editor vs Maily side by side: Studio and Simple presets, Shadow DOM vs React/Tailwind, multi-column layout support, WCAG 2.2 AA, and when Maily is the better choice."
-  title="Mailquilt Editor vs Maily: drag-and-drop vs document email editor"
+  description="Compare Mailquilt Editor and Maily: multi-column Studio and Simple presets, Shadow DOM vs React/Tailwind, WCAG 2.2 AA, and when Maily fits best."
+  title="Mailquilt Editor vs Maily: Studio vs Tiptap email editor"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -92,6 +107,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     ours={ours}
     rows={rows}
     slug="maily"

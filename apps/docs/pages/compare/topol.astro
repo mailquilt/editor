@@ -4,7 +4,7 @@
 // changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -57,12 +57,26 @@ const theirs = [
   "You prefer Topol's hosted plugin infrastructure and pre-built template catalog over self-hosting.",
 ];
 
+const differences = [
+  {
+    text: "Topol Plugin lowers the commercial entry price compared to Unlayer or Beefree ($70/mo for ~50 active users, ~$300/mo for ~500 users), but still requires an account, API key, and recurring billing as seats grow. Mailquilt Editor runs from your own bundle under MIT with zero API keys.",
+    title: "No API key or active-user tiers",
+  },
+  {
+    text: "Topol loads its hosted plugin runtime from Topol's servers. Mailquilt Editor ships as a Shadow-DOM Web Component via npm or a pinned CDN script, so editor upgrades happen on your release schedule and never break from an upstream hosted deploy.",
+    title: "Version-pinned self-hosting vs. hosted runtime",
+  },
+  {
+    text: "Both editors test classic Outlook output, though Mailquilt documents classic Outlook limits explicitly (B&W emoji, square button corners, dark-mode color inversion). Exported Topol HTML templates can be imported into editable Format v7 Blocks using importHtml() or /convert.",
+    title: "Explicit Outlook checks and HTML migration",
+  },
+];
+
 const ours = [
-  REASONS.noFee,
-  "You want zero active-user metering and zero API key or vendor server dependency.",
-  REASONS.saved,
-  REASONS.keyboard,
-  REASONS.importers,
+  "You want zero active-user metering and zero vendor API key or hosted runtime dependency.",
+  "You want version-pinned npm or CDN upgrades controlled in your own repository instead of a remote plugin URL.",
+  "You want strict Format v7 JSON storage, a direct email HTML compiler (no MJML), and an open Check Studio proofing pipeline.",
+  "You need verified WCAG 2.2 AA accessibility across desktop and 320 px phone widths.",
 ];
 
 const sources = [
@@ -77,8 +91,8 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/topol", label: "Topol Plugin" },
   ]}
-  description="Mailquilt Editor vs Topol Plugin side by side: MIT $0 vs active-user pricing, self-hosting with no API key, WCAG 2.2 AA, and when Topol is the better choice."
-  title="Topol Plugin open-source alternative: Mailquilt Editor vs Topol"
+  description="Compare Mailquilt Editor and Topol Plugin: MIT $0 vs active-user pricing, self-hosted bundling with no API key, WCAG 2.2 AA, and when Topol fits best."
+  title="Topol Plugin open-source alternative: Mailquilt vs Topol"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -94,6 +108,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     migrationNote="Have exported HTML templates from Topol? @mailquilt/importers includes importHtml() to bring HTML emails into editable Mailquilt Format v7 Blocks."
     ours={ours}
     rows={rows}

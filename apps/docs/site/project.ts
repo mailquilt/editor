@@ -2,7 +2,7 @@
 import { capitalized, COUNTS } from "./package-facts";
 
 export const DESCRIPTION =
-  "MIT-licensed Web Component email editor for any web app, backed by a direct email HTML compiler (no MJML), verified WCAG 2.2 AA accessibility, and built-in Unlayer and Beefree JSON importers.";
+  "MIT drag-and-drop email editor Web Component with a direct HTML compiler (no MJML), WCAG 2.2 AA accessibility, and Unlayer/Beefree JSON import.";
 
 /** Where the site is served. Canonical links, the sitemap and shared images use it. */
 export const SITE_URL = "https://editor.mailquilt.com";
@@ -64,7 +64,6 @@ export interface CompareRow {
 }
 
 export const REASONS = {
-  fewBlocks: `${capitalized(COUNTS.blocks)} built-in Blocks plus 1-file Custom Blocks, 24 MIT Starter emails, Studio & Simple presets, and opt-in Full HTML mode cover the emails you send.`,
   importers:
     "You have existing Unlayer, Beefree, MJML, or HTML templates and want to convert and proof them locally in /convert or with @mailquilt/importers.",
   keyboard:

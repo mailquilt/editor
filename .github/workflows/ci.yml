@@ -258,6 +258,7 @@ jobs:
             turbo-node24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=docs
+      - run: pnpm --filter docs run audit:seo
       - run: pnpm turbo run check-types --filter=docs
       - run: pnpm --filter docs exec playwright test
         env:

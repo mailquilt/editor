@@ -3,7 +3,7 @@
 // site, docs or code on COMPARED, in site/project.ts. Check them again before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -71,12 +71,26 @@ const theirs = [
   "You want a company behind the editor, with a contract and support.",
 ];
 
+const differences = [
+  {
+    text: "Unlayer loads editor assets from editor.unlayer.com and requires domain allowlisting in the Unlayer Console (on-premise is Enterprise-only). Mailquilt Editor bundles directly from npm or a pinned CDN script inside your own origin, so it works behind corporate firewalls and offline tests without external runtime calls.",
+    title: "Self-hosted bundle vs. hosted iframe",
+  },
+  {
+    text: "Unlayer's paid tiers run from $250/mo (Launch) to $750/mo (Scale, where Custom Blocks and collaboration unlock) and $2,000/mo (Optimize), plus optional AI credit add-ons. Mailquilt Editor ships all 7 packages—including 1-file Custom Blocks, Check Studio, and BYO AI hooks—under pure MIT at $0.",
+    title: "Predictable MIT licensing vs. tiered SDK plans",
+  },
+  {
+    text: "You do not have to rebuild existing Unlayer templates by hand. Run importUnlayer() from @mailquilt/importers, batch-convert folders via npx @mailquilt/editor-cli import --from unlayer, or test a template privately in /convert with explicit warnings for any widget that does not map 1:1.",
+    title: "Direct Unlayer JSON migration",
+  },
+];
+
 const ours = [
-  REASONS.noFee,
-  REASONS.importers,
-  REASONS.saved,
-  REASONS.keyboard,
-  REASONS.fewBlocks,
+  "You want a white-label email editor bundled in your own app under MIT with zero monthly SDK fees or domain allowlists.",
+  "You already store Unlayer JSON designs and want local conversion into editable Format v7 Blocks via importUnlayer() or /convert.",
+  "You need verified WCAG 2.2 AA accessibility (including 320 px phone Reflow) and direct email HTML compilation without MJML.",
+  "You want Custom Blocks, Starter emails, and BYO AI hooks unlocked without moving up to Scale or Enterprise tiers.",
 ];
 
 const sources = [
@@ -95,7 +109,7 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/unlayer", label: "Unlayer" },
   ]}
-  description="Mailquilt Editor vs Unlayer side by side: MIT licensing vs monthly SDK fees, self-hosting, frameworks, WCAG 2.2 AA, direct Unlayer JSON import, and when Unlayer is the better choice."
+  description="Compare Mailquilt Editor and Unlayer: MIT licensing vs $250+/mo SDK plans, self-hosting, WCAG 2.2 AA, Unlayer JSON import, and when Unlayer fits best."
   title="Unlayer open-source alternative: Mailquilt Editor vs Unlayer"
 >
   <header class="site-intro">
@@ -113,6 +127,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     migrationNote="Already have templates in Unlayer? @mailquilt/importers includes importUnlayer() (and npx @mailquilt/editor-cli import --from unlayer) to convert Unlayer JSON into editable Mailquilt Format v7 Blocks."
     ours={ours}
     rows={rows}

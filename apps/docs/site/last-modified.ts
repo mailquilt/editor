@@ -73,6 +73,8 @@ const dependenciesFor = (name: string): readonly string[] => {
       "components/compare-table.astro",
       "components/versus.astro",
       "site/core-facts.ts",
+      "site/editor-size.ts",
+      "site/measure.ts",
       "site/package-facts.ts",
       "site/project.ts",
     ];

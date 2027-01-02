@@ -3,6 +3,7 @@
 import Playground from "../components/playground.tsx";
 import SitePage from "../components/site-page.astro";
 import { EDITOR_MIN_HEIGHT } from "../site/editor-facts.ts";
+import { SITE_URL } from "../site/project.ts";
 
 /*
  * The Shell's height leaves room for the 4rem docs header and the space
@@ -19,6 +20,25 @@ const roomToEdit = `
     min-height: ${EDITOR_MIN_HEIGHT}px;
   }
 `;
+
+const playgroundAppSchema = {
+  "@id": `${SITE_URL}/playground#app`,
+  "@type": "WebApplication",
+  applicationCategory: "DeveloperApplication",
+  browserRequirements: "Chrome 111+, Firefox 121+, Safari 16.4+",
+  description:
+    "Live browser Playground for Mailquilt Editor (<mailquilt-shell>) with Studio and Simple presets, Check Studio previews, and JSON/HTML export.",
+  isAccessibleForFree: true,
+  name: "Mailquilt Editor Playground",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  operatingSystem: "Web",
+  publisher: { "@id": "https://mailquilt.com#organization" },
+  url: `${SITE_URL}/playground`,
+};
 ---
 
 <SitePage
@@ -26,11 +46,12 @@ const roomToEdit = `
     { href: "/", label: "Home" },
     { href: "/playground", label: "Playground" },
   ]}
-  description="Try Mailquilt Editor in your browser with nothing to install. Edit emails in the Studio or Simple preset, inspect Check Studio previews, and export JSON or email-client HTML."
+  description="Try Mailquilt Editor live in your browser with nothing to install. Edit emails in Studio or Simple preset, run Check previews, and export JSON or HTML."
+  extraJsonLd={[playgroundAppSchema]}
   frame={false}
   hideCta
-  structuredDataType="WebApplication"
-  title="Mailquilt Editor Playground: try the MIT email editor in your browser"
+  structuredDataType="WebPage"
+  title="Mailquilt Editor Playground: try the email editor live"
 >
   <div class="intro">
     <h1 class="site-h2">Playground</h1>
