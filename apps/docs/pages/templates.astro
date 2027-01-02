@@ -77,18 +77,15 @@ if (!first || !firstCollection || !firstPreviewHtml) {
 
 const templateListSchema = {
   "@type": "ItemList",
-  itemListElement: allBenchItems.map((item, index) => ({
+  itemListElement: benchStarters.map((item, index) => ({
     "@type": "ListItem",
     description: item.description,
     name: item.name,
     position: index + 1,
-    url:
-      item.kind === "starter"
-        ? `${SITE_URL}/templates/${item.slug}`
-        : `${SITE_URL}/templates#${item.id}`,
+    url: `${SITE_URL}/templates/${item.slug}`,
   })),
-  name: "Mailquilt MIT Starter emails and Saved Rows",
-  numberOfItems: allBenchItems.length,
+  name: "Mailquilt MIT Starter emails",
+  numberOfItems: benchStarters.length,
 };
 ---
 
