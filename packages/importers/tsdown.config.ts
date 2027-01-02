@@ -6,6 +6,7 @@ export default defineConfig({
     beefree: "src/beefree.ts",
     html: "src/html.ts",
     index: "src/index.ts",
+    markdown: "src/markdown.ts",
     mjml: "src/mjml.ts",
     unlayer: "src/unlayer.ts",
   },

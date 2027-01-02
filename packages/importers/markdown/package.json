@@ -1,0 +1,4 @@
+{
+  "main": "../dist/markdown.js",
+  "types": "../dist/markdown.d.ts"
+}

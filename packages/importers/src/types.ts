@@ -1,12 +1,13 @@
 import type { BlocksDocument } from "@mailquilt/core";
 
 /** Source formats supported by `@mailquilt/importers`. */
-export type ImportFormat = "beefree" | "html" | "mjml" | "unlayer";
+export type ImportFormat = "beefree" | "html" | "markdown" | "mjml" | "unlayer";
 
 /** Machine-readable categories for non-fatal import diagnostics. */
 export type ImportWarningCode =
   | "dropped-attribute"
   | "dropped-element"
+  | "external-esp-asset"
   | "html-fallback"
   | "lossy-layout"
   | "stripped-script"
@@ -24,7 +25,8 @@ export type ImportErrorCode =
 
 /**
  * Typed error thrown by `importEmail()`, `importHtml()`, `importMjml()`,
- * `importUnlayer()`, and `importBeefree()` when input cannot be imported.
+ * `importUnlayer()`, `importBeefree()`, and `importMarkdown()` when input
+ * cannot be imported.
  *
  * Inspect `error.code` (and optional `error.format`) to branch programmatically
  * without matching error message text.
@@ -72,6 +74,18 @@ export interface ImportOptions {
   readonly allowHtmlFallback?: boolean | undefined;
   /** Default BCP 47 language code to apply when the source specifies none. */
   readonly defaultLanguage?: string | undefined;
+  /**
+   * When `true`, inspects imported image, thumbnail, and background URLs and
+   * emits non-fatal `external-esp-asset` warnings for known ESP CDN hosts
+   * (Mailchimp, Klaviyo, HubSpot). Defaults to `false`.
+   */
+  readonly flagExternalEspAssets?: boolean | undefined;
+  /**
+   * When `true`, normalizes common Mailchimp, Klaviyo, and HubSpot merge-tag
+   * tokens inside text, headings, button labels/hrefs, image hrefs, and links
+   * into canonical Mailquilt Merge Tags. Defaults to `false`.
+   */
+  readonly normalizeMergeTags?: boolean | undefined;
 }
 
 /** Options for `importEmail()` and `safeImportEmail()`. */
@@ -84,7 +98,7 @@ export interface ImportEmailOptions extends ImportOptions {
 export interface ImportResult {
   /** Validated Format `v7` `BlocksDocument`. */
   readonly document: BlocksDocument;
-  /** Format that was parsed (`"beefree"`, `"html"`, `"mjml"`, or `"unlayer"`). */
+  /** Format that was parsed (`"beefree"`, `"html"`, `"markdown"`, `"mjml"`, or `"unlayer"`). */
   readonly format: ImportFormat;
   /** Structured warnings for any attributes, layouts, or markup that could not map 1:1. */
   readonly warnings: readonly ImportWarning[];

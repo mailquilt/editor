@@ -1,6 +1,7 @@
 import { importBeefree } from "./beefree.js";
 import { isRecord } from "./helpers.js";
 import { importHtml } from "./html.js";
+import { importMarkdown } from "./markdown.js";
 import { importMjml } from "./mjml.js";
 import { ImportError } from "./types.js";
 import type {
@@ -15,6 +16,8 @@ const MJML_TAG_PATTERN =
   /<mjml[\s>]|<mj-body[\s>]|<mj-section[\s>]|<mj-wrapper[\s>]|<mj-hero[\s>]/iu;
 const HTML_TAG_PATTERN =
   /<!doctype\s+html|<html[\s>]|<body[\s>]|<table[\s>]|<div[\s>]|<p[\s>]|<h[1-6][\s>]|<img[\s>]|<a[\s>]|<section[\s>]|<header[\s>]|<footer[\s>]|<article[\s>]|<ul[\s>]|<ol[\s>]|<span[\s>]|<hr[\s/>]|<blockquote[\s>]/iu;
+const MARKDOWN_SYNTAX_PATTERN =
+  /(?:^#{1,6}[ \t]+\S|^\[\[[^\]]+\]\]\([^)\n]+\)[ \t]*$|^\[?!\[[^\]]*\]\([^)\n]+\)(?:\]\([^)\n]+\))?[ \t]*$|^(?:---+|\*\*\*+|___+)[ \t]*$|^[-*][ \t]+\S|^\d+\.[ \t]+\S|^\|?.+\|.+\n\|?[ \t]*:?-{1,}:?[ \t]*(?:\|[ \t]*:?-{1,}:?[ \t]*)+\|?[ \t]*$|\[[^\]\n]+\]\((?:https?:\/\/|mailto:|tel:|\{\{)[^)\s]+\)|\*\*[^*\n]+\*\*)/imu;
 
 const stripHtmlComments = (input: string): string => {
   let out = "";
@@ -51,11 +54,11 @@ const detectFromObject = (
  * Inspects a JSON object or markup string and returns its detected import
  * format, or `null` if unrecognized.
  *
- * @param input - Raw email string (JSON, MJML, or HTML) or parsed JSON object.
+ * @param input - Raw email string (JSON, MJML, HTML, or Markdown) or parsed JSON object.
  * @returns Detected `ImportFormat`, or `null` if the format cannot be identified.
  * @example
  * ```ts
- * const format = detectImportFormat(rawInput); // "unlayer" | "beefree" | "mjml" | "html" | null
+ * const format = detectImportFormat(rawInput); // "unlayer" | "beefree" | "mjml" | "html" | "markdown" | null
  * ```
  */
 export const detectImportFormat = (input: unknown): ImportFormat | null => {
@@ -88,19 +91,26 @@ export const detectImportFormat = (input: unknown): ImportFormat | null => {
   if (HTML_TAG_PATTERN.test(uncommented)) {
     return "html";
   }
+  const normalizedLines = uncommented.replaceAll("\r\n", "\n");
+  if (
+    normalizedLines.trim() !== "" &&
+    MARKDOWN_SYNTAX_PATTERN.test(normalizedLines)
+  ) {
+    return "markdown";
+  }
   return null;
 };
 
 /**
- * Imports an Unlayer JSON, Beefree JSON, MJML markup, or raw HTML email into a
- * validated Format `v7` `BlocksDocument`. Auto-detects the format when
- * `options.from` is omitted or `"auto"`.
+ * Imports an Unlayer JSON, Beefree JSON, MJML markup, raw HTML, or Markdown
+ * email into a validated Format `v7` `BlocksDocument`. Auto-detects the format
+ * when `options.from` is omitted or `"auto"`.
  *
  * For a non-throwing discriminated result (`{ ok: true, ... } | { ok: false, code, message }`),
  * use `safeImportEmail()`.
  *
- * @param input - Raw email string (JSON, MJML, or HTML) or parsed Unlayer/Beefree JSON object.
- * @param options - Optional source format override, `allowHtmlFallback`, and `defaultLanguage`.
+ * @param input - Raw email string (JSON, MJML, HTML, or Markdown) or parsed Unlayer/Beefree JSON object.
+ * @param options - Optional source format override, `allowHtmlFallback`, `defaultLanguage`, `normalizeMergeTags`, and `flagExternalEspAssets`.
  * @returns Validated `ImportResult` containing `{ document, format, warnings }`.
  * @throws {ImportError} Synchronously if the format cannot be detected, or if the input is empty, invalid JSON, or missing expected root structures.
  * @example
@@ -119,7 +129,7 @@ export const importEmail = (
   if (format === null) {
     throw new ImportError(
       "unknown-format",
-      "Could not detect email import format. Expected Unlayer JSON, Beefree JSON, MJML, or HTML."
+      "Could not detect email import format. Expected Unlayer JSON, Beefree JSON, MJML, HTML, or Markdown."
     );
   }
   switch (format) {
@@ -145,6 +155,16 @@ export const importEmail = (
       }
       return importHtml(input, importOptions);
     }
+    case "markdown": {
+      if (typeof input !== "string") {
+        throw new ImportError(
+          "invalid-input",
+          "Markdown input must be a string.",
+          { format: "markdown" }
+        );
+      }
+      return importMarkdown(input, importOptions);
+    }
     default: {
       const unknown: never = format;
       throw new ImportError(
@@ -160,8 +180,8 @@ export const importEmail = (
  * `{ ok: true, document, format, warnings }` or `{ ok: false, code, message, format? }`
  * result instead of throwing `ImportError`.
  *
- * @param input - Raw email string (JSON, MJML, or HTML) or parsed Unlayer/Beefree JSON object.
- * @param options - Optional source format override, `allowHtmlFallback`, and `defaultLanguage`.
+ * @param input - Raw email string (JSON, MJML, HTML, or Markdown) or parsed Unlayer/Beefree JSON object.
+ * @param options - Optional source format override, `allowHtmlFallback`, `defaultLanguage`, `normalizeMergeTags`, and `flagExternalEspAssets`.
  * @returns Discriminated `SafeImportResult`.
  * @example
  * ```ts

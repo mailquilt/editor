@@ -1,6 +1,7 @@
 import type { Block, Column, EmailSettings, Row } from "@mailquilt/core";
 import { parseDocument } from "htmlparser2";
 
+import { warnIfEspCssUrls } from "./esp.js";
 import {
   clampRowColumns,
   createFallbackBlock,
@@ -106,6 +107,7 @@ interface BeefreeModuleContext {
 
 const mapBeefreeHeading = ({
   descriptor,
+  options,
   padding,
   path,
   warnings,
@@ -122,7 +124,12 @@ const mapBeefreeHeading = ({
       ...padding,
       ...(align === undefined ? {} : { align }),
       ...(color === undefined ? {} : { color }),
-      content: htmlFragmentToHeadingText(html, warnings, path),
+      content: htmlFragmentToHeadingText(
+        html,
+        warnings,
+        path,
+        options.normalizeMergeTags === true
+      ),
       ...(fontSize === undefined ? {} : { fontSize }),
       level: parseBeefreeHeadingLevel(heading.title ?? heading.tag),
     },
@@ -132,6 +139,7 @@ const mapBeefreeHeading = ({
 
 const mapBeefreeText = ({
   descriptor,
+  options,
   padding,
   path,
   warnings,
@@ -152,7 +160,12 @@ const mapBeefreeText = ({
       ...padding,
       ...(align === undefined ? {} : { align }),
       ...(color === undefined ? {} : { color }),
-      content: htmlFragmentToRichText(html, warnings, path),
+      content: htmlFragmentToRichText(
+        html,
+        warnings,
+        path,
+        options.normalizeMergeTags === true
+      ),
       ...(fontSize === undefined ? {} : { fontSize }),
     },
     type: "text",
@@ -161,6 +174,7 @@ const mapBeefreeText = ({
 
 const mapBeefreeButton = ({
   descriptor,
+  options,
   padding,
   path,
   warnings,
@@ -168,7 +182,12 @@ const mapBeefreeButton = ({
   const button = firstRecord(descriptor.button);
   const style = toStyleRecord(button.style);
   const rawLabel = stripHtmlToText(firstString(button.label, button.text));
-  const href = sanitizeLinkUrl(button.href, warnings, path);
+  const href = sanitizeLinkUrl(
+    button.href,
+    warnings,
+    path,
+    options.normalizeMergeTags === true
+  );
   const backgroundColor = normalizeColor(style["background-color"], {
     solidOnly: true,
   });
@@ -194,6 +213,7 @@ const mapBeefreeButton = ({
 
 const mapBeefreeSocial = ({
   descriptor,
+  options,
   padding,
   path,
   warnings,
@@ -220,7 +240,12 @@ const mapBeefreeSocial = ({
       continue;
     }
     seen.add(network);
-    const url = sanitizeLinkUrl(image.href ?? item.href, warnings, path);
+    const url = sanitizeLinkUrl(
+      image.href ?? item.href,
+      warnings,
+      path,
+      options.normalizeMergeTags === true
+    );
     links.push(url === undefined ? { network } : { network, url });
   }
   const align = parseAlign(toStyleRecord(descriptor.style)["text-align"]);
@@ -237,6 +262,7 @@ const mapBeefreeSocial = ({
 
 const mapBeefreeMenu = ({
   descriptor,
+  options,
   padding,
   path,
   warnings,
@@ -252,7 +278,12 @@ const mapBeefreeMenu = ({
     }
     const linkObj = firstRecord(item.link);
     const label = firstString(item.text, linkObj.title).trim() || undefined;
-    const url = sanitizeLinkUrl(linkObj.href ?? item.href, warnings, path);
+    const url = sanitizeLinkUrl(
+      linkObj.href ?? item.href,
+      warnings,
+      path,
+      options.normalizeMergeTags === true
+    );
     if (label !== undefined || url !== undefined) {
       links.push({
         ...(label === undefined ? {} : { label }),
@@ -299,12 +330,18 @@ const mapBeefreeDivider = ({
 
 const mapBeefreeVideo = ({
   descriptor,
+  options,
   padding,
   path,
   warnings,
 }: BeefreeModuleContext): Block => {
   const video = firstRecord(descriptor.video);
-  const url = sanitizeLinkUrl(video.href ?? video.url, warnings, path);
+  const url = sanitizeLinkUrl(
+    video.href ?? video.url,
+    warnings,
+    path,
+    options.normalizeMergeTags === true
+  );
   const thumbnail = sanitizeImageUrl(
     video.src ?? video.thumbnail,
     warnings,
@@ -325,6 +362,7 @@ const mapBeefreeVideo = ({
 
 const mapBeefreeImage = ({
   descriptor,
+  options,
   padding,
   path,
   warnings,
@@ -342,7 +380,8 @@ const mapBeefreeImage = ({
       width: computed.width ?? image.width ?? style.width,
     },
     warnings,
-    path
+    path,
+    options.normalizeMergeTags === true
   );
 };
 
@@ -427,6 +466,18 @@ const mapBeefreeRow = (
   const rowContainerStyle = toStyleRecord(firstRecord(rawRow.container).style);
   const rowContent = firstRecord(rawRow.content);
   const rowContentStyle = toStyleRecord(rowContent.style);
+  if (options.flagExternalEspAssets === true) {
+    warnIfEspCssUrls(
+      rowContainerStyle["background-image"],
+      warnings,
+      `${rowPath}.container.style.background-image`
+    );
+    warnIfEspCssUrls(
+      rowContentStyle["background-image"],
+      warnings,
+      `${rowPath}.content.style.background-image`
+    );
+  }
   const rowComputed = firstRecord(rowContent.computedStyle);
   const rawColumns = Array.isArray(rawRow.columns) ? rawRow.columns : [];
 

@@ -8,6 +8,7 @@ import {
   ImportError,
   importEmail,
   importHtml,
+  importMarkdown,
   importMjml,
   importUnlayer,
   safeImportEmail,
@@ -22,6 +23,7 @@ import type {
 
 export const detected: ImportFormat | null = detectImportFormat("<p>Hi</p>");
 export const htmlRes: ImportResult = importHtml("<p>Hi</p>");
+export const markdownRes: ImportResult = importMarkdown("# Hi\n\nWelcome.");
 export const mjmlRes: ImportResult = importMjml(
   "<mjml><mj-body></mj-body></mjml>"
 );
@@ -45,7 +47,7 @@ export const handleSafe = (input: unknown) => {
 };
 
 // @ts-expect-error ImportFormat rejects unknown formats.
-export const badFormat: ImportFormat = "markdown";
+export const badFormat: ImportFormat = "rtf";
 
 // @ts-expect-error ImportResult.document is BlocksDocument, not a string.
 export const badDoc: string = autoRes.document;

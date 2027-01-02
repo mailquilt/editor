@@ -30,6 +30,7 @@ import { isTag, isText } from "domhandler";
 import type { ChildNode, Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
 
+import { applyEspPostPasses, normalizeEspMergeTagsInText } from "./esp.js";
 import { ImportError } from "./types.js";
 import type {
   ImportFormat,
@@ -538,7 +539,8 @@ export const sanitizeFontFamily = (raw: unknown): string | undefined => {
 export const sanitizeLinkUrl = (
   raw: unknown,
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  normalizeMergeTags = false
 ): string | undefined => {
   if (typeof raw !== "string") {
     return undefined;
@@ -547,8 +549,11 @@ export const sanitizeLinkUrl = (
   if (trimmed === "" || trimmed === "#") {
     return undefined;
   }
-  if (isAllowedLinkHref(trimmed)) {
-    return trimmed;
+  const candidate = normalizeMergeTags
+    ? normalizeEspMergeTagsInText(trimmed)
+    : trimmed;
+  if (isAllowedLinkHref(candidate)) {
+    return candidate;
   }
   warnings.push({
     code: "dropped-attribute",
@@ -772,7 +777,8 @@ const marksFromElement = (
   el: Element,
   inherited: readonly RichTextMark[],
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  normalizeMergeTags = false
 ): RichTextMark[] => {
   const next = [...inherited];
   const tag = el.name.toLowerCase();
@@ -798,7 +804,12 @@ const marksFromElement = (
     next.push({ type: "underline" });
   }
   if (tag === "a" && el.attribs.href) {
-    const href = sanitizeLinkUrl(el.attribs.href, warnings, path);
+    const href = sanitizeLinkUrl(
+      el.attribs.href,
+      warnings,
+      path,
+      normalizeMergeTags
+    );
     if (href) {
       next.push({ attrs: { href }, type: "link" });
     }
@@ -916,7 +927,8 @@ const collectInlinesFromNodes = (
   warnings: ImportWarning[],
   path?: string,
   depth = 0,
-  state?: InlineCollectState
+  state?: InlineCollectState,
+  normalizeMergeTags = false
 ) => {
   const activeState = state ?? { emitted: 0, pendingBreak: false };
   for (const node of nodes) {
@@ -954,7 +966,13 @@ const collectInlinesFromNodes = (
     if (isBlock && target.length > 0) {
       activeState.pendingBreak = true;
     }
-    const nextMarks = marksFromElement(node, inheritedMarks, warnings, path);
+    const nextMarks = marksFromElement(
+      node,
+      inheritedMarks,
+      warnings,
+      path,
+      normalizeMergeTags
+    );
     if (depth >= MAX_IMPORT_DEPTH) {
       appendInlineText(nodeTextContent(node), nextMarks, target, activeState);
       continue;
@@ -967,7 +985,8 @@ const collectInlinesFromNodes = (
       warnings,
       path,
       depth + 1,
-      activeState
+      activeState,
+      normalizeMergeTags
     );
     if (isBlock && activeState.emitted > beforeEmitted) {
       activeState.pendingBreak = true;
@@ -980,7 +999,8 @@ const extractListBlock = (
   tag: "ol" | "ul",
   inheritedMarks: readonly RichTextMark[],
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  normalizeMergeTags = false
 ): RichTextList | undefined => {
   const items: RichTextListItem[] = [];
   for (const child of node.children) {
@@ -991,7 +1011,10 @@ const extractListBlock = (
         inheritedMarks,
         itemInlines,
         warnings,
-        path
+        path,
+        0,
+        undefined,
+        normalizeMergeTags
       );
       const trimmed = trimParagraphInlines(itemInlines);
       items.push({
@@ -1037,7 +1060,8 @@ const extractParagraphBlock = (
   inheritedMarks: readonly RichTextMark[],
   warnings: ImportWarning[],
   path: string | undefined,
-  depth: number
+  depth: number,
+  normalizeMergeTags = false
 ): RichTextParagraph | undefined => {
   const paraInlines: RichInline[] = [];
   collectInlinesFromNodes(
@@ -1046,7 +1070,9 @@ const extractParagraphBlock = (
     paraInlines,
     warnings,
     path,
-    depth
+    depth,
+    undefined,
+    normalizeMergeTags
   );
   const trimmed = trimParagraphInlines(paraInlines);
   return trimmed.length > 0
@@ -1058,7 +1084,8 @@ const extractParagraphBlock = (
 export const htmlFragmentToRichText = (
   html: string,
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  normalizeMergeTags = false
 ): RichTextDocument => {
   const dom = parseDocument(html);
   const blocks: (RichTextParagraph | RichTextList)[] = [];
@@ -1108,7 +1135,8 @@ export const htmlFragmentToRichText = (
           tag,
           inheritedMarks,
           warnings,
-          path
+          path,
+          normalizeMergeTags
         );
         if (list) {
           blocks.push(list);
@@ -1121,7 +1149,8 @@ export const htmlFragmentToRichText = (
           node,
           inheritedMarks,
           warnings,
-          path
+          path,
+          normalizeMergeTags
         );
         const hasNestedBlock = node.children.some(
           (child) =>
@@ -1136,7 +1165,8 @@ export const htmlFragmentToRichText = (
             nextMarks,
             warnings,
             path,
-            depth + 1
+            depth + 1,
+            normalizeMergeTags
           );
           if (paragraph) {
             blocks.push(paragraph);
@@ -1148,7 +1178,13 @@ export const htmlFragmentToRichText = (
         pushHardBreak(inlineBuffer, inheritedMarks);
         continue;
       }
-      const nextMarks = marksFromElement(node, inheritedMarks, warnings, path);
+      const nextMarks = marksFromElement(
+        node,
+        inheritedMarks,
+        warnings,
+        path,
+        normalizeMergeTags
+      );
       walk(node.children, nextMarks, depth + 1);
     }
   };
@@ -1166,9 +1202,10 @@ export const htmlFragmentToRichText = (
 export const htmlFragmentToHeadingText = (
   html: string,
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  normalizeMergeTags = false
 ): RichTextHeadingDocument => {
-  const rich = htmlFragmentToRichText(html, warnings, path);
+  const rich = htmlFragmentToRichText(html, warnings, path, normalizeMergeTags);
   const paragraphs: RichTextParagraph[] = [];
   for (const node of rich.content) {
     if (node.type === "paragraph") {
@@ -1410,10 +1447,11 @@ export const createImageBlock = (
     width?: unknown;
   },
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  normalizeMergeTags = false
 ): Block => {
   const src = sanitizeImageUrl(raw.src, warnings, path);
-  let href = sanitizeLinkUrl(raw.href, warnings, path);
+  let href = sanitizeLinkUrl(raw.href, warnings, path, normalizeMergeTags);
   const alt = raw.alt?.trim() || raw.title?.trim() || undefined;
   if (href !== undefined && alt === undefined) {
     warnings.push({
@@ -1562,10 +1600,11 @@ export const finalizeImportedDocument = (
   warnings: ImportWarning[],
   options: ImportOptions
 ): ImportResult => {
+  const processedRows = applyEspPostPasses(rows, warnings, options);
   const candidate: BlocksDocument = {
     kind: "blocks",
-    rows,
-    settings: normalizeEmailSettings(partialSettings, rows, options),
+    rows: processedRows,
+    settings: normalizeEmailSettings(partialSettings, processedRows, options),
     version: DOCUMENT_VERSION,
   };
 

@@ -7,6 +7,7 @@ import type {
 } from "@mailquilt/core";
 import { parseDocument } from "htmlparser2";
 
+import { warnIfEspAsset } from "./esp.js";
 import {
   clampRowColumns,
   createFallbackBlock,
@@ -116,6 +117,7 @@ interface UnlayerBlockContext {
 }
 
 const mapUnlayerHeading = ({
+  options,
   padding,
   path,
   values,
@@ -131,7 +133,12 @@ const mapUnlayerHeading = ({
       ...padding,
       ...(align === undefined ? {} : { align }),
       ...(color === undefined ? {} : { color }),
-      content: htmlFragmentToHeadingText(rawText, warnings, path),
+      content: htmlFragmentToHeadingText(
+        rawText,
+        warnings,
+        path,
+        options.normalizeMergeTags === true
+      ),
       ...(fontSize === undefined ? {} : { fontSize }),
       level: parseUnlayerHeadingLevel(values.headingType),
     },
@@ -140,6 +147,7 @@ const mapUnlayerHeading = ({
 };
 
 const mapUnlayerText = ({
+  options,
   padding,
   path,
   values,
@@ -155,7 +163,12 @@ const mapUnlayerText = ({
       ...padding,
       ...(align === undefined ? {} : { align }),
       ...(color === undefined ? {} : { color }),
-      content: htmlFragmentToRichText(rawText, warnings, path),
+      content: htmlFragmentToRichText(
+        rawText,
+        warnings,
+        path,
+        options.normalizeMergeTags === true
+      ),
       ...(fontSize === undefined ? {} : { fontSize }),
     },
     type: "text",
@@ -164,6 +177,7 @@ const mapUnlayerText = ({
 
 const mapUnlayerImage = ({
   boxBackgroundColor,
+  options,
   padding,
   path,
   values,
@@ -192,11 +206,13 @@ const mapUnlayerImage = ({
       width,
     },
     warnings,
-    path
+    path,
+    options.normalizeMergeTags === true
   );
 };
 
 const mapUnlayerButton = ({
+  options,
   padding,
   path,
   values,
@@ -215,7 +231,8 @@ const mapUnlayerButton = ({
   const href = sanitizeLinkUrl(
     extractUnlayerHref(values.href) ?? extractUnlayerHref(values.action),
     warnings,
-    path
+    path,
+    options.normalizeMergeTags === true
   );
   return {
     id: createId(),
@@ -253,6 +270,7 @@ const mapUnlayerDivider = ({ padding, values }: UnlayerBlockContext): Block => {
 };
 
 const mapUnlayerSocial = ({
+  options,
   padding,
   path,
   values,
@@ -284,7 +302,12 @@ const mapUnlayerSocial = ({
       continue;
     }
     seen.add(network);
-    const url = sanitizeLinkUrl(item.url, warnings, path);
+    const url = sanitizeLinkUrl(
+      item.url,
+      warnings,
+      path,
+      options.normalizeMergeTags === true
+    );
     links.push(url === undefined ? { network } : { network, url });
   }
   const align = parseAlign(values.align);
@@ -300,6 +323,7 @@ const mapUnlayerSocial = ({
 };
 
 const mapUnlayerMenu = ({
+  options,
   padding,
   path,
   values,
@@ -319,7 +343,8 @@ const mapUnlayerMenu = ({
     const url = sanitizeLinkUrl(
       extractUnlayerHref(item.link) ?? extractUnlayerHref(item.href),
       warnings,
-      path
+      path,
+      options.normalizeMergeTags === true
     );
     if (label !== undefined || url !== undefined) {
       links.push({
@@ -345,13 +370,19 @@ const mapUnlayerMenu = ({
 };
 
 const mapUnlayerVideo = ({
+  options,
   padding,
   path,
   values,
   warnings,
 }: UnlayerBlockContext): Block => {
   const videoObj = isRecord(values.video) ? values.video : {};
-  const url = sanitizeLinkUrl(videoObj.url ?? values.url, warnings, path);
+  const url = sanitizeLinkUrl(
+    videoObj.url ?? values.url,
+    warnings,
+    path,
+    options.normalizeMergeTags === true
+  );
   const thumbnail = sanitizeImageUrl(
     videoObj.thumbnail ?? values.thumbnail,
     warnings,
@@ -455,6 +486,21 @@ const mapUnlayerContent = (
   }
 };
 
+const flagUnlayerBackgroundImage = (
+  values: Record<string, unknown>,
+  options: ImportOptions,
+  warnings: ImportWarning[],
+  path: string
+): void => {
+  if (
+    options.flagExternalEspAssets === true &&
+    isRecord(values.backgroundImage) &&
+    typeof values.backgroundImage.url === "string"
+  ) {
+    warnIfEspAsset(values.backgroundImage.url, warnings, path);
+  }
+};
+
 const mapUnlayerRow = (
   rawRow: Record<string, unknown>,
   rowIndex: number,
@@ -463,6 +509,12 @@ const mapUnlayerRow = (
 ): Row => {
   const rowPath = `body.rows[${rowIndex}]`;
   const rowValues = isRecord(rawRow.values) ? rawRow.values : {};
+  flagUnlayerBackgroundImage(
+    rowValues,
+    options,
+    warnings,
+    `${rowPath}.backgroundImage.url`
+  );
   const rawCells = Array.isArray(rawRow.cells) ? rawRow.cells : [];
   const rawColumns = Array.isArray(rawRow.columns) ? rawRow.columns : [];
 
@@ -551,6 +603,12 @@ export const importUnlayer = (
   const warnings: ImportWarning[] = [];
   const fonts: WebFont[] = [];
   const bodyValues = isRecord(body.values) ? body.values : {};
+  flagUnlayerBackgroundImage(
+    bodyValues,
+    options,
+    warnings,
+    "body.values.backgroundImage.url"
+  );
   const linkStyle = isRecord(bodyValues.linkStyle) ? bodyValues.linkStyle : {};
   const emailBg = normalizeColor(bodyValues.contentBackgroundColor);
   const linkColor = normalizeColor(linkStyle.linkColor);

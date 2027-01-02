@@ -9,6 +9,7 @@ import { isTag, isText } from "domhandler";
 import type { ChildNode, Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
 
+import { warnIfEspAsset, warnIfEspCssUrls } from "./esp.js";
 import {
   assertMaxDomDepth,
   clampRowColumns,
@@ -262,7 +263,8 @@ const anchorToButtonBlock = (
   containerStyles: Readonly<Record<string, string>>,
   containerAlign: string | undefined,
   warnings: ImportWarning[],
-  path: string
+  path: string,
+  normalizeMergeTags = false
 ): Block | undefined => {
   const label = nodeTextContent(anchor).replaceAll(/\s+/gu, " ").trim();
   if (label === "") {
@@ -282,7 +284,12 @@ const anchorToButtonBlock = (
   const align = parseAlign(
     containerStyles["text-align"] ?? containerAlign ?? styles["text-align"]
   );
-  const href = sanitizeLinkUrl(anchor.attribs.href, warnings, path);
+  const href = sanitizeLinkUrl(
+    anchor.attribs.href,
+    warnings,
+    path,
+    normalizeMergeTags
+  );
   return {
     id: createId(),
     props: {
@@ -334,7 +341,8 @@ const hasWhiteCellButtonCue = (
 const tryButtonTable = (
   table: Element,
   warnings: ImportWarning[],
-  path: string
+  path: string,
+  normalizeMergeTags = false
 ): Block | undefined => {
   const trs = collectDirectTableRows(table);
   if (trs.length !== 1) {
@@ -387,7 +395,8 @@ const tryButtonTable = (
     },
     table.attribs.align ?? cell.attribs.align,
     warnings,
-    path
+    path,
+    normalizeMergeTags
   );
 };
 
@@ -544,7 +553,8 @@ const mapHeadingElement = (
       content: htmlFragmentToHeadingText(
         serializeChildren(el.children),
         state.warnings,
-        path
+        path,
+        state.options.normalizeMergeTags === true
       ),
       ...(fontSize === undefined ? {} : { fontSize }),
       level: toHeadingLevel(rawLevel),
@@ -606,12 +616,20 @@ const mapAnchorElement = (
           width: only.attribs.width ?? imgStyles.width,
         },
         state.warnings,
-        path
+        path,
+        state.options.normalizeMergeTags === true
       ),
     ];
   }
   if (isStyledButtonAnchor(el)) {
-    const btn = anchorToButtonBlock(el, {}, undefined, state.warnings, path);
+    const btn = anchorToButtonBlock(
+      el,
+      {},
+      undefined,
+      state.warnings,
+      path,
+      state.options.normalizeMergeTags === true
+    );
     return btn ? [btn] : [];
   }
   const align = parseAlign(styles["text-align"] ?? el.attribs.align);
@@ -627,7 +645,8 @@ const mapAnchorElement = (
         content: htmlFragmentToRichText(
           serializeNode(el),
           state.warnings,
-          path
+          path,
+          state.options.normalizeMergeTags === true
         ),
         ...(fontSize === undefined ? {} : { fontSize }),
       },
@@ -692,7 +711,12 @@ const mapTextBlockElement = (
         ...padding,
         ...(align === undefined ? {} : { align }),
         ...(color === undefined ? {} : { color }),
-        content: htmlFragmentToRichText(html, state.warnings, path),
+        content: htmlFragmentToRichText(
+          html,
+          state.warnings,
+          path,
+          state.options.normalizeMergeTags === true
+        ),
         ...(fontSize === undefined ? {} : { fontSize }),
       },
       type: "text",
@@ -726,7 +750,8 @@ const mapSimpleContainerElement = (
         content: htmlFragmentToRichText(
           serializeChildren(el.children),
           state.warnings,
-          path
+          path,
+          state.options.normalizeMergeTags === true
         ),
         ...(fontSize === undefined ? {} : { fontSize }),
       },
@@ -740,7 +765,13 @@ const mapTableBlockElement = (
   state: HtmlImportState,
   path: string
 ): Block[] => {
-  const special = tryButtonTable(el, state.warnings, path) ?? tryDataTable(el);
+  const special =
+    tryButtonTable(
+      el,
+      state.warnings,
+      path,
+      state.options.normalizeMergeTags === true
+    ) ?? tryDataTable(el);
   if (special) {
     return [special];
   }
@@ -878,7 +909,12 @@ const extractBlocksFromChildren = (
         blocks.push({
           id: createId(),
           props: {
-            content: htmlFragmentToRichText(inlineHtml, state.warnings, path),
+            content: htmlFragmentToRichText(
+              inlineHtml,
+              state.warnings,
+              path,
+              state.options.normalizeMergeTags === true
+            ),
           },
           type: "text",
         });
@@ -1081,7 +1117,12 @@ const extractRowsFromTable = (
   );
 
   const special =
-    tryButtonTable(table, state.warnings, path) ?? tryDataTable(table);
+    tryButtonTable(
+      table,
+      state.warnings,
+      path,
+      state.options.normalizeMergeTags === true
+    ) ?? tryDataTable(table);
   if (special) {
     return [
       {
@@ -1173,7 +1214,8 @@ const extractRowsFromNodes = (
             content: htmlFragmentToRichText(
               serializeNode(node),
               state.warnings,
-              `${path}[${idx}]`
+              `${path}[${idx}]`,
+              state.options.normalizeMergeTags === true
             ),
           },
           type: "text",
@@ -1216,6 +1258,35 @@ const extractRowsFromNodes = (
   return rows;
 };
 
+const scanHtmlBackgroundEspAssets = (
+  root: { children: ChildNode[] },
+  warnings: ImportWarning[]
+): void => {
+  const stack: ChildNode[] = [...root.children];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || !isTag(node)) {
+      continue;
+    }
+    const tag = node.name.toLowerCase();
+    if (tag === "script") {
+      continue;
+    }
+    if (node.attribs.background) {
+      warnIfEspAsset(node.attribs.background, warnings, `${tag}.background`);
+    }
+    if (node.attribs.style) {
+      warnIfEspCssUrls(node.attribs.style, warnings, `${tag}.style`);
+    }
+    for (let i = node.children.length - 1; i >= 0; i -= 1) {
+      const child = node.children[i];
+      if (child) {
+        stack.push(child);
+      }
+    }
+  }
+};
+
 /**
  * Best-effort importer turning arbitrary email HTML into a validated Format
  * `v7` `BlocksDocument`, stripping `<script>` tags and optionally wrapping
@@ -1254,6 +1325,10 @@ export const importHtml = (
   const rawLang = htmlEl?.attribs.lang?.trim();
   const direction = parseDirection(bodyEl?.attribs.dir ?? htmlEl?.attribs.dir);
   const textColor = normalizeColor(bodyStyles.color);
+
+  if (options.flagExternalEspAssets === true) {
+    scanHtmlBackgroundEspAssets(dom, warnings);
+  }
 
   const state: HtmlImportState = {
     options,
