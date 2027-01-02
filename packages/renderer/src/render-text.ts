@@ -250,6 +250,187 @@ const formatSanitizedAnchors = (sanitizedHtml: string): string =>
     return `${inner} (${rawHref})`;
   });
 
+const isHtmlWhitespace = (ch: string | undefined): boolean =>
+  ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
+
+const isTagNameBoundary = (ch: string | undefined): boolean =>
+  ch === undefined || isHtmlWhitespace(ch) || ch === ">" || ch === "/";
+
+interface ParsedDivOpenTag {
+  readonly end: number;
+  readonly isPreheader: boolean;
+  readonly selfClosing: boolean;
+}
+
+const skipHtmlWhitespace = (input: string, start: number): number => {
+  let index = start;
+  while (index < input.length && isHtmlWhitespace(input[index])) {
+    index += 1;
+  }
+  return index;
+};
+
+const readHtmlAttributeValue = (
+  lower: string,
+  start: number
+): { readonly nextIndex: number; readonly value: string } | null => {
+  const quote = lower[start];
+  if (quote === '"' || quote === "'") {
+    const closeIndex = lower.indexOf(quote, start + 1);
+    if (closeIndex === -1) {
+      return null;
+    }
+    return {
+      nextIndex: closeIndex + 1,
+      value: lower.slice(start + 1, closeIndex),
+    };
+  }
+  let index = start;
+  while (
+    index < lower.length &&
+    !isHtmlWhitespace(lower[index]) &&
+    lower[index] !== ">" &&
+    lower[index] !== "/"
+  ) {
+    index += 1;
+  }
+  return { nextIndex: index, value: lower.slice(start, index) };
+};
+
+const parseDivOpeningTag = (
+  lower: string,
+  tagStart: number
+): ParsedDivOpenTag | null => {
+  let index = tagStart + 4;
+  let isPreheader = false;
+
+  while (index < lower.length) {
+    index = skipHtmlWhitespace(lower, index);
+    if (index >= lower.length) {
+      return null;
+    }
+    const ch = lower[index];
+    if (ch === ">") {
+      return { end: index + 1, isPreheader, selfClosing: false };
+    }
+    if (ch === "/") {
+      if (lower[index + 1] === ">") {
+        return { end: index + 2, isPreheader, selfClosing: true };
+      }
+      index += 1;
+      continue;
+    }
+    const nameStart = index;
+    while (
+      index < lower.length &&
+      !isHtmlWhitespace(lower[index]) &&
+      lower[index] !== "=" &&
+      lower[index] !== ">" &&
+      lower[index] !== "/"
+    ) {
+      index += 1;
+    }
+    if (index === nameStart) {
+      index += 1;
+      continue;
+    }
+    const attrName = lower.slice(nameStart, index);
+    index = skipHtmlWhitespace(lower, index);
+    if (lower[index] === "=") {
+      index = skipHtmlWhitespace(lower, index + 1);
+      const parsedValue = readHtmlAttributeValue(lower, index);
+      if (!parsedValue) {
+        return null;
+      }
+      if (attrName === "data-mq-preheader" && parsedValue.value === "true") {
+        isPreheader = true;
+      }
+      index = parsedValue.nextIndex;
+    }
+  }
+  return null;
+};
+
+const findMatchingDivClose = (lower: string, contentStart: number): number => {
+  let depth = 1;
+  let index = contentStart;
+
+  while (index < lower.length) {
+    const nextLt = lower.indexOf("<", index);
+    if (nextLt === -1) {
+      return lower.length;
+    }
+    if (
+      lower.startsWith("<div", nextLt) &&
+      isTagNameBoundary(lower[nextLt + 4])
+    ) {
+      const nested = parseDivOpeningTag(lower, nextLt);
+      if (!nested) {
+        return lower.length;
+      }
+      if (!nested.selfClosing) {
+        depth += 1;
+      }
+      index = nested.end;
+      continue;
+    }
+    if (
+      lower.startsWith("</div", nextLt) &&
+      isTagNameBoundary(lower[nextLt + 5])
+    ) {
+      const closeGt = lower.indexOf(">", nextLt + 5);
+      if (closeGt === -1) {
+        return lower.length;
+      }
+      depth -= 1;
+      index = closeGt + 1;
+      if (depth === 0) {
+        return index;
+      }
+      continue;
+    }
+    index = nextLt + 1;
+  }
+  return lower.length;
+};
+
+const stripPreheaderDivs = (rawHtml: string): string => {
+  const lower = rawHtml.toLowerCase();
+  if (!lower.includes("data-mq-preheader")) {
+    return rawHtml;
+  }
+  const chunks: string[] = [];
+  let cursor = 0;
+
+  while (cursor < rawHtml.length) {
+    const tagStart = lower.indexOf("<div", cursor);
+    if (tagStart === -1) {
+      chunks.push(rawHtml.slice(cursor));
+      break;
+    }
+    if (!isTagNameBoundary(lower[tagStart + 4])) {
+      chunks.push(rawHtml.slice(cursor, tagStart + 4));
+      cursor = tagStart + 4;
+      continue;
+    }
+    const open = parseDivOpeningTag(lower, tagStart);
+    if (!open) {
+      chunks.push(rawHtml.slice(cursor));
+      break;
+    }
+    if (!open.isPreheader) {
+      chunks.push(rawHtml.slice(cursor, open.end));
+      cursor = open.end;
+      continue;
+    }
+    chunks.push(rawHtml.slice(cursor, tagStart));
+    cursor = open.selfClosing
+      ? open.end
+      : findMatchingDivClose(lower, open.end);
+  }
+  return chunks.join("");
+};
+
 /**
  * Sanitizes email HTML and converts it into readable plain text, preserving
  * link URLs (unless `includeLinks: false`) and Merge Tags.
@@ -259,14 +440,12 @@ export const htmlToPlainText = (
   options: { readonly includeLinks?: boolean } = {}
 ): string => {
   const { includeLinks = true } = options;
-  const withoutHead = rawHtml
-    .replaceAll(/<head\b[^>]*>[\s\S]*?<\/head>/giu, "")
-    .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
-    .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "")
-    .replaceAll(
-      /<div\b[^>]*\sdata-mq-preheader\s*=\s*(?:"true"|'true'|true)(?=[\s/>])[^>]*>[\s\S]*?<\/div>/giu,
-      ""
-    );
+  const withoutHead = stripPreheaderDivs(
+    rawHtml
+      .replaceAll(/<head\b[^>]*>[\s\S]*?<\/head>/giu, "")
+      .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
+      .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "")
+  );
   const sanitized = sanitizeEmailHtml(withoutHead, {
     allowMsoConditionals: false,
   });

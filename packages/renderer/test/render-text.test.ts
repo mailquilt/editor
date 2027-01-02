@@ -485,6 +485,36 @@ describe("the plain text", () => {
     ).toBe("Keep me\nBody");
   });
 
+  it("handles quoted attribute values, self-closing tags, nested divs, and malformed preheader inputs in linear time", () => {
+    expect(
+      renderText(
+        createHtmlEmail({
+          html: '<div title=" data-mq-preheader=true ">Keep me</div><p>Body</p>',
+        })
+      )
+    ).toBe("Keep me\nBody");
+    expect(
+      renderText(
+        createHtmlEmail({
+          html: '<div data-mq-preheader="true" /><div>Real body</div>',
+        })
+      )
+    ).toBe("Real body");
+    expect(
+      renderText(
+        createHtmlEmail({
+          html: '<div data-mq-preheader="true">Hidden <div>inner</div> tail</div><p>Body</p>',
+        })
+      )
+    ).toBe("Body");
+
+    const started = performance.now();
+    const malformed = `${"<div data-mq-preheader=true ".repeat(2000)}<p>Tail</p>`;
+    const plain = renderText(createHtmlEmail({ html: malformed }));
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(plain).toBeTypeOf("string");
+  });
+
   it("throws with the reason for an email it can't accept", () => {
     expect(() => renderText({ kind: "blocks" })).toThrow(/version/u);
   });
