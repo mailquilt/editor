@@ -9,8 +9,11 @@ import type {
 } from "@mailquilt/core";
 import { CONDITION_OPERATORS, effectiveLock } from "@mailquilt/core";
 import { css, html, nothing } from "lit";
+import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
 
 import type { Target } from "./bar-sections.js";
+import type { DynamicCapabilities } from "./host-app.js";
 import { ICONS } from "./icons.js";
 import type { PanelApi } from "./panel-api.js";
 import { renderFieldInfoTip } from "./settings-panel.js";
@@ -40,6 +43,63 @@ const SYMBOL_BY_OPERATOR: Readonly<Record<ConditionOperator, string>> = {
 };
 
 const VALUELESS_OPERATORS = new Set<ConditionOperator>(["exists", "notExists"]);
+const VALID_CONDITION_OPERATORS = new Set<string>(CONDITION_OPERATORS);
+
+export interface ResolvedDynamicCapabilities {
+  readonly allowedOperators: readonly ConditionOperator[];
+  readonly canAddCondition: boolean;
+  readonly canAddLoop: boolean;
+}
+
+/**
+ * Resolves `DynamicCapabilities` against the editor's default dynamic flag
+ * (`personas !== undefined || mergeTagSyntax !== undefined`).
+ */
+export const resolveDynamicCapabilities = (
+  config: DynamicCapabilities | undefined,
+  hasDefaultDynamic: boolean
+): ResolvedDynamicCapabilities => {
+  let allowedOperators: readonly ConditionOperator[];
+  const conditions = config?.conditions;
+  if (conditions === undefined || conditions === null) {
+    allowedOperators = hasDefaultDynamic ? CONDITION_OPERATORS : [];
+  } else if (conditions === false) {
+    allowedOperators = [];
+  } else if (conditions === true) {
+    allowedOperators = CONDITION_OPERATORS;
+  } else if (Array.isArray(conditions)) {
+    const seen = new Set<ConditionOperator>();
+    const filtered: ConditionOperator[] = [];
+    for (const op of conditions) {
+      if (VALID_CONDITION_OPERATORS.has(op) && !seen.has(op)) {
+        seen.add(op);
+        filtered.push(op);
+      }
+    }
+    allowedOperators = filtered;
+  } else {
+    allowedOperators = [];
+  }
+  const loops = config?.loops;
+  const canAddLoop =
+    loops === undefined || loops === null ? hasDefaultDynamic : Boolean(loops);
+  return {
+    allowedOperators,
+    canAddCondition: allowedOperators.length > 0,
+    canAddLoop,
+  };
+};
+
+const defaultConditionRule = (
+  field: string,
+  allowedOperators: readonly ConditionOperator[],
+  initialValue: string
+): ConditionRule => {
+  const operator = allowedOperators[0] ?? "equals";
+  return VALUELESS_OPERATORS.has(operator)
+    ? { field, operator }
+    : { field, operator, value: initialValue };
+};
 
 /** Compact label for the Canvas flush 21px architectural selection tab (e.g. `plan = pro | order.items`). */
 export const formatDynamicTabLabel = (
@@ -330,10 +390,14 @@ const renderConditionRule = (
   rule: ConditionRule,
   index: number,
   condition: DisplayCondition,
+  allowedOperators: readonly ConditionOperator[],
   disabled: boolean,
   onChange: (next: DisplayCondition) => void,
   text: Text
 ) => {
+  const ruleOperators = allowedOperators.includes(rule.operator)
+    ? allowedOperators
+    : [rule.operator, ...allowedOperators];
   const updateRule = (patch: Partial<ConditionRule>) => {
     const nextRules = condition.rules.map((item, idx) => {
       if (idx !== index) {
@@ -379,15 +443,18 @@ const renderConditionRule = (
           aria-label=${text("dynamic.condition")}
           class="dyn-select"
           ?disabled=${disabled}
+          .value=${live(rule.operator)}
           @change=${({ currentTarget }: Event) =>
             updateRule({
               operator: (currentTarget as HTMLSelectElement)
                 .value as ConditionOperator,
             })}
         >
-          ${CONDITION_OPERATORS.map(
+          ${repeat(
+            ruleOperators,
+            (op) => op,
             (op) => html`
-              <option ?selected=${rule.operator === op} value=${op}>
+              <option .selected=${live(rule.operator === op)} value=${op}>
                 ${text(OPERATOR_LABELS[op])}
               </option>
             `
@@ -441,96 +508,125 @@ const renderConditionRule = (
 
 const renderConditionSection = (
   condition: DisplayCondition | undefined,
-  disabled: boolean,
+  options: {
+    readonly allowedOperators: readonly ConditionOperator[];
+    readonly canAdd: boolean;
+    readonly disabled: boolean;
+  },
   onSet: (next: DisplayCondition | null) => void,
   text: Text
-) => html`
-  <div class="dyn-section" data-testid="inspector-condition">
-    <div class="dyn-head">
-      <h3 class="dyn-head-title">${text("dynamic.condition")}</h3>
-      <button
-        aria-expanded=${condition ? "true" : "false"}
-        aria-label=${text(
-          condition ? "dynamic.removeCondition" : "dynamic.addCondition"
-        )}
-        class="dyn-toggle"
-        data-action=${condition ? "remove-condition" : "add-condition"}
-        ?disabled=${disabled}
-        type="button"
-        @click=${() =>
-          onSet(
-            condition
-              ? null
-              : {
-                  match: "all",
-                  rules: [{ field: "plan", operator: "equals", value: "pro" }],
-                }
+) => {
+  const { allowedOperators, canAdd, disabled } = options;
+  return html`
+    <div class="dyn-section" data-testid="inspector-condition">
+      <div class="dyn-head">
+        <h3 class="dyn-head-title">${text("dynamic.condition")}</h3>
+        <button
+          aria-expanded=${condition ? "true" : "false"}
+          aria-label=${text(
+            condition ? "dynamic.removeCondition" : "dynamic.addCondition"
           )}
-      >
-        ${condition ? ICONS.minus : ICONS.plus}
-      </button>
-    </div>
-    ${
-      condition
-        ? html`
-            <div class="dyn-body">
-              ${condition.rules.map((rule, index) =>
-                renderConditionRule(
-                  rule,
-                  index,
-                  condition,
-                  disabled,
-                  onSet,
-                  text
-                )
-              )}
-              <div class="dyn-link-row">
-                <button
-                  class="dyn-text-btn"
-                  data-action="add-condition-rule"
-                  ?disabled=${disabled}
-                  type="button"
-                  @click=${() =>
-                    onSet({
-                      ...condition,
-                      rules: [
-                        ...condition.rules,
-                        { field: "tier", operator: "exists" },
-                      ],
-                    })}
-                >
-                  + ${text("dynamic.addRule")}
-                </button>
+          class="dyn-toggle"
+          data-action=${condition ? "remove-condition" : "add-condition"}
+          ?disabled=${disabled}
+          type="button"
+          @click=${() =>
+            onSet(
+              condition
+                ? null
+                : {
+                    match: "all",
+                    rules: [
+                      defaultConditionRule("plan", allowedOperators, "pro"),
+                    ],
+                  }
+            )}
+        >
+          ${condition ? ICONS.minus : ICONS.plus}
+        </button>
+      </div>
+      ${
+        condition
+          ? html`
+              <div class="dyn-body">
+                ${condition.rules.map((rule, index) =>
+                  renderConditionRule(
+                    rule,
+                    index,
+                    condition,
+                    allowedOperators,
+                    disabled,
+                    onSet,
+                    text
+                  )
+                )}
                 ${
-                  condition.rules.length > 1
+                  canAdd || condition.rules.length > 1
                     ? html`
-                        <button
-                          class="dyn-text-btn muted"
-                          data-action="toggle-condition-match"
-                          ?disabled=${disabled}
-                          type="button"
-                          @click=${() =>
-                            onSet({
-                              ...condition,
-                              match: condition.match === "all" ? "any" : "all",
-                            })}
-                        >
-                          ${text(
-                            condition.match === "all"
-                              ? "dynamic.matchAll"
-                              : "dynamic.matchAny"
-                          )}
-                        </button>
+                        <div class="dyn-link-row">
+                          ${
+                            canAdd
+                              ? html`
+                                  <button
+                                    class="dyn-text-btn"
+                                    data-action="add-condition-rule"
+                                    ?disabled=${disabled}
+                                    type="button"
+                                    @click=${() =>
+                                      onSet({
+                                        ...condition,
+                                        rules: [
+                                          ...condition.rules,
+                                          defaultConditionRule(
+                                            "tier",
+                                            allowedOperators,
+                                            ""
+                                          ),
+                                        ],
+                                      })}
+                                  >
+                                    + ${text("dynamic.addRule")}
+                                  </button>
+                                `
+                              : nothing
+                          }
+                          ${
+                            condition.rules.length > 1
+                              ? html`
+                                  <button
+                                    class="dyn-text-btn muted"
+                                    data-action="toggle-condition-match"
+                                    ?disabled=${disabled}
+                                    type="button"
+                                    @click=${() =>
+                                      onSet({
+                                        ...condition,
+                                        match:
+                                          condition.match === "all"
+                                            ? "any"
+                                            : "all",
+                                      })}
+                                  >
+                                    ${text(
+                                      condition.match === "all"
+                                        ? "dynamic.matchAll"
+                                        : "dynamic.matchAny"
+                                    )}
+                                  </button>
+                                `
+                              : nothing
+                          }
+                        </div>
                       `
                     : nothing
                 }
               </div>
-            </div>
-          `
-        : nothing
-    }
-  </div>
-`;
+            `
+          : nothing
+      }
+    </div>
+  `;
+};
 
 const renderRepeatSection = (
   loop: RowLoop | undefined,
@@ -739,10 +835,10 @@ const resolveDynamicSectionFlags = (
     isAllLocked,
     item,
     loop,
-    showCondition: dynamic.hasDynamicProps || condition !== undefined,
+    showCondition: dynamic.canAddCondition || condition !== undefined,
     showProtection: dynamic.canLock || dynamic.canUnlock || isLocked,
     showRepeat:
-      target.kind === "row" && (dynamic.hasDynamicProps || loop !== undefined),
+      target.kind === "row" && (dynamic.canAddLoop || loop !== undefined),
   };
 };
 
@@ -771,7 +867,11 @@ export const renderDynamicInspectorSections = (
       showCondition
         ? renderConditionSection(
             condition,
-            isAllLocked,
+            {
+              allowedOperators: dynamic.allowedOperators,
+              canAdd: dynamic.canAddCondition,
+              disabled: isAllLocked,
+            },
             (next) => dynamic.setCondition(target.kind, item.id, next),
             text
           )

@@ -121,6 +121,7 @@ import type {
   CustomRuleFinding as EditorCustomRuleFinding,
   DeleteCommentInput,
   DisplayCondition as EditorDisplayCondition,
+  DynamicCapabilities,
   EditorAiClient,
   EditorAiDiffEntry,
   EditorAiDiffPlan,
@@ -1200,6 +1201,43 @@ export const hostEnvelopeAndEmbeddingTypes = (
   const shellLast: boolean = shell.focusLast();
   return { first, inside, last, shellFirst, shellLast };
 };
+
+/** Dynamic capability gates and custom ESP dialect hooks (#660). */
+export const dynamicCapabilitiesAndDialectTypes = (
+  editor: MailquiltEditor,
+  shell: MailquiltShell
+) => {
+  const dialect: CustomMergeTagSyntax & EditorCustomMergeTagSyntax = {
+    close: "}",
+    formatCondition: (condition) =>
+      condition.rules.some((rule) => rule.operator === "contains")
+        ? undefined
+        : { close: "</#if>", open: "<#if ok>" },
+    formatLoop: (loop) => ({
+      close: "</#list>",
+      open: `<#list ${loop.collection} as ${loop.itemAlias}>`,
+    }),
+    formatMergeTag: (name, fallback) =>
+      fallback === undefined ? `\${${name}}` : `\${${name}!"${fallback}"}`,
+    open: "${",
+  };
+  const capabilities: DynamicCapabilities = {
+    conditions: ["exists", "notExists"],
+    loops: false,
+  };
+  editor.dynamic = capabilities;
+  shell.dynamic = { conditions: false, loops: true };
+  editor.mergeTagSyntax = dialect;
+  shell.mergeTagSyntax = dialect;
+  return { capabilities, dialect };
+};
+
+export const badDynamicCapabilitiesTypes = [
+  // @ts-expect-error dynamic.conditions only accepts boolean or ConditionOperator[].
+  { dynamic: { conditions: ["invalidOp"] } } satisfies HostAppProperties,
+  // @ts-expect-error dynamic.loops must be a boolean or undefined.
+  { dynamic: { loops: "yes" } } satisfies HostAppProperties,
+];
 
 export const badHostEnvelopeTypes = [
   // @ts-expect-error EmailField only allows preheader, language, direction, or width.

@@ -14,10 +14,26 @@ export const BUILTIN_MERGE_TAG_SYNTAXES = [
 
 export type BuiltinMergeTagSyntax = (typeof BUILTIN_MERGE_TAG_SYNTAXES)[number];
 
-/** Custom Merge Tag delimiter pair for proprietary sending tools. */
+/** Custom Merge Tag delimiter pair and optional ESP dialect hooks for proprietary sending tools. */
 export interface CustomMergeTagSyntax {
   readonly open: string;
   readonly close: string;
+  /** Formats a Merge Tag with an optional fallback value. Falls back to `${open}${name}${close}` when omitted. */
+  readonly formatMergeTag?:
+    | ((name: string, fallback?: string) => string)
+    | undefined;
+  /** Formats opening and closing tags for a Display Condition. Return `undefined` to flag as unsupported. */
+  readonly formatCondition?:
+    | ((
+        condition: DisplayCondition
+      ) => { readonly open: string; readonly close: string } | undefined)
+    | undefined;
+  /** Formats opening and closing tags for a Repeating Row Loop. Return `undefined` to flag as unsupported. */
+  readonly formatLoop?:
+    | ((
+        loop: RowLoop
+      ) => { readonly open: string; readonly close: string } | undefined)
+    | undefined;
 }
 
 export type MergeTagSyntax = BuiltinMergeTagSyntax | CustomMergeTagSyntax;
@@ -264,6 +280,9 @@ export const formatMergeTag = (
   const { fallback, syntax = "handlebars" } = options;
   const hasFallback = fallback !== undefined && fallback.length > 0;
   if (typeof syntax !== "string") {
+    if (typeof syntax.formatMergeTag === "function") {
+      return syntax.formatMergeTag(name, hasFallback ? fallback : undefined);
+    }
     return `${syntax.open}${name}${syntax.close}`;
   }
   switch (syntax) {

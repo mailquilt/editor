@@ -25,6 +25,7 @@ import {
   hasCheckRulesChanged,
   hasCustomBlocksChanged,
   hasHostListChanged,
+  hasMergeTagSyntaxChanged,
   hasStringsChanged,
   HOST_APP_PROPERTIES,
 } from "./host-app.js";
@@ -246,6 +247,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     currentUser: { attribute: false, hasChanged: hasHostListChanged },
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     deleteComment: { attribute: false, noAccessor: true },
+    dynamic: { attribute: false, hasChanged: hasHostListChanged },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     hideEmailFields: { attribute: false, hasChanged: hasHostListChanged },
     hideEmailStyle: {
@@ -262,7 +264,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     importHtml: { attribute: false, noAccessor: true },
     media: { attribute: false, noAccessor: true },
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
-    mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
+    mergeTagSyntax: { attribute: false, hasChanged: hasMergeTagSyntaxChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
     personas: { attribute: false, hasChanged: hasHostListChanged },
     pickImage: { attribute: false, noAccessor: true },
@@ -942,6 +944,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare compatibility: HostAppProperties["compatibility"];
   /** Host-registered Custom Block definitions merged over `BUILTIN_CUSTOM_BLOCKS`. */
   declare customBlocks: HostAppProperties["customBlocks"];
+  /** Capability gates controlling Display Condition creation/operators and Repeating Row Loop creation. */
+  declare dynamic: HostAppProperties["dynamic"];
   /** Host web fonts offered under "Your fonts" in Email style. */
   declare fonts: HostAppProperties["fonts"];
   /** Hides specific Email Inspector and HTML settings fields (`"preheader" | "language" | "direction" | "width"`). */

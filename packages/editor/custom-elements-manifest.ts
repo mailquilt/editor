@@ -517,6 +517,13 @@ const SHARED_FIELDS: readonly CemField[] = [
   },
   {
     description:
+      "Optional capability gates controlling Display Condition creation/operators and Repeating Row Loop creation in the Right Inspector.",
+    kind: "field",
+    name: "dynamic",
+    type: { text: "DynamicCapabilities | undefined" },
+  },
+  {
+    description:
       "Host-supplied web fonts offered in the Email Inspector's typography settings.",
     kind: "field",
     name: "fonts",

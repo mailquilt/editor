@@ -60,6 +60,36 @@ describe("Format v6 — Multi-ESP Merge Tags", () => {
     });
   });
 
+  it("delegates to CustomMergeTagSyntax.formatMergeTag when provided", () => {
+    const custom = {
+      close: "}",
+      formatMergeTag: (name: string, fallback?: string) =>
+        fallback === undefined ? `\${${name}}` : `\${${name}!"${fallback}"}`,
+      open: "${",
+    };
+
+    expect({
+      emptyFallback: formatMergeTag("first_name", {
+        fallback: "",
+        syntax: custom,
+      }),
+      fallbackOnlyDelimiter: formatMergeTag("first_name", {
+        fallback: "friend",
+        syntax: { close: "}}", open: "{{" },
+      }),
+      noFallback: formatMergeTag("first_name", { syntax: custom }),
+      withFallback: formatMergeTag("first_name", {
+        fallback: "friend",
+        syntax: custom,
+      }),
+    }).toStrictEqual({
+      emptyFallback: `\${first_name}`,
+      fallbackOnlyDelimiter: "{{first_name}}",
+      noFallback: `\${first_name}`,
+      withFallback: `\${first_name!"friend"}`,
+    });
+  });
+
   it("persists direction, mergeTagSyntax, and Merge Tag fallback in v6 documents", () => {
     const editor = createEditor({ document: createEmail() });
     const blockId = editor.getDocument().rows[0]?.columns[0]?.blocks[0]

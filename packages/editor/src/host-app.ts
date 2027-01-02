@@ -4,6 +4,7 @@ import type {
   CollaboratorPresence,
   CommentAuthor,
   CommentThread,
+  ConditionOperator,
   CustomBlockDefinition,
   MergeTagSyntax,
   Row,
@@ -42,6 +43,29 @@ export type AllowedBlockEntry = BlockType | `custom:${string}`;
 
 /** Email Inspector or HTML settings field that a Host app can hide via `hideEmailFields`. */
 export type EmailField = "direction" | "language" | "preheader" | "width";
+
+/**
+ * Capability gates controlling which dynamic-email creation controls and
+ * Display Condition operators the Right Inspector offers.
+ * Already-saved conditions and loops always remain visible and removable.
+ */
+export interface DynamicCapabilities {
+  /**
+   * Controls Display Condition creation and allowed operators:
+   * - `undefined`: default (`personas !== undefined || mergeTagSyntax !== undefined`, all 8 operators)
+   * - `true`: enable all 8 operators
+   * - `false` or `[]`: hide creation UI while keeping saved conditions visible and removable
+   * - `readonly ConditionOperator[]`: allowlist of valid operators (deduplicated; invalid-only disables creation)
+   */
+  readonly conditions?: boolean | readonly ConditionOperator[] | undefined;
+  /**
+   * Controls Repeating Row Loop creation:
+   * - `undefined`: default (`personas !== undefined || mergeTagSyntax !== undefined`)
+   * - `true`: enable loop creation UI
+   * - `false`: hide creation UI while keeping saved loops visible and removable
+   */
+  readonly loops?: boolean | undefined;
+}
 
 /** One translation locale offered by the Host app's locale switcher. */
 export interface AvailableLocale {
@@ -172,6 +196,12 @@ export interface HostAppProperties {
    * be overridden by passing a custom `"countdown"` definition).
    */
   customBlocks?: readonly CustomBlockDefinition[] | undefined;
+  /**
+   * Optional capability gates restricting Display Condition creation/operators
+   * and Repeating Row Loop creation in the Right Inspector. When omitted,
+   * existing behavior applies (`personas !== undefined || mergeTagSyntax !== undefined`).
+   */
+  dynamic?: DynamicCapabilities | undefined;
   /**
    * The Host app's web fonts, which the Email Inspector's font lists offer as "Your fonts",
    * above the system fonts. `name` is the font's family name, as its
@@ -444,6 +474,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   currentUser: true,
   customBlocks: true,
   deleteComment: true,
+  dynamic: true,
   fonts: true,
   hideEmailFields: true,
   hideEmailStyle: true,
@@ -524,6 +555,31 @@ export const hasStringsChanged = (
   next: MailquiltStrings | undefined,
   previous: MailquiltStrings | undefined
 ) => hasHostListChanged(next ?? {}, previous ?? {});
+
+/** Whether the Host app's `mergeTagSyntax` changed (compares custom dialect hook refs). */
+export const hasMergeTagSyntaxChanged = (
+  next: MergeTagSyntax | undefined,
+  previous: MergeTagSyntax | undefined
+): boolean => {
+  if (next === previous) {
+    return false;
+  }
+  if (
+    typeof next === "object" &&
+    next !== null &&
+    typeof previous === "object" &&
+    previous !== null
+  ) {
+    return (
+      next.open !== previous.open ||
+      next.close !== previous.close ||
+      next.formatMergeTag !== previous.formatMergeTag ||
+      next.formatCondition !== previous.formatCondition ||
+      next.formatLoop !== previous.formatLoop
+    );
+  }
+  return true;
+};
 
 const hasCustomBlockActionsChanged = (
   a: CustomBlockDefinition["actions"],

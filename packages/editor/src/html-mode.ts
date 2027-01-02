@@ -21,6 +21,7 @@ import { live } from "lit/directives/live.js";
 import { simulateDarkModeHtml } from "./check-dark-sim.js";
 import type { DarkSimMode } from "./check-dark-sim.js";
 import { findPlace, place } from "./editor-places.js";
+import { hasMergeTagSyntaxChanged } from "./host-app.js";
 import type { EmailField, ImportHtmlHandler } from "./host-app.js";
 import type { HtmlCodeEditorHandle } from "./html-code-editor.js";
 import { ICONS } from "./icons.js";
@@ -134,6 +135,7 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
   let previewTimer: ReturnType<typeof setTimeout> | undefined;
   let previewGeneration = 0;
   let lastPreviewKey = "";
+  let lastPreviewSyntax: MergeTagSyntax | undefined;
 
   let draggingSeam = false;
   let pointerStartX = 0;
@@ -164,11 +166,16 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
 
   const updatePreviewNow = async (doc: HtmlDocument) => {
     const syntax = host.mergeTagSyntax() ?? doc.settings.mergeTagSyntax;
-    const key = `${doc.html}\0${doc.settings.language ?? ""}\0${doc.settings.direction ?? "ltr"}\0${doc.settings.preheader ?? ""}\0${JSON.stringify(syntax ?? "")}\0${darkSim}`;
-    if (key === lastPreviewKey && previewSrcdoc.length > 0) {
+    const key = `${doc.html}\0${doc.settings.language ?? ""}\0${doc.settings.direction ?? "ltr"}\0${doc.settings.preheader ?? ""}\0${darkSim}`;
+    if (
+      key === lastPreviewKey &&
+      !hasMergeTagSyntaxChanged(syntax, lastPreviewSyntax) &&
+      previewSrcdoc.length > 0
+    ) {
       return;
     }
     lastPreviewKey = key;
+    lastPreviewSyntax = syntax;
     previewGeneration += 1;
     const gen = previewGeneration;
     try {
