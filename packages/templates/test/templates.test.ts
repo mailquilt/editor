@@ -832,4 +832,212 @@ describe("brand hydration", () => {
       darkWithTextContrast: [],
     });
   });
+
+  const dualBrandDoc = {
+    kind: "blocks" as const,
+    rows: [
+      {
+        columns: [
+          {
+            blocks: [
+              {
+                id: "btn-cta",
+                props: {
+                  backgroundColor: "#18181b",
+                  href: "https://example.com",
+                  label: "Continue",
+                },
+                type: "button" as const,
+              },
+              {
+                id: "div-accent",
+                props: { color: "#18181b" },
+                type: "divider" as const,
+              },
+              {
+                id: "txt-accent",
+                props: {
+                  color: "#18181b",
+                  content: {
+                    content: [
+                      {
+                        content: [
+                          { text: "Accent text", type: "text" as const },
+                        ],
+                        type: "paragraph" as const,
+                      },
+                    ],
+                    type: "doc" as const,
+                  },
+                },
+                type: "text" as const,
+              },
+              {
+                id: "vid-accent",
+                props: {
+                  color: "#18181b",
+                  label: "Watch",
+                  url: "https://example.com/video",
+                },
+                type: "video" as const,
+              },
+            ],
+            id: "c-main",
+            props: {},
+            width: 100,
+          },
+        ],
+        id: "r-main",
+        props: {},
+      },
+    ],
+    settings: {
+      backgroundColor: "#f4f4f5",
+      fontFamily: "Arial, sans-serif",
+      style: {
+        buttonBackgroundColor: "#18181b",
+        linkColor: "#18181b",
+        textColor: "#3f3f46",
+      },
+      width: 600,
+    },
+    version: 7 as const,
+  };
+
+  it("applies separate buttonBackgroundColor and linkColor across starters, documents, and rows", () => {
+    const dualDoc = applyBrandToDocument(dualBrandDoc, {
+      buttonBackgroundColor: "#facc15",
+      linkColor: "#0f766e",
+    });
+    const dualStarter = applyBrand(welcomeEmail, {
+      buttonBackgroundColor: "#facc15",
+      linkColor: "#0f766e",
+    });
+    const dualRow = applyBrandToRow(heroMinimal, {
+      buttonBackgroundColor: "#facc15",
+      linkColor: "#0f766e",
+    });
+    const linkOnlyRow = applyBrandToRow(heroMinimal, {
+      linkColor: "#0f766e",
+    });
+
+    const [btn, div, txt, vid] = dualDoc.rows[0]?.columns[0]?.blocks ?? [];
+    const dualRowCta = dualRow.row.columns[0]?.blocks.find(
+      (b) => b.type === "button"
+    );
+
+    expect({
+      btn: btn?.type === "button" ? btn.props : undefined,
+      divColor: div?.type === "divider" ? div.props.color : undefined,
+      docStyle: dualDoc.settings.style,
+      dualRowCta:
+        dualRowCta?.type === "button"
+          ? {
+              bg: dualRowCta.props.backgroundColor,
+              color: dualRowCta.props.color,
+            }
+          : undefined,
+      dualRowInherits: dualRow.inheritsEmailStyle,
+      dualStarterStyle: dualStarter.email.settings.style,
+      linkOnlyRowInherits: linkOnlyRow.inheritsEmailStyle,
+      txtColor: txt?.type === "text" ? txt.props.color : undefined,
+      vidColor: vid?.type === "video" ? vid.props.color : undefined,
+    }).toMatchObject({
+      btn: { backgroundColor: "#facc15", color: "#111113" },
+      divColor: "#0f766e",
+      docStyle: { buttonBackgroundColor: "#facc15", linkColor: "#0f766e" },
+      dualRowCta: { bg: "#facc15", color: "#111113" },
+      dualRowInherits: false,
+      dualStarterStyle: {
+        buttonBackgroundColor: "#facc15",
+        linkColor: "#0f766e",
+      },
+      linkOnlyRowInherits: heroMinimal.inheritsEmailStyle,
+      txtColor: "#0f766e",
+      vidColor: "#0f766e",
+    });
+  });
+
+  it("falls back to accentColor per token and enforces color validation and contrast safety", () => {
+    const buttonOverrideOnly = applyBrand(welcomeEmail, {
+      accentColor: "#0f766e",
+      buttonBackgroundColor: "#facc15",
+    });
+    const linkOverrideOnly = applyBrand(welcomeEmail, {
+      accentColor: "#facc15",
+      linkColor: "#0f766e",
+    });
+    const buttonWithoutAccent = applyBrand(welcomeEmail, {
+      buttonBackgroundColor: "#facc15",
+    });
+    const linkWithoutAccent = applyBrand(welcomeEmail, {
+      linkColor: "#0f766e",
+    });
+    const rgbaDual = applyBrandToDocument(dualBrandDoc, {
+      accentColor: "#1d4ed8",
+      buttonBackgroundColor: "rgba(250, 204, 21, 0.5)",
+      linkColor: "rgba(15, 118, 110, 0.95)",
+    });
+    const lowContrastLightLink = applyBrandToDocument(dualBrandDoc, {
+      buttonBackgroundColor: "#facc15",
+      linkColor: "#fef08a",
+    });
+    const lowContrastDarkRgbaLink = applyBrandToDocument(dualBrandDoc, {
+      emailBackgroundColor: "#111113",
+      linkColor: "rgba(255, 255, 255, 0.2)",
+      textColor: "#f4f4f5",
+    });
+
+    expect({
+      buttonOverride: buttonOverrideOnly.email.settings.style,
+      buttonWithoutAccent: buttonWithoutAccent.email.settings.style,
+      linkOverride: linkOverrideOnly.email.settings.style,
+      linkWithoutAccent: linkWithoutAccent.email.settings.style,
+      lowContrastDarkRgbaLink:
+        lowContrastDarkRgbaLink.settings.style?.linkColor,
+      lowContrastLightLink: lowContrastLightLink.settings.style?.linkColor,
+      rgbaDual: rgbaDual.settings.style,
+    }).toMatchObject({
+      buttonOverride: {
+        buttonBackgroundColor: "#facc15",
+        linkColor: "#0f766e",
+      },
+      buttonWithoutAccent: {
+        buttonBackgroundColor: "#facc15",
+        linkColor: welcomeEmail.email.settings.style?.linkColor,
+      },
+      linkOverride: {
+        buttonBackgroundColor: "#facc15",
+        linkColor: "#0f766e",
+      },
+      linkWithoutAccent: {
+        buttonBackgroundColor:
+          welcomeEmail.email.settings.style?.buttonBackgroundColor,
+        linkColor: "#0f766e",
+      },
+      lowContrastDarkRgbaLink: "#f4f4f5",
+      lowContrastLightLink: "#3f3f46",
+      rgbaDual: {
+        buttonBackgroundColor: "#1d4ed8",
+        linkColor: "rgba(15, 118, 110, 0.95)",
+      },
+    });
+  });
+
+  it("matches legacy accentColor output when explicit dual tokens equal accentColor", () => {
+    const mismatches = STARTER_EMAILS.flatMap((starter) =>
+      (["#0f766e", "#facc15"] as const).flatMap((accent) => {
+        const legacy = applyBrand(starter, { accentColor: accent });
+        const explicit = applyBrand(starter, {
+          accentColor: accent,
+          buttonBackgroundColor: accent,
+          linkColor: accent,
+        });
+        return JSON.stringify(legacy) === JSON.stringify(explicit)
+          ? []
+          : [`${starter.id}:${accent}`];
+      })
+    );
+    expect(mismatches).toStrictEqual([]);
+  });
 });

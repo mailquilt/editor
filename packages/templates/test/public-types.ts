@@ -110,7 +110,9 @@ export const brandedCoreDocument: BlocksDocument = applyBrandToDocument(
 
 export const brandTokens: BrandTokens = {
   accentColor: "#0f766e",
+  buttonBackgroundColor: "#111113",
   buttonBorderRadius: 8,
+  linkColor: "#0f766e",
   values: { company_name: "Kestrel" },
 };
 export const brandedStarter: StarterEmail = applyBrand(
