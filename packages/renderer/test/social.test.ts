@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { createHtmlEmail } from "@mailquilt/core";
 import {
   contrastRatio,
   relativeLuminance,
@@ -19,7 +20,7 @@ import sharp from "sharp";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import packageJson from "../package.json" with { type: "json" };
-import { renderEmail } from "../src/index.js";
+import { checkEmail, renderEmail } from "../src/index.js";
 import { socialIconUrl } from "../src/internal.js";
 import { emailWith, isDistFresh, readable } from "./email-with.js";
 
@@ -237,4 +238,147 @@ describe("@mailquilt/renderer/internal", () => {
       );
     }
   );
+});
+
+const readyEmail = (...blocks: Parameters<typeof emailWith>) => {
+  const email = emailWith(...blocks);
+  email.settings.preheader = "Spring update";
+  email.settings.language = "en";
+  return email;
+};
+
+describe("brand.requireSelfHostedSocialIcons", () => {
+  it("emits no advisory when omitted or false", async () => {
+    const email = readyEmail(
+      social({ links: [{ network: "x", url: "https://x.com/shop" }] })
+    );
+
+    await expect(checkEmail(email)).resolves.toStrictEqual([]);
+    await expect(checkEmail(email, { brand: {} })).resolves.toStrictEqual([]);
+    await expect(
+      checkEmail(email, { brand: { requireSelfHostedSocialIcons: false } })
+    ).resolves.toStrictEqual([]);
+  });
+
+  it("emits an advisory pointing at the Social Block when socialIconsUrl is unset or uses jsDelivr", async () => {
+    const email = readyEmail(
+      social({ links: [{ network: "x", url: "https://x.com/shop" }] })
+    );
+    const blockId = email.rows[0]?.columns[0]?.blocks[0]?.id;
+    const columnId = email.rows[0]?.columns[0]?.id;
+    const rowId = email.rows[0]?.id;
+
+    const unset = await checkEmail(email, {
+      brand: { requireSelfHostedSocialIcons: true },
+    });
+    const explicitJsDelivr = await checkEmail(email, {
+      brand: { requireSelfHostedSocialIcons: true },
+      socialIconsUrl: `https://cdn.jsdelivr.net/npm/@mailquilt/renderer@${packageJson.version}/icons/`,
+    });
+    const unpinnedJsDelivr = await checkEmail(email, {
+      brand: { requireSelfHostedSocialIcons: true },
+      socialIconsUrl: "https://cdn.jsdelivr.net/npm/@mailquilt/renderer/icons",
+    });
+    const htmlOverrideJsDelivr = await checkEmail(email, {
+      brand: { requireSelfHostedSocialIcons: true },
+      html: `<img src="https://cdn.jsdelivr.net/npm/@mailquilt/renderer@0.9.0/icons/x-color.png" alt="X">`,
+      socialIconsUrl: "https://cdn.example.com/email-icons",
+    });
+
+    const expected = [
+      expect.objectContaining({
+        blockId,
+        code: "custom-rule",
+        columnId,
+        customCode: "brand-self-hosted-social-icons",
+        field: "links",
+        rowId,
+        severity: "advisory",
+        title: expect.any(String),
+      }),
+    ];
+    expect(unset).toStrictEqual(expected);
+    expect(explicitJsDelivr).toStrictEqual(expected);
+    expect(unpinnedJsDelivr).toStrictEqual(expected);
+    expect(htmlOverrideJsDelivr).toStrictEqual(expected);
+  });
+
+  it("emits no advisory with a custom socialIconsUrl, no Social Block, or unlinked Social Block", async () => {
+    const withLinkedSocial = readyEmail(
+      social({ links: [{ network: "x", url: "https://x.com/shop" }] })
+    );
+    const withNoLinks = readyEmail(social({ links: [] }));
+    const withUnlinkedOnly = readyEmail(
+      social({ links: [{ network: "instagram" }] })
+    );
+    const withoutSocial = readyEmail({
+      props: {
+        content: {
+          content: [
+            { content: [{ text: "Hello", type: "text" }], type: "paragraph" },
+          ],
+          type: "doc",
+        },
+      },
+      type: "text" as const,
+    });
+
+    const results = await Promise.all([
+      checkEmail(withLinkedSocial, {
+        brand: { requireSelfHostedSocialIcons: true },
+        socialIconsUrl: "https://cdn.example.com/email-icons",
+      }),
+      checkEmail(withLinkedSocial, {
+        brand: { requireSelfHostedSocialIcons: true },
+        socialIconsUrl:
+          "https://cdn.jsdelivr.net/npm/@mailquilt/renderer-other/icons/",
+      }),
+      checkEmail(withLinkedSocial, {
+        brand: { requireSelfHostedSocialIcons: true },
+        socialIconsUrl:
+          "https://cdn.example.com/mirror?ref=cdn.jsdelivr.net/npm/@mailquilt/renderer",
+      }),
+      checkEmail(withNoLinks, {
+        brand: { requireSelfHostedSocialIcons: true },
+      }),
+      checkEmail(withUnlinkedOnly, {
+        brand: { requireSelfHostedSocialIcons: true },
+      }),
+      checkEmail(withoutSocial, {
+        brand: { requireSelfHostedSocialIcons: true },
+      }),
+    ]);
+
+    expect(results).toStrictEqual([[], [], [], [], [], []]);
+  });
+
+  it("flags HtmlDocuments only when an <img> references @mailquilt/renderer on jsDelivr", async () => {
+    const withJsDelivr = createHtmlEmail({
+      html: `<html lang="en"><body><img src="https://cdn.jsdelivr.net/npm/@mailquilt/renderer@${packageJson.version}/icons/x-color.png" alt="X"></body></html>`,
+      settings: { language: "en", preheader: "Ready" },
+    });
+    const withCustom = createHtmlEmail({
+      html: '<html lang="en"><body><img src="https://cdn.example.com/icons/x-color.png" alt="X"><p>Default CDN: https://cdn.jsdelivr.net/npm/@mailquilt/renderer/icons/</p></body></html>',
+      settings: { language: "en", preheader: "Ready" },
+    });
+
+    await expect(
+      checkEmail(withJsDelivr, {
+        brand: { requireSelfHostedSocialIcons: true },
+      })
+    ).resolves.toStrictEqual([
+      expect.objectContaining({
+        code: "custom-rule",
+        customCode: "brand-self-hosted-social-icons",
+        field: "html",
+        severity: "advisory",
+        title: expect.any(String),
+      }),
+    ]);
+    await expect(
+      checkEmail(withCustom, {
+        brand: { requireSelfHostedSocialIcons: true },
+      })
+    ).resolves.toStrictEqual([]);
+  });
 });

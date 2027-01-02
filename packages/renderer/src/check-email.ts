@@ -2041,7 +2041,8 @@ const collectExtendedProblems = async (
         checkableLinks,
         visibleRichTextStrings,
         subject,
-        customBlockMap
+        customBlockMap,
+        { renderedHtml, socialIconsUrl: renderOptions.socialIconsUrl }
       )
     );
   }
@@ -2548,7 +2549,8 @@ const checkHtmlDocument = async (
         combinedText,
         brand,
         checkableLinks,
-        subject
+        subject,
+        renderedHtml
       )
     );
   }

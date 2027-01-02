@@ -2,12 +2,13 @@ import packageJson from "../package.json" with { type: "json" };
 import { DEFAULT_CLI_IO } from "./commands/io.js";
 import type { CliIo } from "./commands/io.js";
 
-const SUBCOMMANDS = new Set(["check", "dev", "import", "render"]);
+const SUBCOMMANDS = new Set(["check", "copy-icons", "dev", "import", "render"]);
 const MAIN_HELP_TOPICS = new Set(["-h", "--help", "help", "version"]);
 
 const COMMANDS = [
   "render",
   "check",
+  "copy-icons",
   "import",
   "dev",
   "help",
@@ -22,6 +23,9 @@ Commands:
 
   check <file.json|-> [--merge-tags <json-or-file>] [--brand <json-or-file>] [--compatibility] [--locale <code>] [--syntax <preset|json>] [--persona <json-or-file>] [--require-fallbacks] [--social-icons-url <url>] [--strict] [--json]
       Check an email for Problems (exits non-zero when blocking Problems exist).
+
+  copy-icons <destDir> [--json]
+      Copy @mailquilt/renderer's social icon PNG files into a folder for self-hosting.
 
   import <file|-> [--from auto|html|mjml|unlayer|beefree] [-o|--out <path>] [--no-html-fallback] [--language <code>] [--json]
       Import HTML, MJML, Unlayer, or Beefree into a Mailquilt Format v7 Blocks JSON file.
@@ -120,6 +124,10 @@ export const runCli = async (
     case "check": {
       const { runCheck } = await import("./commands/check.js");
       return await runCheck(rest, io);
+    }
+    case "copy-icons": {
+      const { runCopyIcons } = await import("./commands/copy-icons.js");
+      return await runCopyIcons(rest, io);
     }
     case "import": {
       const { runImport } = await import("./commands/import.js");

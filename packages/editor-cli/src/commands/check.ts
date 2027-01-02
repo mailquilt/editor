@@ -45,6 +45,7 @@ const ALLOWED_BRAND_KEYS = new Set([
   "disallowedWords",
   "fonts",
   "maxHtmlKilobytes",
+  "requireSelfHostedSocialIcons",
 ]);
 
 const COMPATIBILITY_FEATURES = new Set<string>([
@@ -233,6 +234,14 @@ const parseBrandInput = async (
       "--brand.maxHtmlKilobytes must be a positive finite number."
     );
   }
+  if (
+    parsed.requireSelfHostedSocialIcons !== undefined &&
+    typeof parsed.requireSelfHostedSocialIcons !== "boolean"
+  ) {
+    throw new TypeError(
+      "--brand.requireSelfHostedSocialIcons must be a boolean."
+    );
+  }
   return {
     ...(allowedLinkDomains === undefined ? {} : { allowedLinkDomains }),
     ...(colors === undefined ? {} : { colors }),
@@ -241,6 +250,9 @@ const parseBrandInput = async (
     ...(parsed.maxHtmlKilobytes === undefined
       ? {}
       : { maxHtmlKilobytes: parsed.maxHtmlKilobytes }),
+    ...(parsed.requireSelfHostedSocialIcons === undefined
+      ? {}
+      : { requireSelfHostedSocialIcons: parsed.requireSelfHostedSocialIcons }),
   };
 };
 

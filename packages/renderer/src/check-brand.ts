@@ -22,8 +22,12 @@ import {
 import type { Rgba } from "@mailquilt/core/internal";
 
 import type { BrandFinding, CheckEmailFix, Problem } from "./check-email.js";
-import { parseHttpUrl } from "./check-links.js";
+import { parseHttpUrl, stripNonRenderedHtmlElements } from "./check-links.js";
 import { htmlToPlainText } from "./render-text.js";
+import {
+  isDefaultSocialIconsUrl,
+  isMailquiltJsDelivrIconUrl,
+} from "./social-icons.js";
 
 /** An approved brand color: a CSS color string, or an object with a display name. */
 export type BrandColor =
@@ -45,6 +49,13 @@ export interface BrandCheckOptions {
   readonly allowedLinkDomains?: readonly string[] | undefined;
   /** Optional stricter maximum HTML size in kilobytes (defaults to Gmail's 102 KB limit). */
   readonly maxHtmlKilobytes?: number | undefined;
+  /**
+   * When `true`, emits a non-blocking `severity: "advisory"` finding
+   * (`code: "custom-rule"`, `customCode: "brand-self-hosted-social-icons"`)
+   * if the email loads Social Block icons from the default jsDelivr CDN
+   * instead of a host-configured `socialIconsUrl`. Defaults to `false`.
+   */
+  readonly requireSelfHostedSocialIcons?: boolean | undefined;
 }
 
 interface NormalizedBrandColor {
@@ -686,6 +697,80 @@ const collectBrandFontProblems = (
   return problems;
 };
 
+const HTML_IMG_TAG = /<img\b(?<attrs>[^>]*)>/giu;
+const ATTR_SRC =
+  /(?<=[\s/])src\s*=\s*(?:"(?<dq>[^"]*)"|'(?<sq>[^']*)'|(?<uq>[^\s"'=<>\u0060]+))/iu;
+
+const SELF_HOSTED_SOCIAL_ICONS_CODE = "brand-self-hosted-social-icons";
+const SELF_HOSTED_SOCIAL_ICONS_TITLE = "Default jsDelivr social icon CDN";
+
+const htmlUsesDefaultSocialIcons = (
+  renderedHtml: string | undefined
+): boolean => {
+  if (renderedHtml === undefined || renderedHtml === "") {
+    return false;
+  }
+  const cleaned = stripNonRenderedHtmlElements(renderedHtml);
+  for (const match of cleaned.matchAll(HTML_IMG_TAG)) {
+    const attrs = match.groups?.attrs ?? "";
+    const srcMatch = ATTR_SRC.exec(attrs);
+    const src = (
+      srcMatch?.groups?.dq ??
+      srcMatch?.groups?.sq ??
+      srcMatch?.groups?.uq ??
+      ""
+    ).trim();
+    if (isMailquiltJsDelivrIconUrl(src)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const collectSelfHostedSocialIconAdvisories = (
+  document: BlocksDocument,
+  brand: BrandCheckOptions,
+  socialIconsContext?: {
+    readonly renderedHtml?: string | undefined;
+    readonly socialIconsUrl?: string | undefined;
+  }
+): Problem[] => {
+  if (brand.requireSelfHostedSocialIcons !== true) {
+    return [];
+  }
+  const usesDefaultCdn =
+    isDefaultSocialIconsUrl(socialIconsContext?.socialIconsUrl) ||
+    htmlUsesDefaultSocialIcons(socialIconsContext?.renderedHtml);
+  if (!usesDefaultCdn) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (
+          block.type === "social" &&
+          block.props.links.some((link) => link.url !== undefined)
+        ) {
+          problems.push({
+            blockId: block.id,
+            code: "custom-rule",
+            columnId: column.id,
+            customCode: SELF_HOSTED_SOCIAL_ICONS_CODE,
+            field: "links",
+            message:
+              "Social Block icons load from jsDelivr by default. Copy the PNGs with `mailquilt-editor copy-icons <dir>` and pass `socialIconsUrl` to self-host them.",
+            rowId: row.id,
+            severity: "advisory",
+            title: SELF_HOSTED_SOCIAL_ICONS_TITLE,
+          });
+        }
+      }
+    }
+  }
+  return problems;
+};
+
 /**
  * Evaluates all host-configured Brand Check guardrails against a loaded document.
  */
@@ -695,7 +780,11 @@ export const collectBrandProblems = (
   links: readonly ExtractedLinkLocation[],
   extractTexts: (value: unknown) => string[],
   subject?: string,
-  customBlocks?: ReadonlyMap<string, CustomBlockDefinition>
+  customBlocks?: ReadonlyMap<string, CustomBlockDefinition>,
+  socialIconsContext?: {
+    readonly renderedHtml?: string | undefined;
+    readonly socialIconsUrl?: string | undefined;
+  }
 ): Problem[] => {
   const { rows, settings } = document;
   const style = settings.style ?? {};
@@ -710,16 +799,22 @@ export const collectBrandProblems = (
       customBlocks
     ),
     ...collectAllowedDomainProblems(links, brand.allowedLinkDomains),
+    ...collectSelfHostedSocialIconAdvisories(
+      document,
+      brand,
+      socialIconsContext
+    ),
   ];
 };
 
-/** Evaluates Brand Check disallowed words and allowed link domains against an `HtmlDocument`. */
+/** Evaluates Brand Check disallowed words, allowed link domains, and optional self-hosted social icon advisories against an `HtmlDocument`. */
 export const collectHtmlBrandProblems = (
   preheader: string | undefined,
   renderedText: string,
   brand: BrandCheckOptions,
   links: readonly ExtractedLinkLocation[],
-  subject?: string
+  subject?: string,
+  renderedHtml?: string
 ): Problem[] => {
   const problems: Problem[] = [];
   const wordMatchers = (brand.disallowedWords ?? [])
@@ -768,5 +863,19 @@ export const collectHtmlBrandProblems = (
   problems.push(
     ...collectAllowedDomainProblems(links, brand.allowedLinkDomains)
   );
+  if (
+    brand.requireSelfHostedSocialIcons === true &&
+    htmlUsesDefaultSocialIcons(renderedHtml)
+  ) {
+    problems.push({
+      code: "custom-rule",
+      customCode: SELF_HOSTED_SOCIAL_ICONS_CODE,
+      field: "html",
+      message:
+        "Email HTML loads Social Block icons from jsDelivr by default. Copy the PNGs with `mailquilt-editor copy-icons <dir>` and pass `socialIconsUrl` to self-host them.",
+      severity: "advisory",
+      title: SELF_HOSTED_SOCIAL_ICONS_TITLE,
+    });
+  }
   return problems;
 };
