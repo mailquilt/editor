@@ -1,0 +1,158 @@
+---
+title: Angular email editor
+description: Use the Mailquilt email editor Web Component in Angular 22 standalone components with CUSTOM_ELEMENTS_SCHEMA, signal bindings, and SSR platform guards.
+seo:
+  title: "Angular drag-and-drop email editor guide"
+---
+
+There's no separate Angular wrapper package. `<mailquilt-editor>` and `<mailquilt-shell>` are Web Components that Angular standalone components bind with `[value]` and `(mq-change)`. Mailquilt's tests build the component on this page with Angular 22 (`strictTemplates: true`, `skipLibCheck: false`) and run it in a browser.
+
+```package-install
+npm install @mailquilt/editor
+```
+
+## Standalone component setup
+
+Add `CUSTOM_ELEMENTS_SCHEMA` to the component's `schemas` array so Angular allows `<mailquilt-editor>` and `<mailquilt-shell>` in the template. Create a starter document beside the component (or load one from your server):
+
+<include meta='title="src/app/starter-email.ts"'>
+  ./_quick-start/starter-email.ts
+</include>
+
+Then bind the document with a signal and handle the editor's custom events:
+
+<include meta='title="src/app/email-editor.ts"'>
+  ./_quick-start/angular/src/app/email-editor.ts
+</include>
+
+- **`CUSTOM_ELEMENTS_SCHEMA`** tells Angular's template compiler to accept custom element tags on this component without throwing `NG8001`.
+- **`[value]="email()"`** sets the element's `value` DOM property directly rather than serializing an HTML attribute.
+- **`(mq-change)` and `(mq-error)`** register native event listeners when Angular creates the element, so `(mq-error)` is active before the initial document is validated.
+- **`#editor`** resolves to the `MailquiltEditor` element instance, giving typed access to `exportHtml()`, `exportText()`, `apply()`, `select()`, and `subscribeOperations()`.
+
+This example saves drafts to `localStorage` so it runs on its own. In production, send the document from `(mq-change)` to your API using the debounced, ordered queue in [Save emails to your server](/docs/save-emails), and avoid writing stale server responses back into `email`.
+
+## TypeScript checking in Angular templates
+
+Angular needs no extra `.d.ts` reference file. `@mailquilt/editor` augments `HTMLElementTagNameMap` and `HTMLElementEventMap`, so with `strictTemplates: true` in `tsconfig.json`:
+
+- `#editor` is typed as `MailquiltEditor` and `#shell` as `MailquiltShell`.
+- `$event` in `(mq-change)`, `(mq-error)`, and `(mq-presence)` is typed as `MailquiltChangeEvent`, `MailquiltErrorEvent`, and `MailquiltPresenceEvent`.
+- **Limitation:** Angular's template compiler does not type-check property bindings (`[value]`, `[mergeTags]`, `[uploadImage]`) on custom elements when `CUSTOM_ELEMENTS_SCHEMA` is enabled. Type the component fields and helper methods explicitly in TypeScript so mismatches fail compilation there.
+
+## Host properties and `<mailquilt-shell>`
+
+Bind any host property with Angular property syntax (`[mergeTags]`, `[uploadImage]`, `[theme]`, `[presence]`, `[comments]`), or mount `<mailquilt-shell>` for a ready-made editor page with header, Import/Export controls, and browser saving:
+
+```ts title="src/app/email-page.ts"
+import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from "@angular/core";
+import "@mailquilt/editor";
+import type { EmailDocument } from "@mailquilt/editor";
+
+import { starterEmail } from "./starter-email";
+
+@Component({
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  selector: "app-email-page",
+  template: `
+    <div style="height: 100dvh">
+      <mailquilt-shell
+        #shell
+        actions="export-html"
+        heading="Newsletter"
+        save-key="my-app:user-1:email-1"
+        theme="auto"
+        [value]="email()"
+        (mq-change)="email.set($event.detail.document)"
+      ></mailquilt-shell>
+    </div>
+  `,
+})
+export class EmailPage {
+  protected readonly email = signal<EmailDocument>(starterEmail);
+}
+```
+
+See [The Shell](/docs/shell) for every Shell attribute and slot.
+
+## Guard against Angular SSR with `isPlatformBrowser`
+
+`@mailquilt/editor` calls `customElements.define()` and references `HTMLElement`, so a top-level `import "@mailquilt/editor"` throws during Angular server-side rendering. Check `isPlatformBrowser()` and dynamically import `@mailquilt/editor` inside `afterNextRender()` so registration runs only in the browser:
+
+```ts title="src/app/ssr-email-editor.ts"
+import { isPlatformBrowser } from "@angular/common";
+import {
+  afterNextRender,
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  inject,
+  input,
+  PLATFORM_ID,
+  signal,
+} from "@angular/core";
+import type { EmailDocument } from "@mailquilt/editor";
+
+@Component({
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  selector: "app-ssr-email-editor",
+  template: `
+    @if (ready()) {
+      <mailquilt-editor
+        [value]="email()"
+        (mq-change)="email.set($event.detail.document)"
+      ></mailquilt-editor>
+    } @else {
+      <mailquilt-editor aria-busy="true"></mailquilt-editor>
+    }
+  `,
+})
+export class SsrEmailEditor {
+  private readonly platformId = inject(PLATFORM_ID);
+
+  readonly initial = input.required<EmailDocument>();
+  protected readonly email = signal<EmailDocument | null>(null);
+  protected readonly ready = signal(false);
+
+  constructor() {
+    afterNextRender(async () => {
+      if (!isPlatformBrowser(this.platformId)) {
+        return;
+      }
+      this.email.set(this.initial());
+      await import("@mailquilt/editor");
+      this.ready.set(true);
+    });
+  }
+}
+```
+
+Rendering the active `<mailquilt-editor>` only after `import("@mailquilt/editor")` resolves guarantees the `value` property exists on the element before Angular binds `[value]`.
+
+## Render email HTML on your server
+
+Compile saved Format `v7` JSON to email-client HTML and plain text in your Node 22+ backend (including Angular's Express/Node SSR server) with [`@mailquilt/renderer`](/docs/render-on-a-server):
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer
+```
+
+```ts title="server/render-email.ts"
+import { loadDocument } from "@mailquilt/core";
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+export async function compileEmail(rawDocument: unknown) {
+  const loaded = loadDocument(rawDocument);
+  if (!loaded.ok) {
+    throw new Error(`Invalid email document: ${loaded.reason}`);
+  }
+  const html = await renderEmail(loaded.document);
+  const text = renderText(loaded.document);
+  return { html, text };
+}
+```
+
+## Next
+
+- [Editor API](/docs/api): every host property, event, slot, and Content Security Policy directive.
+- [Save emails to your server](/docs/save-emails): debounced, ordered saves without losing edits.
+- [Send an email](/docs/send-email): fill Merge Tags on your server and send through Resend, Amazon SES, SendGrid, Postmark, or Nodemailer.

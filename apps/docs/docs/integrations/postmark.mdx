@@ -1,0 +1,122 @@
+---
+title: Send with Postmark
+description: Render Mailquilt JSON to HTML and plain text with @mailquilt/renderer, handle Mustachio Merge Tags safely, run checkEmail(), and send through Postmark.
+seo:
+  title: "Send Mailquilt email HTML with Postmark"
+---
+
+Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text on Node 22+, fill Merge Tags on your server (or export for Postmark Mustachio templates), and send through the official `postmark` SDK.
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer postmark
+```
+
+## Render, fill Merge Tags, and send
+
+Compile the document to HTML (`renderEmail()`) and plain text (`renderText()`), fill each recipient's Merge Tags on your server, and pass `HtmlBody`, `TextBody`, and `Subject` to `postmark.sendEmail()`:
+
+<include meta='title="render.js"'>../_code/render.js</include>
+
+<include meta='title="send-postmark.js"'>../_code/send-postmark.js</include>
+
+`fillMergeTags()` and `fillTextMergeTags()` come from [`fill-merge-tags.js`](/docs/send-email#fill-merge-tags-yourself). They HTML-escape values inserted into `HtmlBody`, keep `Subject` and `TextBody` unescaped, and throw if any `{{tag}}` has no value.
+
+- **Validate link values on your server.** HTML attribute escaping prevents a value from closing `href="..."`, but does not validate URL schemes such as `javascript:`. Build URL values like `unsubscribe_url` on your server.
+- **Sync vs. async errors.** `renderEmail()` and `checkEmail()` reject Promises with `MailquiltError` when a document fails `loadDocument()`, whereas `renderText()` throws synchronously.
+
+## Check the email before sending
+
+Run `checkEmail()` before calling `postmark.sendEmail()` to catch missing alt text, placeholder links, unknown Merge Tags, Gmail 102 KB clipping, or a missing unsubscribe link. Pass the already-rendered `html` string so `checkEmail()` avoids compiling twice:
+
+```ts title="check-and-send-postmark.ts"
+import { loadDocument } from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import { ServerClient } from "postmark";
+
+import { fillMergeTags, fillTextMergeTags } from "./fill-merge-tags.js";
+
+const postmark = new ServerClient(process.env.POSTMARK_SERVER_TOKEN ?? "");
+
+const MERGE_TAGS = [
+  { name: "first_name" },
+  { name: "unsubscribe_url", unsubscribe: true },
+] as const;
+
+export async function checkAndSendWithPostmark({
+  email,
+  from,
+  subject,
+  to,
+  values,
+}: {
+  email: unknown;
+  from: string;
+  subject: string;
+  to: string;
+  values: Record<string, string>;
+}) {
+  const loaded = loadDocument(email);
+  if (!loaded.ok) {
+    throw new Error(`Invalid email document: ${loaded.reason}`);
+  }
+
+  const rawHtml = await renderEmail(loaded.document);
+  const findings = await checkEmail(loaded.document, {
+    compatibility: true,
+    html: rawHtml,
+    mergeTags: MERGE_TAGS,
+    subject,
+  });
+  const blocking = findings.filter((item) => item.severity !== "advisory");
+  if (blocking.length > 0) {
+    throw new Error(
+      `Blocked send (${blocking.map((item) => item.code).join(", ")})`
+    );
+  }
+
+  return postmark.sendEmail({
+    From: from,
+    HtmlBody: fillMergeTags(rawHtml, values),
+    Subject: fillTextMergeTags(subject, values),
+    TextBody: fillTextMergeTags(renderText(loaded.document), values),
+    To: to,
+  });
+}
+```
+
+When `compatibility: true` is passed, offline Can I email advisories have `severity: "advisory"`. Filter on `item.severity !== "advisory"` so client notes don't block transactional sends.
+
+## Postmark templates (Mustachio) and `mergeTagSyntax`
+
+[Postmark templates](https://postmarkapp.com/support/article/1077-template-syntax) use Mustachio, which reads `{{name}}` tags (matching Mailquilt's default `"handlebars"` output) and HTML-encodes double-brace values automatically ("Mustachio automatically HTML encodes the values that it interpolates"):
+
+```ts title="export-postmark-template.ts"
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+const htmlBody = await renderEmail(email);
+const textBody = renderText(email);
+```
+
+Keep three details in mind when uploading `renderEmail()` output into Postmark templates:
+
+- **Keep recipient-supplied values in double braces.** Mailquilt leaves `{{{first_name}}}` in text as typed, and Postmark renders triple braces without HTML escaping. Tell authors to use `{{first_name}}`.
+- **Test links with query strings.** Link and image URLs cannot start with triple braces, so Postmark encodes `&` as `&amp;` in URLs — valid in HTML, but send a test email with a multi-parameter link before relying on it.
+- **Evaluate complex Conditions and Loops on your server.** Postmark Mustachio supports basic truthy sections (`{{#var}}`) and `{{#each}}`, not Handlebars subexpression helpers like `(eq plan "pro")`. If your email uses Mailquilt Display Conditions (`equals`, `gt`, `contains`) or Loops, evaluate a `persona` on your server with `renderEmail(email, { persona })` and `renderText(email, { persona })` and send via `postmark.sendEmail()`.
+
+## High-throughput batch sends
+
+For workers sending batches through Postmark, preload the compiler once with `createRenderer()` for synchronous `renderEmail()` and `renderText()` calls:
+
+```ts title="postmark-renderer.ts"
+import { createRenderer } from "@mailquilt/renderer";
+
+const renderer = await createRenderer();
+const baseHtml = renderer.renderEmail(email);
+const baseText = renderer.renderText(email);
+```
+
+## Next
+
+- [Send an email](/docs/send-email): comparison of Merge Tag escaping across ESPs and the full `fill-merge-tags.js` helper.
+- [Render on a server](/docs/render-on-a-server): all `renderEmail()`, `renderText()`, and `checkEmail()` options.
+- [Dynamic emails](/docs/dynamic-emails): Display Conditions, repeating Loops, and Test Personas.

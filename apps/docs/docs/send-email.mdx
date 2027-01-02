@@ -52,16 +52,16 @@ const text = fillTextMergeTags(renderText(email), values);
 
 ## Sending services
 
-Each section below sends one email with `from`, `to`, a filled subject, HTML and plain text through that service's official Node SDK. The table summarizes whether each service's own stored templates fill Mailquilt's `{{name}}` tags and escape each value.
+Each section below sends one email with `from`, `to`, a filled subject, HTML and plain text through that service's official Node SDK. The table summarizes whether each service's own stored templates fill Mailquilt's `{{name}}` tags and escape each value, and links to each dedicated integration guide with `checkEmail()` pre-send checks, `mergeTagSyntax`, and batch rendering examples.
 
-| Service | Own templates fill `{{name}}` | Escapes each value |
-| --- | --- | --- |
-| [Resend](#resend) | No (`{{{NAME}}}` only) | — |
-| [Amazon SES](#amazon-ses) | Yes | No. Escape each value yourself. |
-| [Postmark](#postmark) | Yes | Yes. |
-| [SendGrid](#sendgrid) | Yes | Yes. Triple braces skip escaping. |
-| [Mailgun](#mailgun) | Yes | Not documented. Fill tags yourself. |
-| [Nodemailer](#nodemailer) | No templates | — |
+| Service | Own templates fill `{{name}}` | Escapes each value | Dedicated guide |
+| --- | --- | --- | --- |
+| [Resend](#resend) | No (`{{{NAME}}}` only) | — | [Send with Resend](/docs/integrations/resend) |
+| [Amazon SES](#amazon-ses) | Yes | No. Escape each value yourself. | [Send with Amazon SES](/docs/integrations/aws-ses) |
+| [Postmark](#postmark) | Yes | Yes. | [Send with Postmark](/docs/integrations/postmark) |
+| [SendGrid](#sendgrid) | Yes | Yes. Triple braces skip escaping. | [Send with SendGrid](/docs/integrations/sendgrid) |
+| [Mailgun](#mailgun) | Yes | Not documented. Fill tags yourself. | Below |
+| [Nodemailer](#nodemailer) | No templates | — | [Send with Nodemailer](/docs/integrations/nodemailer) |
 
 If you let a service's templates fill tags instead of filling them yourself:
 
@@ -77,7 +77,7 @@ npm install resend
 
 <include meta='title="send-resend.js"'>./_code/send-resend.js</include>
 
-**Resend templates:** [Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces, `{{{NAME}}}`, rather than Mailquilt's default `{{name}}`. Either fill the tags on your server with `fillMergeTags()` and `fillTextMergeTags()`, or pass `mergeTagSyntax: { open: "{{{", close: "}}}" }` to `renderEmail()` (remembering that triple braces in Resend skip HTML escaping unless your values are already safe).
+**Resend templates:** [Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces, `{{{NAME}}}`, rather than Mailquilt's default `{{name}}`. Either fill the tags on your server with `fillMergeTags()` and `fillTextMergeTags()`, or pass `mergeTagSyntax: { open: "{{{", close: "}}}" }` to `renderEmail()` (remembering that triple braces in Resend skip HTML escaping unless your values are already safe). See the full [Resend integration guide](/docs/integrations/resend) for `checkEmail()` pre-send checks, `persona` evaluation, and `createRenderer()`.
 
 ## Amazon SES
 
@@ -87,7 +87,7 @@ npm install @aws-sdk/client-sesv2
 
 <include meta='title="send-ses.js"'>./_code/send-ses.js</include>
 
-**Amazon SES templates:** [Amazon SES templates](https://docs.aws.amazon.com/ses/latest/dg/send-personalized-email-advanced.html) fill `{{name}}` but don't escape HTML ("SES doesn't escape HTML content when rendering the HTML template for a message"). If you use SES templates, escape each value yourself before sending it as template data, as `escapeHtml()` in `fill-merge-tags.js` does; otherwise a name such as `<a href="…">` becomes a link in the email.
+**Amazon SES templates:** [Amazon SES templates](https://docs.aws.amazon.com/ses/latest/dg/send-personalized-email-advanced.html) fill `{{name}}` but don't escape HTML ("SES doesn't escape HTML content when rendering the HTML template for a message"). If you use SES templates, escape each value yourself before sending it as template data, as `escapeHtml()` in `fill-merge-tags.js` does; otherwise a name such as `<a href="…">` becomes a link in the email. See the full [Amazon SES integration guide](/docs/integrations/aws-ses).
 
 ## Postmark
 
@@ -97,7 +97,7 @@ npm install postmark
 
 <include meta='title="send-postmark.js"'>./_code/send-postmark.js</include>
 
-**Postmark templates:** [Postmark templates](https://postmarkapp.com/support/article/1077-template-syntax) fill `{{name}}` and escape each value ("Mustachio automatically HTML encodes the values that it interpolates").
+**Postmark templates:** [Postmark templates](https://postmarkapp.com/support/article/1077-template-syntax) fill `{{name}}` and escape each value ("Mustachio automatically HTML encodes the values that it interpolates"). See the full [Postmark integration guide](/docs/integrations/postmark).
 
 ## SendGrid
 
@@ -107,7 +107,7 @@ npm install @sendgrid/mail
 
 <include meta='title="send-sendgrid.js"'>./_code/send-sendgrid.js</include>
 
-**SendGrid dynamic templates:** [SendGrid dynamic templates](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/using-handlebars) fill `{{name}}`. Its docs use triple braces, `{{{name}}}`, for a value that isn't escaped.
+**SendGrid dynamic templates:** [SendGrid dynamic templates](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/using-handlebars) fill `{{name}}`. Its docs use triple braces, `{{{name}}}`, for a value that isn't escaped. See the full [SendGrid integration guide](/docs/integrations/sendgrid).
 
 ## Mailgun
 
@@ -127,7 +127,7 @@ npm install nodemailer
 
 <include meta='title="send-nodemailer.js"'>./_code/send-nodemailer.js</include>
 
-**Nodemailer templates:** [Nodemailer](https://nodemailer.com/) sends over SMTP and has no templates of its own. Fill the tags yourself with `fillMergeTags()` and `fillTextMergeTags()`.
+**Nodemailer templates:** [Nodemailer](https://nodemailer.com/) sends over SMTP and has no templates of its own. Fill the tags yourself with `fillMergeTags()` and `fillTextMergeTags()`. See the full [Nodemailer integration guide](/docs/integrations/nodemailer).
 
 ## Other services
 

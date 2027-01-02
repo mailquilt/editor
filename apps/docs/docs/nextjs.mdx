@@ -1,0 +1,287 @@
+---
+title: Next.js email editor
+description: Embed Mailquilt's Web Component email editor in Next.js App Router with client-only imports, React 19 JSX types, server HTML rendering, and CSP rules.
+seo:
+  title: "Next.js drag-and-drop email editor (App Router)"
+---
+
+There's no separate Next.js wrapper package. `<mailquilt-editor>` and `<mailquilt-shell>` are Web Components that React 19 binds directly in JSX, while `@mailquilt/renderer` compiles saved Format `v7` JSON to email HTML inside Server Actions and Route Handlers with no DOM or React runtime.
+
+```package-install
+npm install @mailquilt/editor @mailquilt/renderer
+```
+
+If you need `isSameDocument()` or `loadDocument()` in server-only modules without importing `@mailquilt/editor`, install `@mailquilt/core` too (`@mailquilt/editor` re-exports `loadDocument()`, `createEmail()`, `richText()`, and `headingText()`, while `isSameDocument()` lives in `@mailquilt/core`).
+
+## Add React 19 JSX types
+
+Create one declaration file so TypeScript checks `<mailquilt-editor>` and `<mailquilt-shell>` props, `ref`, and `onmq-*` event handlers across your App Router client components:
+
+<include meta='title="src/mailquilt.d.ts"'>
+  ./_quick-start/react-vite/src/mailquilt.d.ts
+</include>
+
+## Mount the editor in a Client Component
+
+`@mailquilt/editor` calls `customElements.define()` and references `HTMLElement`, so it must never run at the top level of a Server Component or during SSR evaluation. Put the editor behind a `"use client"` boundary and import `@mailquilt/editor` inside `useEffect`, waiting until `mailquilt-editor` is registered before passing object or callback props:
+
+```tsx title="src/components/email-editor.tsx"
+"use client";
+
+import type { EmailDocument, MailquiltEditor } from "@mailquilt/editor";
+import { useEffect, useRef, useState } from "react";
+
+interface EmailEditorProps {
+  initial: EmailDocument;
+  onSave: (document: EmailDocument) => Promise<void>;
+}
+
+export function EmailEditor({ initial, onSave }: EmailEditorProps) {
+  const editorRef = useRef<MailquiltEditor>(null);
+  const [ready, setReady] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof customElements !== "undefined" &&
+      customElements.get("mailquilt-editor") !== undefined
+  );
+  const [email, setEmail] = useState<EmailDocument>(initial);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    if (ready) return;
+    let cancelled = false;
+    import("@mailquilt/editor").then(() => {
+      if (!cancelled) setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+
+  if (!ready) {
+    return <mailquilt-editor aria-busy="true" />;
+  }
+
+  return (
+    <section>
+      <mailquilt-editor
+        onmq-change={(event) => {
+          const next = event.detail.document;
+          setEmail(next);
+          void onSave(next);
+        }}
+        onmq-error={(event) => setLoadError(event.detail.reason)}
+        ref={editorRef}
+        value={email}
+      />
+      {loadError ? <output role="status">{loadError}</output> : null}
+    </section>
+  );
+}
+```
+
+Waiting for `ready` prevents a subtle React 19 hydration mismatch: if `<mailquilt-editor value={email} />` renders before `customElements.define("mailquilt-editor", ...)` executes, React sees no `value` property on the element yet and writes an HTML attribute instead of assigning the DOM property.
+
+### Alternative: `next/dynamic` with `ssr: false`
+
+If you prefer a standard static `import "@mailquilt/editor"` inside the editor module, load that Client Component from another Client Component via `next/dynamic` with `ssr: false`:
+
+```tsx title="src/components/dynamic-email-editor.tsx"
+"use client";
+
+import type { EmailDocument } from "@mailquilt/editor";
+import dynamic from "next/dynamic";
+
+const StaticClientEditor = dynamic(
+  () => import("./static-client-editor").then((mod) => mod.StaticClientEditor),
+  {
+    loading: () => <div style={{ minHeight: "600px" }} />,
+    ssr: false,
+  }
+);
+
+export function DynamicEmailEditor({ initial }: { initial: EmailDocument }) {
+  return <StaticClientEditor initial={initial} />;
+}
+```
+
+Inside `static-client-editor.tsx` (also marked `"use client"`), a top-level `import "@mailquilt/editor"` runs only in the browser and defines `<mailquilt-editor>` and `<mailquilt-shell>` before JSX renders. Note that Next.js App Router requires `ssr: false` calls to live inside a Client Component rather than directly in a Server Component.
+
+## Keep undo history intact (`isSameDocument()`)
+
+When you store the latest `event.detail.document` in React state and pass it back via `value={email}`, `<mailquilt-editor>` compares the incoming document against its live document using `isSameDocument()` from `@mailquilt/core`. Identical content is ignored regardless of JSON key order, so typing, selection, and undo history never reset.
+
+Two cases still need care in Next.js apps:
+
+- **Don't overwrite `value` from stale server save responses.** If a Server Action returns an older snapshot while the user keeps typing, setting `value` to that older document opens it as a new email and clears undo history. Follow the queued save pattern in [Save emails to your server](/docs/save-emails).
+- **Skip redundant saves or re-renders with `isSameDocument()`.** When syncing against a database snapshot or React Server Component refresh, compare the draft with `isSameDocument()` from `@mailquilt/core`:
+
+```ts title="src/lib/has-unsaved-changes.ts"
+import { isSameDocument } from "@mailquilt/core";
+import type { EmailDocument } from "@mailquilt/core";
+
+export function hasUnsavedChanges(
+  draft: EmailDocument,
+  lastSaved: EmailDocument
+): boolean {
+  return !isSameDocument(draft, lastSaved);
+}
+```
+
+## Full editor page with `<mailquilt-shell>`
+
+When the editor owns an entire route (such as `/emails/[id]/edit`), swap `<mailquilt-editor>` for `<mailquilt-shell>`. The [Shell](/docs/shell) adds a header, Import/Export controls, status messages, and optional browser storage scoped by `save-key`:
+
+```tsx title="src/components/email-shell.tsx"
+"use client";
+
+import type { EmailDocument } from "@mailquilt/editor";
+import { useEffect, useState } from "react";
+
+export function EmailShell({
+  emailId,
+  initial,
+  userId,
+}: {
+  emailId: string;
+  initial: EmailDocument;
+  userId: string;
+}) {
+  const [ready, setReady] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof customElements !== "undefined" &&
+      customElements.get("mailquilt-shell") !== undefined
+  );
+
+  useEffect(() => {
+    if (ready) return;
+    let cancelled = false;
+    import("@mailquilt/editor").then(() => {
+      if (!cancelled) setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+
+  return (
+    <div style={{ height: "100dvh" }}>
+      {ready ? (
+        <mailquilt-shell
+          heading="Campaign email"
+          save-key={`my-app:${userId}:${emailId}`}
+          value={initial}
+        />
+      ) : (
+        <div aria-busy="true" style={{ height: "100%" }} />
+      )}
+    </div>
+  );
+}
+```
+
+Always scope `save-key` per user and email so different drafts never share one browser storage key, and mount `<mailquilt-shell>` only after `@mailquilt/editor` is defined (use a plain `<div>` fallback while loading) so `save-key` and `value` are attached on the element's initial upgrade.
+
+## Compile HTML in a Route Handler or Server Action
+
+Keep `@mailquilt/editor` strictly on the client. On the server (Node 22+), validate incoming JSON with `loadDocument()` and compile HTML and plain text with `@mailquilt/renderer` — it has zero React or browser DOM dependencies.
+
+```ts title="src/app/api/emails/compile/route.ts"
+import { loadDocument } from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import { NextResponse } from "next/server";
+
+export async function POST(request: Request) {
+  const body = await request.json();
+  const loaded = loadDocument(body);
+  if (!loaded.ok) {
+    return NextResponse.json(
+      { code: loaded.code, error: loaded.reason },
+      { status: 400 }
+    );
+  }
+
+  const html = await renderEmail(loaded.document);
+  const text = renderText(loaded.document);
+  const findings = await checkEmail(loaded.document, {
+    compatibility: true,
+    html,
+  });
+  const blocking = findings.filter((item) => item.severity !== "advisory");
+
+  return NextResponse.json({ blocking, html, text });
+}
+```
+
+The same three functions work inside a `"use server"` Server Action:
+
+```ts title="src/app/emails/actions.ts"
+"use server";
+
+import { loadDocument } from "@mailquilt/core";
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+export async function compileSavedEmail(rawDocument: unknown) {
+  const loaded = loadDocument(rawDocument);
+  if (!loaded.ok) {
+    throw new Error(`Invalid email document: ${loaded.reason}`);
+  }
+
+  const html = await renderEmail(loaded.document);
+  const text = renderText(loaded.document);
+  return { html, text };
+}
+```
+
+Note two details from [Render on a server](/docs/render-on-a-server):
+
+- `renderText()` throws synchronously on invalid input, while `renderEmail()` and `checkEmail()` reject Promises. Validating once with `loadDocument()` handles both cleanly.
+- Passing the pre-rendered `html` into `checkEmail()` avoids compiling the document twice, and filtering on `item.severity !== "advisory"` keeps Can I email client advisories from blocking sends.
+
+## Content Security Policy in `next.config.ts`
+
+If your Next.js app sets a `Content-Security-Policy` header in `next.config.ts` (or `middleware.ts`), align the directives with what the editor actually loads:
+
+```ts title="next.config.ts"
+import type { NextConfig } from "next";
+
+const csp = [
+  "default-src 'self'",
+  // Next.js App Router requires per-request nonces in middleware.ts (or Next.js's
+  // official CSP middleware pattern) when omitting 'unsafe-inline' in script-src.
+  // A static `script-src 'self'` header without nonces blocks Next.js hydration scripts.
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' https: https://cdn.jsdelivr.net",
+  "font-src 'self' https://fonts.gstatic.com",
+  "connect-src 'self'",
+].join("; ");
+
+const nextConfig: NextConfig = {
+  async headers() {
+    return [
+      {
+        headers: [{ key: "Content-Security-Policy", value: csp }],
+        source: "/emails/:path*",
+      },
+    ];
+  },
+};
+
+export default nextConfig;
+```
+
+- **`script-src` and Next.js hydration**: Next.js App Router injects inline hydration scripts, so a static `script-src 'self'` header in `next.config.ts` blocks hydration unless you add per-request nonces in `middleware.ts` following [Next.js's Content Security Policy guide](https://nextjs.org/docs/app/guides/content-security-policy). Mailquilt itself requires no `'unsafe-inline'` in `script-src` when bundled.
+- **`style-src 'unsafe-inline'`**: Only Check and Full HTML mode's sandboxed iframe previews need `'unsafe-inline'`, because email HTML relies on inline styles. The Blocks canvas and `exportHtml()` work without it.
+- **`img-src`**: Allow the origins that host your emails' images, plus `https://cdn.jsdelivr.net` for default Social Block icons (or set [`socialIconsUrl`](/docs/social-icons) and allow your own origin instead). Allow your collaborator avatar origin if you pass `avatarUrl` in `presence` or `comments`.
+- **`font-src` and `style-src` for Web Fonts**: If you configure [`fonts`](/docs/api#web-fonts), allow the stylesheet host (such as `https://fonts.googleapis.com`) in `style-src` and the font host (such as `https://fonts.gstatic.com`) in `font-src`.
+- **`connect-src`**: Allow your image upload origin when using [`uploadImage`](/docs/upload-images). For Video Blocks using the "On the picture" play button, the editor fetches the thumbnail directly with CORS before calling `uploadImage`, so allow the thumbnail origin in both `connect-src` and `img-src`.
+
+See [Content Security Policy](/docs/api#content-security-policy) for the full directive reference.
+
+## Next
+
+- [React email editor](/docs/react): full host-property list, slots, and React 18 ref fallback.
+- [Save emails to your server](/docs/save-emails): debounced, ordered saves without wiping undo history.
+- [Send an email](/docs/send-email): fill Merge Tags on your server and send through Resend, Amazon SES, SendGrid, Postmark, or Nodemailer.

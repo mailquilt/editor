@@ -1,0 +1,141 @@
+---
+title: Send with Resend
+description: Render Mailquilt Format v7 JSON to HTML and plain text with @mailquilt/renderer, fill Merge Tags safely, run checkEmail(), and send through Resend.
+seo:
+  title: "Send Mailquilt email HTML with Resend"
+---
+
+Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text on Node 22+, fill Merge Tags on your server, and send through the official `resend` SDK.
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer resend
+```
+
+## Render, fill Merge Tags, and send
+
+Compile the document once into HTML (`renderEmail()`) and plain text (`renderText()`), fill each recipient's Merge Tags with HTML-escaped values for HTML and raw values for subject and plain text, then pass all three to `resend.emails.send()`.
+
+<include meta='title="render.js"'>../_code/render.js</include>
+
+<include meta='title="send-resend.js"'>../_code/send-resend.js</include>
+
+`fillMergeTags()` and `fillTextMergeTags()` come from [`fill-merge-tags.js`](/docs/send-email#fill-merge-tags-yourself). They escape `&`, `<`, `>`, `"`, and `'` in HTML so recipient values cannot inject markup or break out of `href="..."`, leave subject and plain text unescaped, and throw if any `{{tag}}` has no value.
+
+- **Validate dynamic URLs on your server.** Escaping HTML attributes prevents breaking out of `href="..."`, but does not block schemes such as `javascript:`. Build link values like `unsubscribe_url` on your server rather than accepting arbitrary user input.
+- **Sync vs. async errors.** `renderEmail()` and `checkEmail()` reject Promises with `MailquiltError` when a document fails `loadDocument()`, whereas `renderText()` throws synchronously.
+
+## Check the email before sending
+
+Run `checkEmail()` before sending to catch missing alt text, placeholder links (add a `checkLinks` callback to check live URLs too), unknown Merge Tags, Gmail 102 KB clipping, or a missing unsubscribe link. Pass the already-rendered `html` string so `checkEmail()` measures it without compiling twice:
+
+```ts title="check-and-send-resend.ts"
+import { loadDocument } from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import { Resend } from "resend";
+
+import { fillMergeTags, fillTextMergeTags } from "./fill-merge-tags.js";
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+const MERGE_TAGS = [
+  { name: "first_name" },
+  { name: "unsubscribe_url", unsubscribe: true },
+] as const;
+
+export async function checkAndSendWithResend({
+  email,
+  from,
+  subject,
+  to,
+  values,
+}: {
+  email: unknown;
+  from: string;
+  subject: string;
+  to: string;
+  values: Record<string, string>;
+}) {
+  const loaded = loadDocument(email);
+  if (!loaded.ok) {
+    throw new Error(`Invalid email document: ${loaded.reason}`);
+  }
+
+  const rawHtml = await renderEmail(loaded.document);
+  const findings = await checkEmail(loaded.document, {
+    compatibility: true,
+    html: rawHtml,
+    mergeTags: MERGE_TAGS,
+    subject,
+  });
+  const blocking = findings.filter((item) => item.severity !== "advisory");
+  if (blocking.length > 0) {
+    throw new Error(
+      `Blocked send (${blocking.map((item) => item.code).join(", ")})`
+    );
+  }
+
+  const { data, error } = await resend.emails.send({
+    from,
+    html: fillMergeTags(rawHtml, values),
+    subject: fillTextMergeTags(subject, values),
+    text: fillTextMergeTags(renderText(loaded.document), values),
+    to,
+  });
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data;
+}
+```
+
+When `compatibility: true` is enabled, offline Can I email advisories carry `severity: "advisory"`. Filter on `item.severity !== "advisory"` so client notes don't block transactional sends.
+
+## Resend stored templates and `mergeTagSyntax`
+
+[Resend templates](https://resend.com/docs/dashboard/templates/introduction) use triple braces (`{{{NAME}}}`) instead of Mailquilt's default double-brace syntax (`{{name}}`). You have three options depending on whether you fill tags yourself or store the compiled HTML in Resend:
+
+1. **Fill on your server (recommended):** Keep default `{{name}}` syntax and fill tags with `fillMergeTags()` and `fillTextMergeTags()` as shown above. This guarantees HTML escaping and supports Mailquilt's structured Display Conditions and repeating Loops via `renderEmail(email, { persona })`.
+2. **Substitute per-recipient values directly in `renderEmail()`:** Pass `persona` (evaluates Conditions, Loops, and Merge Tag fallbacks) or `sampleValues` (substitutes known `{{name}}` tags with HTML escaping, leaving unknown tags intact):
+
+```ts title="render-for-recipient.ts"
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+const persona = {
+  id: "recipient-4012",
+  name: "Ada",
+  values: { first_name: "Ada", plan: "pro" },
+};
+
+const html = await renderEmail(email, { persona });
+const text = renderText(email, { persona });
+```
+
+3. **Export HTML for Resend stored templates:** Pass custom triple-brace delimiters to `renderEmail()` and `renderText()`:
+
+```ts title="export-resend-template.ts"
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+const syntax = { close: "}}}", open: "{{{" } as const;
+const templateHtml = await renderEmail(email, { mergeTagSyntax: syntax });
+const templateText = renderText(email, { mergeTagSyntax: syntax });
+```
+
+**Caveats with custom delimiters:** Resend's triple-brace variables are **not HTML-escaped** unless your template values are already sanitized, and Mailquilt's custom `{ open, close }` syntax does not emit conditional or loop wrapper tags (see [Dynamic emails](/docs/dynamic-emails)). For dynamic Rows and Blocks, evaluate a `persona` on your server before calling `resend.emails.send()`.
+
+## High-throughput batch sends
+
+When sending to many recipients in one worker, call `createRenderer()` once at startup to preload the HTML compiler and get synchronous `renderEmail()` and `renderText()` methods:
+
+```ts title="batch-renderer.ts"
+import { createRenderer } from "@mailquilt/renderer";
+
+const renderer = await createRenderer();
+const baseHtml = renderer.renderEmail(email);
+const baseText = renderer.renderText(email);
+```
+
+## Next
+
+- [Send an email](/docs/send-email): comparison of Merge Tag escaping across ESPs and the full `fill-merge-tags.js` helper.
+- [Render on a server](/docs/render-on-a-server): all `renderEmail()`, `renderText()`, and `checkEmail()` options.
+- [Dynamic emails](/docs/dynamic-emails): Display Conditions, repeating Loops, and Test Personas.

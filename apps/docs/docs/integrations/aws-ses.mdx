@@ -1,0 +1,133 @@
+---
+title: Send with Amazon SES
+description: Compile Mailquilt JSON to UTF-8 HTML and plain text with @mailquilt/renderer, escape Merge Tags safely, run checkEmail(), and send via Amazon SES v2.
+seo:
+  title: "Send Mailquilt email HTML with Amazon SES"
+---
+
+Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into UTF-8 HTML and plain text on Node 22+, fill Merge Tags safely, and send through `@aws-sdk/client-sesv2`.
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer @aws-sdk/client-sesv2
+```
+
+## Render, fill Merge Tags, and send
+
+Compile the document to HTML (`renderEmail()`) and plain text (`renderText()`), fill each recipient's Merge Tags on your server, and send both bodies with `SendEmailCommand`:
+
+<include meta='title="render.js"'>../_code/render.js</include>
+
+<include meta='title="send-ses.js"'>../_code/send-ses.js</include>
+
+`fillMergeTags()` and `fillTextMergeTags()` come from [`fill-merge-tags.js`](/docs/send-email#fill-merge-tags-yourself). Passing `Charset: "utf-8"` on `Html`, `Text`, and `Subject` ensures accented characters, RTL scripts, and typographic punctuation render accurately across clients.
+
+- **Validate link values on your server.** `fillMergeTags()` escapes HTML entities so values cannot break out of `href="..."`, but does not check URL schemes such as `javascript:`. Generate URLs like `unsubscribe_url` server-side.
+- **Sync vs. async errors.** `renderEmail()` and `checkEmail()` reject Promises with `MailquiltError` on invalid documents, while `renderText()` throws synchronously.
+
+## Check the email before sending
+
+Run `checkEmail()` before sending to catch missing alt text, placeholder links, unknown Merge Tags, Gmail 102 KB clipping, or a missing unsubscribe link. Pass the pre-rendered `html` string so `checkEmail()` does not compile the email twice:
+
+```ts title="check-and-send-ses.ts"
+import { SendEmailCommand, SESv2Client } from "@aws-sdk/client-sesv2";
+import { loadDocument } from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+
+import { fillMergeTags, fillTextMergeTags } from "./fill-merge-tags.js";
+
+const ses = new SESv2Client({ region: process.env.AWS_REGION });
+
+const MERGE_TAGS = [
+  { name: "first_name" },
+  { name: "unsubscribe_url", unsubscribe: true },
+] as const;
+
+export async function checkAndSendWithSes({
+  email,
+  from,
+  subject,
+  to,
+  values,
+}: {
+  email: unknown;
+  from: string;
+  subject: string;
+  to: string;
+  values: Record<string, string>;
+}) {
+  const loaded = loadDocument(email);
+  if (!loaded.ok) {
+    throw new Error(`Invalid email document: ${loaded.reason}`);
+  }
+
+  const rawHtml = await renderEmail(loaded.document);
+  const findings = await checkEmail(loaded.document, {
+    compatibility: true,
+    html: rawHtml,
+    mergeTags: MERGE_TAGS,
+    subject,
+  });
+  const blocking = findings.filter((item) => item.severity !== "advisory");
+  if (blocking.length > 0) {
+    throw new Error(
+      `Blocked send (${blocking.map((item) => item.code).join(", ")})`
+    );
+  }
+
+  return ses.send(
+    new SendEmailCommand({
+      Content: {
+        Simple: {
+          Body: {
+            Html: {
+              Charset: "utf-8",
+              Data: fillMergeTags(rawHtml, values),
+            },
+            Text: {
+              Charset: "utf-8",
+              Data: fillTextMergeTags(renderText(loaded.document), values),
+            },
+          },
+          Subject: {
+            Charset: "utf-8",
+            Data: fillTextMergeTags(subject, values),
+          },
+        },
+      },
+      Destination: { ToAddresses: [to] },
+      FromEmailAddress: from,
+    })
+  );
+}
+```
+
+When `compatibility: true` is passed, offline Can I email advisories have `severity: "advisory"`. Filtering on `item.severity !== "advisory"` keeps advisories from stopping a send.
+
+## Amazon SES stored templates and HTML escaping
+
+[Amazon SES templates](https://docs.aws.amazon.com/ses/latest/dg/send-personalized-email-advanced.html) read Handlebars `{{name}}` tags, which match Mailquilt's default `mergeTagSyntax: "handlebars"`. However, **SES does not HTML-escape template values when rendering the HTML body**:
+
+> "SES doesn't escape HTML content when rendering the HTML template for a message."
+
+If a recipient's `first_name` contains `<a href="...">` or `<b>`, SES inserts it as live HTML. Keep these rules in mind if you upload `renderEmail()` output to an SES template:
+
+- **Escape every HTML template value yourself** before serializing `TemplateData` (using the same `escapeHtml` logic in [`fill-merge-tags.js`](/docs/send-email#fill-merge-tags-yourself)), or fill tags server-side and send with `Content.Simple` as shown above.
+- **Evaluate Mailquilt Conditions and Loops on your server when using rich operators.** SES Handlebars supports basic `{{#if}}` and `{{#each}}`, not custom helpers like `(eq plan "pro")`. For emails using Mailquilt Display Conditions (`equals`, `gt`, `contains`) or Loops, evaluate a `persona` per recipient via `renderEmail(email, { persona })` and `renderText(email, { persona })` on your server before calling `SendEmailCommand`.
+
+## High-throughput worker sends
+
+For queue workers sending large volumes over Amazon SES, preload the compiler once with `createRenderer()` so rendering is synchronous per job:
+
+```ts title="ses-worker-renderer.ts"
+import { createRenderer } from "@mailquilt/renderer";
+
+const renderer = await createRenderer();
+const html = renderer.renderEmail(email, { locale: "en" });
+const text = renderer.renderText(email, { locale: "en" });
+```
+
+## Next
+
+- [Send an email](/docs/send-email): comparison of Merge Tag escaping across ESPs and the full `fill-merge-tags.js` helper.
+- [Render on a server](/docs/render-on-a-server): all `renderEmail()`, `renderText()`, and `checkEmail()` options.
+- [Dynamic emails](/docs/dynamic-emails): Display Conditions, repeating Loops, and Test Personas.
