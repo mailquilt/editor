@@ -1024,6 +1024,62 @@ describe("brand hydration", () => {
     });
   });
 
+  it("re-brands dual-color documents cleanly without leaving stale linkColor blocks", () => {
+    const firstPass = applyBrandToDocument(dualBrandDoc, {
+      buttonBackgroundColor: "#111113",
+      linkColor: "#0f766e",
+    });
+    const secondDualPass = applyBrandToDocument(firstPass, {
+      buttonBackgroundColor: "#1e40af",
+      linkColor: "#b45309",
+    });
+    const secondSinglePass = applyBrandToDocument(firstPass, {
+      accentColor: "#6d28d9",
+    });
+
+    const getColors = (doc: typeof dualBrandDoc) => {
+      const blocks = doc.rows[0]?.columns[0]?.blocks ?? [];
+      return {
+        btn: (blocks[0]?.props as { backgroundColor?: string } | undefined)
+          ?.backgroundColor,
+        div: (blocks[1]?.props as { color?: string } | undefined)?.color,
+        style: doc.settings.style,
+        txt: (blocks[2]?.props as { color?: string } | undefined)?.color,
+        vid: (blocks[3]?.props as { color?: string } | undefined)?.color,
+      };
+    };
+
+    expect({
+      dualLoaded: loadBlocksDocument(secondDualPass).ok,
+      secondDual: getColors(secondDualPass),
+      secondSingle: getColors(secondSinglePass),
+      singleLoaded: loadBlocksDocument(secondSinglePass).ok,
+    }).toMatchObject({
+      dualLoaded: true,
+      secondDual: {
+        btn: "#1e40af",
+        div: "#b45309",
+        style: {
+          buttonBackgroundColor: "#1e40af",
+          linkColor: "#b45309",
+        },
+        txt: "#b45309",
+        vid: "#b45309",
+      },
+      secondSingle: {
+        btn: "#6d28d9",
+        div: "#6d28d9",
+        style: {
+          buttonBackgroundColor: "#6d28d9",
+          linkColor: "#6d28d9",
+        },
+        txt: "#6d28d9",
+        vid: "#6d28d9",
+      },
+      singleLoaded: true,
+    });
+  });
+
   it("matches legacy accentColor output when explicit dual tokens equal accentColor", () => {
     const mismatches = STARTER_EMAILS.flatMap((starter) =>
       (["#0f766e", "#facc15"] as const).flatMap((accent) => {

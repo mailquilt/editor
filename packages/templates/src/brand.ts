@@ -407,6 +407,7 @@ interface BlockBrandContext {
   readonly onDarkRow: boolean;
   readonly paperSwitchedToDark: boolean;
   readonly previousAccent?: string | undefined;
+  readonly previousLinkColor?: string | undefined;
   readonly previousTextColor?: string | undefined;
   readonly radius: number | undefined;
   readonly surfaceBg: string;
@@ -456,7 +457,8 @@ const brandTextColor = (
   const linkColor = context.brand.linkColor ?? context.brand.accentColor;
   if (
     linkColor &&
-    matchesColor(currentColor, context.previousAccent) &&
+    (matchesColor(currentColor, context.previousLinkColor) ||
+      matchesColor(currentColor, context.previousAccent)) &&
     !matchesColor(currentColor, context.previousTextColor)
   ) {
     const linkRatio = hexContrast(linkColor, surface);
@@ -688,7 +690,11 @@ const applyBrandToBlock = (
     }
     case "divider": {
       const nextProps = { ...block.props };
-      if (linkColor && matchesColor(nextProps.color, previousAccent)) {
+      if (
+        linkColor &&
+        (matchesColor(nextProps.color, context.previousLinkColor) ||
+          matchesColor(nextProps.color, previousAccent))
+      ) {
         nextProps.color = linkColor;
       }
       return { ...block, props: nextProps };
@@ -737,6 +743,7 @@ interface RowHydrationOptions {
   readonly mode: "document" | "row";
   readonly paperBg: string;
   readonly previousAccent?: string | undefined;
+  readonly previousLinkColor?: string | undefined;
   readonly previousTextColor?: string | undefined;
 }
 
@@ -785,6 +792,7 @@ const hydrateRowInternal = (
           paperSwitchedToDark:
             paperSwitchedToDark && column.props.backgroundColor === undefined,
           previousAccent: options.previousAccent,
+          previousLinkColor: options.previousLinkColor,
           previousTextColor: options.previousTextColor,
           radius,
           surfaceBg: rgbToHex(columnSurfaceRgb),
@@ -885,6 +893,7 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
   const previousAccent =
     cloned.settings.style?.buttonBackgroundColor ??
     cloned.settings.style?.linkColor;
+  const previousLinkColor = cloned.settings.style?.linkColor;
   const previousTextColor = cloned.settings.style?.textColor;
 
   if (cleanBrand.canvasBackgroundColor) {
@@ -912,6 +921,7 @@ export const applyBrandToDocument = <T extends BrandableDocument>(
       mode: "document",
       paperBg,
       previousAccent,
+      previousLinkColor,
       previousTextColor,
     })
   );
