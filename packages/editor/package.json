@@ -1,7 +1,7 @@
 {
   "name": "@mailquilt/editor",
   "version": "1.0.0",
-  "description": "Drag-and-drop email editor as Web Components: <mailquilt-editor> for your own page, and the <mailquilt-shell> editor page. Works in any framework.",
+  "description": "MIT Web Component drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell>) with a zero-dependency HTML compiler and WCAG 2.2 AA accessibility. Works in any framework or CDN.",
   "keywords": [
     "accessibility",
     "angular",
@@ -20,20 +20,22 @@
     "lit",
     "mailquilt",
     "mit",
-    "mjml",
     "newsletter",
     "open-source",
     "prosemirror",
     "react",
     "rich-text",
     "rtl",
+    "shadow-dom",
     "svelte",
     "unlayer",
     "vue",
     "wcag",
     "web-component",
     "web-components",
-    "wysiwyg"
+    "white-label",
+    "wysiwyg",
+    "zero-dependency"
   ],
   "homepage": "https://editor.mailquilt.com/docs/quick-start",
   "bugs": {

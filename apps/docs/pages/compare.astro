@@ -19,19 +19,19 @@ const tools = [
     works: MAILQUILT.frameworks,
   },
   {
-    cost: "Commercial. A free plan, then paid plans from $250 a month.",
+    cost: "Commercial. Free for dev/testing; paid plans from $250/mo (Launch) to $2,000/mo (Optimize) plus AI credit add-ons.",
     href: "https://unlayer.com",
-    kind: "A drag-and-drop editor you embed, for emails, pages and more.",
+    kind: "A drag-and-drop editor you embed, for emails, pages and popups.",
     name: "Unlayer",
-    runs: "Loaded from Unlayer's servers.",
+    runs: "Loaded from Unlayer's servers (on-premise on Enterprise).",
     works: "React, Angular and Vue components.",
   },
   {
-    cost: "Commercial. A free plan, then paid plans from $400 a month.",
+    cost: "Commercial. Free up to 10 users; paid plans from ~$350–$400/mo (Essentials) to ~$2,500–$3,000/mo (Superpowers), with a startup discount.",
     href: "https://developers.beefree.io",
-    kind: "A drag-and-drop editor you embed.",
+    kind: "A drag-and-drop editor you embed, for emails, pages and popups.",
     name: "Beefree SDK",
-    runs: "Loaded from Beefree's servers.",
+    runs: "Loaded from Beefree's servers (server auth required).",
     works: "React, Angular and Vue.",
   },
   {
@@ -129,10 +129,10 @@ const elsewhere = [
 
 const reasons = [
   REASONS.noFee,
-  "Your app isn't a React app, or you don't want the choice of editor to depend on your framework.",
   REASONS.saved,
   REASONS.keyboard,
-  REASONS.fewBlocks,
+  REASONS.importers,
+  "Your app uses React 19, Vue, Angular, Svelte or plain HTML and you want one Shadow-DOM Web Component with zero framework wrapper drift.",
 ];
 ---
 
@@ -141,16 +141,19 @@ const reasons = [
     { href: "/", label: "Home" },
     { href: "/compare", label: "Compare" },
   ]}
-  description="How Mailquilt compares with Unlayer, Beefree, Stripo, Topol, GrapesJS, Easy Email, Templatical, Maily, React Email and EmailBuilder.js."
+  description="How Mailquilt Editor compares with Unlayer, Beefree, Stripo, Topol, GrapesJS, Easy Email, Templatical, Maily, React Email editor and EmailBuilder.js."
   structuredDataType="CollectionPage"
-  title="Mailquilt vs Unlayer, Beefree, Stripo, GrapesJS and others"
+  title="Mailquilt Editor vs Unlayer, Beefree, Stripo, Templatical & others"
 >
   <header class="site-intro">
     <div class="site-wrap">
-      <h1 class="site-h1">Mailquilt and the alternatives</h1>
+      <h1 class="site-h1">Mailquilt Editor and the alternatives</h1>
       <p class="site-lead">
-        There are good email editors you can embed, and some will suit you
-        better than this one. This page says which, and when.
+        Pick a commercial SDK (Unlayer, Beefree, Stripo, Topol) if you want page
+        builders, hosted media or a support contract. Pick Mailquilt Editor if
+        you want a pure MIT Web Component with a 10 KB zero-dependency HTML
+        compiler, WCAG 2.2 AA accessibility and local Unlayer/Beefree JSON
+        migration.
       </p>
     </div>
   </header>
@@ -206,6 +209,10 @@ const reasons = [
         Stripo Plugin
       </a>
       ,{" "}
+      <a class="site-link" href={withBase("/compare/topol")}>
+        Topol
+      </a>
+      ,{" "}
       <a class="site-link" href={withBase("/compare/grapesjs")}>
         GrapesJS
       </a>
@@ -220,6 +227,10 @@ const reasons = [
       ,{" "}
       <a class="site-link" href={withBase("/compare/maily")}>
         Maily
+      </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare/react-email-editor")}>
+        React Email editor
       </a>
       , and{" "}
       <a class="site-link" href={withBase("/compare/emailbuilder-js")}>

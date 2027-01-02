@@ -1,23 +1,43 @@
 ---
-// The top of the landing page: what Mailquilt is, and its editor.
+// The top of the landing page: what Mailquilt Editor is, and its live editor.
 import { withBase } from "blume/components/islands/base-path.ts";
 
 import { DEFAULT_ACCENT, EDITOR_MIN_HEIGHT } from "../../site/editor-facts.ts";
+import { kilobytes } from "../../site/measure.ts";
 import { sitePalette } from "../../site/palette.ts";
 
+interface Props {
+  /** Measured gzipped sizes of the editor, lazy HTML compiler, and lazy Full HTML editor. */
+  size: { editor: number; htmlMode: number; renderer: number };
+}
+
+const { size } = Astro.props;
+
 const facts = [
-  { name: "License", value: "MIT, with no paid tier" },
   {
-    name: "Packages",
-    value: "7 packages (3 core, 4 optional)",
+    name: "License",
+    value: "MIT, no paid tier · v1.0.0",
+  },
+  {
+    name: "Bundle",
+    value: `${kilobytes(size.editor)} gz editor · ${kilobytes(size.renderer)} gz compiler`,
+  },
+  {
+    name: "Inboxes",
+    value: "Email on Acid checked (incl. Outlook)",
+  },
+  {
+    name: "Access",
+    value: "WCAG 2.2 AA + 320 px Reflow",
   },
   {
     name: "Works with",
-    value: "Any framework (React, Vue, Angular, Svelte) or CDN",
+    value: "React 19, Vue, Angular, Svelte, CDN",
   },
-  { name: "You keep", value: "Format v7 JSON (Blocks or HTML)" },
-  { name: "You send", value: "Email-client HTML (zero-dependency renderer)" },
-  { name: "Status", value: "1.0.0, following semantic versioning" },
+  {
+    name: "Migration",
+    value: "Unlayer, Beefree, MJML & HTML",
+  },
 ];
 
 /**
@@ -40,16 +60,17 @@ const themes = [
 <section class="site-section home-hero">
   <div class="site-wrap">
     <h1 class="site-h1">
-      Build an email editor into your app
+      The MIT email editor without MJML or monthly fees
       <span aria-hidden="true" class="site-period"></span>
     </h1>
 
     <div class="home-hero-row">
       <div>
         <p class="site-lead">
-          Mailquilt is a set of free, open-source packages. Drop in a ready-made
-          editor page, build your own page around the drag-and-drop editor, or
-          build on the document model underneath.
+          Drop <code>&lt;mailquilt-editor&gt;</code> into React, Vue, Angular,
+          Svelte, or plain HTML. A {kilobytes(size.renderer)} zero-dependency
+          compiler outputs Email on Acid-checked HTML — WCAG 2.2 AA accessible,
+          white-label, and yours to own.
         </p>
         <div class="site-actions">
           <a

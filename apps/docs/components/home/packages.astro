@@ -46,30 +46,31 @@ const packages = [
 ];
 const FIRST_PACKAGE = "editor";
 
-/** How much of Mailquilt an app can take, from all of it to the least. */
+/** How much of Mailquilt Editor an app can take, from ready-made to headless. */
 const levels = [
   {
-    build: "You build nothing.",
+    build:
+      "Fastest drop-in: wire mq-change to your API, or pass save-key for optional local draft recovery.",
     href: "/docs/shell",
     link: "Read about the Shell",
-    take: "A whole editor page, ready-made: the editor, a header, Import and Export, messages, and saving in the browser.",
-    title: "Take the Shell",
+    take: "A ready-made editor page (<mailquilt-shell>) with a header, Import/Export actions, status messages and header slots.",
+    title: "Drop in the ready-made page",
   },
   {
     build:
-      "You build the page around it: your own header, your own buttons, your own way of saving.",
+      "You own the surrounding page, toolbar, auth, template locks, governance and storage.",
     href: "/docs/quick-start",
     link: "Read the quick start",
-    take: "The canvas, with its top bar, floating left rail, Rows list and Right Inspector, as one element you set an email on and listen to.",
-    title: "Take the editor",
+    take: "The <mailquilt-editor> element itself: canvas, left rail, Rows list, Right Inspector and Check Studio — fully white-label via CSS tokens.",
+    title: "Embed the editor in your UI",
   },
   {
     build:
-      "Run on your server, in CI or behind coding agents without a DOM. The docs cover changing and rendering emails in code.",
+      "Run on Node 22+, in CI or behind BYO AI agents without loading any browser or editor UI code.",
     href: "/docs/change-emails-in-code",
     link: "Read how to change emails in code",
-    take: "The email as data, the Commands that change it, and the HTML renderer and checker. The editor is built on these, and your backend or tools can use them directly.",
-    title: "Take the core and the renderer",
+    take: "The strict JSON document model (@mailquilt/core) and zero-dependency HTML renderer (@mailquilt/renderer) underneath.",
+    title: "Render and validate headless",
   },
 ];
 ---
@@ -78,12 +79,12 @@ const levels = [
   <div class="site-wrap">
     <div class="site-split">
       <h2 class="site-h2">
-        {capitalized(COUNTS.packages)} core packages. Take as much as you need.
+        {capitalized(COUNTS.packages)} core packages, four optional add-ons.
       </h2>
       <p class="site-lead">
-        The editor is the top layer; under it are the document model and
-        renderer. Add optional packages for importers, Starter emails, BYO AI
-        and the editor CLI when you need them.{" "}
+        Install only what your app uses — every optional capability (importers,
+        24 MIT Starter emails, BYO AI visual diffs, Editor CLI, collaboration
+        primitives) ships zero UI and zero bundle weight until you opt in.{" "}
         <a class="site-link" href={withBase("/docs/packages")}>
           See all 7 packages
         </a>
