@@ -15,4 +15,4 @@ Closes #
 - [ ] A changeset, if a published package changes (`pnpm changeset`). Use `major` and note "Breaking" if a public type or the saved format breaks compatibility
 - [ ] Each new test was seen failing without the change
 - [ ] What the docs and the changeset say was checked against the code, not written from memory
-- [ ] One behaviour changes. A second one is a second pull request
+- [ ] One behavior changes. A second one is a second pull request

@@ -22,8 +22,7 @@
     "outlook",
     "plain-text",
     "rtl",
-    "vml",
-    "zero-dependency"
+    "vml"
   ],
   "homepage": "https://editor.mailquilt.com/docs/render-on-a-server",
   "bugs": {

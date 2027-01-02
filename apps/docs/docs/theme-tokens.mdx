@@ -5,7 +5,7 @@ seo:
   title: "Theme tokens: style the email editor with CSS"
 ---
 
-The editor draws everything it owns from tokens: the workspace around the email, the floating left rail, the Rows drawer, the Right Inspector, the Add panel and the picker, the canvas handles and action capsules, Check's panel and the tooltips. Each token is a CSS custom property whose name starts with `--mq-`. Set one on the `<mailquilt-editor>` element, and the editor uses your value instead of its default.
+The editor draws everything it owns from tokens: the workspace around the email, the floating left rail, the Rows drawer, the Inspector, the Add panel and the picker, the canvas handles and action capsules, Check's panel and the tooltips. Each token is a CSS custom property whose name starts with `--mq-`. Set one on the `<mailquilt-editor>` element, and the editor uses your value instead of its default.
 
 ```css title="styles.css"
 mailquilt-editor {
@@ -31,7 +31,7 @@ The email itself never uses these tokens. The card in the middle of the canvas s
 | Token | Default | What it changes |
 | --- | --- | --- |
 | `--mq-font-family` | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif` | The font of every control, label and tooltip. |
-| `--mq-font-size` | `13px` | The size of text across the editor: the top bar, the Right Inspector (including Email style), the Add panel, Check, the Rows drawer, the Shell's header, menus and messages, fields and buttons. |
+| `--mq-font-size` | `13px` | The size of text across the editor: the top bar, the Inspector (including Email style), the Add panel, Check, the Rows drawer, the Shell's header, menus and messages, fields and buttons. |
 | `--mq-font-size-small` | `12px` | Hints, field descriptions and units, the link field's label and error, a Block's place under its name, an empty Column's placeholder, the names on tiles and thumbnails, and tooltips. |
 
 ## Colors
@@ -39,7 +39,7 @@ The email itself never uses these tokens. The card in the middle of the canvas s
 | Token | Default | Dark | What it changes |
 | --- | --- | --- | --- |
 | `--mq-color-workspace` | <span class="site-swatch" style={{ background: "#eceef1" }} />`#eceef1` | <span class="site-swatch" style={{ background: "#0c0d10" }} />`#0c0d10` | The background around the email card, and around the email in Check. |
-| `--mq-color-surface` | <span class="site-swatch" style={{ background: "#ffffff" }} />`#ffffff` | <span class="site-swatch" style={{ background: "#15161a" }} />`#15161a` | Backgrounds: the Add panel and the picker, the Right Inspector, the floating left rail, the canvas action capsules, the Shell's header, Check's panel, its Show sample values switch and the phone around its email, the note under a field a fix button focused, the chosen Mode, tab and view in the light theme, fields, buttons with words, drag handles, and tiles. Also used for: the Rows drawer, its grips, the mark on a Row's picture that it shows on one device, and the gap between the current Row's picture and its ring. |
+| `--mq-color-surface` | <span class="site-swatch" style={{ background: "#ffffff" }} />`#ffffff` | <span class="site-swatch" style={{ background: "#15161a" }} />`#15161a` | Backgrounds: the Add panel and the picker, the Inspector, the floating left rail, the canvas action capsules, the Shell's header, Check's panel, its Show sample values switch and the phone around its email, the note under a field a fix button focused, the chosen Mode, tab and view in the light theme, fields, buttons with words, drag handles, and tiles. Also used for: the Rows drawer, its grips, the mark on a Row's picture that it shows on one device, and the gap between the current Row's picture and its ring. |
 | `--mq-color-surface-muted` | <span class="site-swatch" style={{ background: "#f4f5f7" }} />`#f4f5f7` | <span class="site-swatch" style={{ background: "#1d1f25" }} />`#1d1f25` | Disabled fields, layout thumbnails, and in the dark theme, input wells and recessed surfaces. |
 | `--mq-color-surface-hover` | <span class="site-swatch" style={{ background: "#e9ecf1" }} />`#e9ecf1` | <span class="site-swatch" style={{ background: "#272a32" }} />`#272a32` | Interactive hover surfaces for buttons, rows, menu items, and layout tiles. |
 | `--mq-color-text` | <span class="site-swatch" style={{ background: "#14161a" }} />`#14161a` | <span class="site-swatch" style={{ background: "#ededef" }} />`#ededef` | Text and icons, the neutral Export CTA, and the edge of a Row tile under the pointer. |
@@ -60,7 +60,7 @@ The email itself never uses these tokens. The card in the middle of the canvas s
 | `--mq-color-on-stand-in` | <span class="site-swatch" style={{ background: "#52525b" }} />`#52525b` | <span class="site-swatch" style={{ background: "#52525b" }} />`#52525b` | The words and icon on that strip and on empty Column / empty-email slots. |
 | `--mq-color-success` | <span class="site-swatch" style={{ background: "#15803d" }} />`#15803d` | <span class="site-swatch" style={{ background: "#4ade80" }} />`#4ade80` | The tick beside each check that passed, and beside the link a link field will save, and the "Ready to export" mark, with a light mix of it behind the mark. |
 | `--mq-color-scrim` | <span class="site-swatch" style={{ background: "rgb(15 23 42 / 32%)" }} />`rgb(15 23 42 / 32%)` | <span class="site-swatch" style={{ background: "rgb(0 0 0 / 60%)" }} />`rgb(0 0 0 / 60%)` | On a phone, what dims the email and your page behind a sheet. |
-| `--mq-color-scheme` | `light` | `dark` | What the browser draws itself: native dropdown menus and date/time pickers in More. The dark theme sets it to `dark`. Your page's own `color-scheme` doesn't reach the editor. |
+| `--mq-color-scheme` | `light` | `dark` | What the browser draws itself: native dropdown menus and date/time pickers in the Inspector. The dark theme sets it to `dark`. Your page's own `color-scheme` doesn't reach the editor. |
 
 ## Spacing
 
@@ -68,7 +68,7 @@ The email itself never uses these tokens. The card in the middle of the canvas s
 | --- | --- | --- |
 | `--mq-space-1` | `4px` | The space between an empty Column's buttons, and other small gaps. |
 | `--mq-space-2` | `8px` | The space between tiles, beside a Row and inside an empty Column, and the smaller padding of the Shell's header and messages, and in Check, the space beside Show sample values, under why a Problem matters and around its fix button. |
-| `--mq-space-3` | `12px` | The padding at the Add panel's, the Rows drawer's and the Right Inspector's heads, beside the Rows drawer's pictures, inside tiles and buttons with words, between settings side by side, and in Check, above the emails, between the inbox's sender and its lines, between one Problem and the next, and inside the note under a field a fix button focused. |
+| `--mq-space-3` | `12px` | The padding at the Add panel's, the Rows drawer's and the Inspector's heads, beside the Rows drawer's pictures, inside tiles and buttons with words, between settings side by side, and in Check, above the emails, between the inbox's sender and its lines, between one Problem and the next, and inside the note under a field a fix button focused. |
 | `--mq-space-4` | `16px` | The padding of each group of settings, around the canvas, in the Shell's header, around Check's message while its email loads, and beside the phone's Inbox link. |
 | `--mq-space-5` | `24px` | The space in Check between Show sample values and the emails, and between the two emails where they wrap. |
 | `--mq-sticky-top` | `0px` | Top offset for the editor's sticky top bar and floating panels when `<mailquilt-editor>` is embedded on a scrolling page that has its own sticky header (for example, `64px`). `<mailquilt-shell>` manages its own scroll container and keeps this at `0px` internally. |

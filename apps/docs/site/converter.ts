@@ -245,7 +245,7 @@ export const CONVERTER_SAMPLES: Record<
             webFonts: [],
           },
           description:
-            "Faster exports, dark-mode inbox previews, and zero-dependency server rendering.",
+            "Faster exports, dark-mode inbox previews, and built-in server HTML rendering.",
           rows: [
             {
               columns: [
@@ -268,7 +268,7 @@ export const CONVERTER_SAMPLES: Record<
                     {
                       descriptor: {
                         paragraph: {
-                          html: "<p>Hi {{first_name}}, we shipped faster exports, dark-mode inbox previews, and zero-dependency server rendering.</p>",
+                          html: "<p>Hi {{first_name}}, we shipped faster exports, dark-mode inbox previews, and built-in server HTML rendering.</p>",
                           style: {
                             color: "#3f3f46",
                             "font-size": "15px",

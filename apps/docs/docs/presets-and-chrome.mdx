@@ -2,7 +2,7 @@
 title: Presets, chrome & slots
 description: Switch Studio and Simple presets, hide the top bar, enable read-only mode, restrict Blocks or Modes, and customize slots and CSS parts.
 seo:
-  title: "Simple mode, docked chrome, slots & restrictions"
+  title: "Simple preset, docked chrome, slots & restrictions"
 ---
 
 `<mailquilt-editor>` and `<mailquilt-shell>` adapt to the kind of authoring experience your product offers — from a full multi-column campaign studio to a clean founder-letter composer inside a dashboard panel — using the exact same Format `v7` JSON document underneath.
@@ -11,8 +11,8 @@ seo:
 
 Set `preset` as an HTML attribute or DOM property:
 
-- **`preset="studio"` (default):** the full email design workspace with the floating left rail, Rows drawer, Add panel, and docked Right Inspector.
-- **`preset="simple"`:** a distraction-free writing canvas where authors type naturally, type `/` at the start of a paragraph or after whitespace to insert allowed Blocks or Lists, see a contextual quick bar on non-text Blocks, and toggle the Right Inspector drawer on demand. Users can also switch between **Simple** and **Studio** in the top bar (or phone **More** menu).
+- **`preset="studio"` (default):** the full email design workspace with the floating left rail, Rows drawer, Add panel, and docked Inspector.
+- **`preset="simple"`:** a distraction-free writing canvas where authors type naturally, type `/` at the start of a paragraph or after whitespace to insert allowed Blocks or Lists, see a contextual quick bar on non-text Blocks, and toggle the Inspector drawer on demand. Users can also switch between **Simple** and **Studio** in the top bar (or phone **More** menu).
 
 ```html
 <mailquilt-editor preset="simple"></mailquilt-editor>
@@ -33,7 +33,7 @@ Because `preset` is an HTML attribute as well as a property, server-rendered `<m
 To keep authors in a single preset and hide the top-bar **Simple | Studio** switcher, pass `presets`:
 
 ```ts
-editor.presets = ["simple"]; // locks the editor to Simple mode and hides the switcher
+editor.presets = ["simple"]; // locks the editor to the Simple preset and hides the switcher
 ```
 
 ## Hide the built-in top bar (`hideTopBar`)
@@ -84,7 +84,7 @@ You can also promote any registered [Custom Block](./custom-blocks) directly int
 editor.blocks = ["text", "heading", "image", "button", "custom:product-card"];
 ```
 
-Restrict which Modes appear in the top bar via `modes` (`"edit" | "check"`), or hide Email Style controls (`Colors`, `Typography`, `Buttons`) in the Email Inspector via `hideEmailStyle` (`hide-email-style`) when your app locks brand styling externally:
+Restrict which Modes appear in the top bar via `modes` (`"edit" | "check"`), or hide Email style controls (`Colors`, `Text`, `Button corners`) in the Email Inspector via `hideEmailStyle` (`hide-email-style`) when your app locks brand styling externally:
 
 ```ts
 // Hide Email Style sections while keeping Width, Direction, Language, and Preheader
@@ -104,8 +104,8 @@ In addition to `header-start` and `header-end` in the top bar, `<mailquilt-edito
 | --- | --- |
 | `header-start` | Start of the top bar (moves to the phone **More** menu on narrow viewports). |
 | `header-end` | End of the top bar (moves to the phone **More** menu on narrow viewports). |
-| `inspector-start` | Top of the Right Inspector body (great for campaign metadata, lock banners, or block-specific host panels reacting to `mq-selection-change`). |
-| `inspector-end` | Bottom of the Right Inspector body. |
+| `inspector-start` | Top of the Inspector body (great for campaign metadata, lock banners, or block-specific host panels reacting to `mq-selection-change`). |
+| `inspector-end` | Bottom of the Inspector body. |
 | `left-rail-end` | Bottom of the floating Left Rail (Studio preset) for quick-action icon buttons. |
 | `canvas-empty` | Replaces the default empty-canvas dropzone when an email has no Rows and no `starterEmails` are shown. |
 

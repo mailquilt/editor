@@ -39,7 +39,7 @@ export const MAILQUILT = {
   blocks: `${capitalized(COUNTS.blocks)} built-in Blocks plus 1-file Custom Blocks, Studio & Simple (/) presets, opt-in Full HTML mode, 24 MIT Starter emails and 20 Saved Rows (@mailquilt/templates), Check Studio, pluggable Media Library, and opt-in collaboration primitives.`,
   browsers:
     "Playwright tests run in Chromium, Firefox and WebKit (Safari's engine), with automated axe-core WCAG 2.2 AA scans in Chromium and 320 px phone Reflow.",
-  build: `Nothing: <mailquilt-editor> and <mailquilt-shell> come ready with Studio and Simple presets, top bar, left rail, Rows list, Right Inspector, Check Studio and ${COUNTS.blocks} Blocks.`,
+  build: `Nothing: <mailquilt-editor> and <mailquilt-shell> come ready with Studio and Simple presets, top bar, left rail, Rows list, Inspector, Check Studio and ${COUNTS.blocks} Blocks.`,
   cost: "MIT across all 7 packages. Free, with no paid tier and no dependency on the separate AGPL-3.0 Mailquilt sending platform.",
   frameworks:
     "Any framework or plain HTML, as a Shadow-DOM Web Component, with TypeScript bindings for React 19, Vue and Svelte.",

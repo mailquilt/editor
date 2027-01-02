@@ -12,7 +12,7 @@ When a brand's owner asks, its icon is removed from the next release. That chang
 
 Each icon is the brand's own mark, recolored and drawn as a 96px PNG by `scripts/social-icons.ts`. The color icons add white behind the parts each brand draws in white, such as Facebook's "f". In color, X, Threads and TikTok are white on a black rounded square, and the website icon white on dark grey, so they can be seen in dark mode.
 
-| Icons | Source | Licence |
+| Icons | Source | License |
 | --- | --- | --- |
 | Facebook, Instagram, X, YouTube, TikTok, Pinterest, Threads and Bluesky | [Simple Icons](https://simpleicons.org) 16.38.0 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | Website | [Lucide](https://lucide.dev)'s `globe`, from `lucide-static` 1.77.0 | ISC, below |
@@ -20,7 +20,7 @@ Each icon is the brand's own mark, recolored and drawn as a 96px PNG by `scripts
 
 The LinkedIn icon is changed from Font Awesome's: it's recolored, has white behind its letters, and is a PNG.
 
-### Lucide's licence
+### Lucide's license
 
 ISC License
 

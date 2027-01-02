@@ -69,7 +69,16 @@ const html = await renderEmail(email);
 const text = renderText(email);
 ```
 
-It doesn't need to compile HTML, so it returns the text synchronously rather than a promise. When `settings.plainText` is set on the email (such as from Check's **Custom** plain-text editor), `renderText()` returns that text directly instead of generating from Blocks. Otherwise each Block is a paragraph of its own: a Heading in capitals, a Text Block's lines and Lists, a link as its text with its URL after it in brackets, a Button as its label and URL, an Image as its alt text in square brackets, a Social Block's links as the network's name and URL, a Menu's links as each label and URL, a Video with its alt text in square brackets when it has any followed by its line's words and link (or its link in brackets after the alt text, or the link alone without alt text), a Table's rows and cells separated cleanly, an HTML Block's stripped text, and each Custom Block via its `renderText()` (or stripped `renderHtml()`). Merge Tags stay as written, as in the HTML (unless `sampleValues` is passed). Auto-generated text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too, and a client that shows only text has no phone to show it on. It refuses the same emails `renderEmail()` does, by throwing with the reason.
+`renderText()` runs synchronously rather than returning a promise because it does not load the HTML compiler. When `settings.plainText` is set (such as from Check's **Custom** plain-text editor), it returns that text directly.
+
+Otherwise, each Block renders as its own paragraph:
+
+- **Text & Headings:** Headings render in capitals; Text Blocks keep their paragraphs and Lists, with links written as their text followed by the URL in brackets.
+- **Buttons, Menus & Social:** Each Button or Menu link renders as its label and URL; each Social link renders as the network's name and URL.
+- **Images & Videos:** Images render as their alt text in square brackets; Videos render their alt text (when set) followed by their label and link (or the link alone).
+- **Tables, HTML & Custom Blocks:** Tables write rows and cells cleanly; HTML Blocks strip tags; Custom Blocks call `renderText()` or fall back to stripped `renderHtml()`.
+
+Merge Tags stay as written unless `sampleValues` is passed. Auto-generated text follows the desktop version: a Row or Block set to show only on phones is left out, as the email holds its desktop twin's words too and plain-text clients have no phone layout. `renderText()` refuses the same invalid emails `renderEmail()` does by throwing with the reason.
 
 ## Rendering `HtmlDocument` (Full HTML mode)
 
@@ -153,7 +162,7 @@ for (const { blockId, code, message } of problems) {
 
 It takes the same document `renderEmail()` does, refuses the same emails, and renders the email to measure its HTML, with `socialIconsUrl` if you give one. If you've rendered it already, pass that HTML as `html`, and it's measured instead of rendering the email again. Pass `mergeTags`, the list you give the editor, to check each tag's name, read without the spaces around it, so `{{ first_name }}` is `first_name`, and mark your unsubscribe tag to check that the email links to it. Without the list, neither rule runs.
 
-You can also pass Check Studio options to `checkEmail()` (see [Check Studio & Translations](./check-studio)):
+You can also pass Check Studio options to `checkEmail()` (see [Check Studio](./check-studio)):
 
 - `brand`: `BrandCheckOptions` (`colors`, `fonts`, `disallowedWords`, `allowedLinkDomains`, `maxHtmlKilobytes`) producing findings with executable `fix.commands`.
 - `compatibility`: `true` or `{ clients?: readonly string[]; features?: readonly CompatibilityFeature[] }` to run offline Can I email rules (`severity: "advisory"`, off by default in `checkEmail()`).
@@ -203,7 +212,7 @@ The promise gives an array of Problems in the email's order: its settings first,
 | `brand-word` | Preheader or visible email text contains a phrase listed in `brand.disallowedWords`. | `preheader`, `content`, `label`, `links`, or `rows` |
 | `brand-link-domain` | An external link points outside `brand.allowedLinkDomains`. | `href`, `content`, `links`, or `url` |
 | `broken-link` | Returned when the host `checkLinks` callback reports `{ ok: false }` for a checked external URL. Includes `link` (`url`, optional `status` and `reason`). | `href`, `content`, `links`, or `url` |
-| `client-compatibility` | Offline Can I email advisory (`severity: "advisory"`) when `compatibility` is enabled (`rgba-background`, `background-image-fallback`, `border-radius`, `web-font-fallback`, `phone-only`, `html-css`). | The relevant field, if any |
+| `client-compatibility` | Offline Can I email advisory (`severity: "advisory"`) when `compatibility` is enabled — covers all 15 `CompatibilityFeature` checks (`rgba-background`, `background-image-fallback`, `border-radius`, `web-font-fallback`, `phone-only`, `html-css`, `html-tags`, `image-format`, `insecure-image`, `gmail-size-warning`, `small-font-size`, `email-too-wide`, `url-shortener`, `dark-mode-contrast`, and `heading-hierarchy`). See [Check Studio](./check-studio#email-client-advisories-compatibility). | The relevant field, if any |
 | `custom-rule` | Returned by a host `rules` entry. Carries optional `severity`, `title`, `customCode`, `field`, and `fix`. | Set by the rule, if any |
 | `missing-merge-tag-fallback` | Reported when `requireMergeTagFallbacks: true` and a Merge Tag has no fallback value. | `content` |
 | `missing-translation` | A translation variant in `document.translations` is missing copy for one or more translatable Blocks or the preheader. | None |

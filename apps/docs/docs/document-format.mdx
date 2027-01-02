@@ -85,12 +85,12 @@ An email saved by a newer version can't be opened by a package that only knows a
 | `preheader` | Optional. The short text inboxes show after the subject. |
 | `language` | Optional. The email's language. A new language has to be a code such as `en` or `pt-BR`, or one [Merge Tag](#merge-tags) such as `{{language}}` that your sending tool fills with each person's code, and `updateEmailSettings` refuses anything else, from the editor or your code. A saved document loads with any text here, and an update that changes another setting (whether it sends the saved language back unchanged or leaves it out) isn't refused for it, so an email with a bad value can still be opened and fixed; as with any Command, sending only the value the email already has is refused as `unchanged`. |
 | `direction` | Optional. `"ltr"` or `"rtl"`. Sets the email's text and layout direction; when omitted, inferred from `language` for RTL languages (`ar`, `he`, `fa`, `ur`, etc.). See [RTL emails](./governance#right-to-left-rtl-emails). |
-| `mergeTagSyntax` | Optional. Default ESP syntax for exported Merge Tags, Conditions, and Loops: `"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`. Defaults to `"handlebars"`. See [Dynamic emails](./dynamic-emails). |
+| `mergeTagSyntax` | Optional. Default ESP syntax for exported Merge Tags, Conditions, and Loops: `"handlebars"`, `"liquid"`, `"jinja"`, or `"mailchimp"`. Defaults to `"handlebars"`. (Custom `{ open, close }` delimiters are passed at runtime to `<mailquilt-editor>` or `renderEmail()` rather than stored in the document.) See [Dynamic emails](./dynamic-emails). |
 | `plainText` | Optional. Custom plain-text body for the email. When set, `exportText()` and `renderText()` return this text instead of generating plain text from the Blocks (while still filling `sampleValues` when given). Set to `null` in `updateEmailSettings` to return to auto-generated plain text. |
 | `style` | Optional. The [Email style](#email-style). |
 | `fonts` | Optional. The [web fonts](#web-fonts) the email uses. |
 
-In the editor, `width`, `preheader`, `language`, `direction`, `backgroundColor`, `fontFamily`, and every `EmailStyle` field live together in the Right Inspector when Email is selected (nothing inside the email is selected).
+In the editor, `width`, `preheader`, `language`, `direction`, `backgroundColor`, `fontFamily`, and every `EmailStyle` field live together in the Inspector when Email is selected (nothing inside the email is selected).
 
 ## Web fonts
 
@@ -281,7 +281,7 @@ Every type of Block also takes these props, which set the box around its content
 | `alt` | Optional. What a screen reader says, and what shows if images are off. |
 | `align` | Optional. `"left"`, `"center"` or `"right"`. Defaults to `"center"`. |
 | `width` | Optional. A whole number of pixels, 1 or more. Without it, the image fills the Column, and it never grows wider than the Column. |
-| `href` | Optional. A [link](#links). A linked Image needs `alt` text that isn't blank, because the alt text is all that names the link. |
+| `href` | Optional. An [allowed link URL](#links). A linked Image needs `alt` text that isn't blank, because the alt text is all that names the link. |
 | `decorative` | Optional. `true` for an image that adds nothing to what the email says, such as a divider graphic, so a screen reader skips it. It exports with `alt=""`, can have neither `alt` nor `href`, and [`checkEmail`](./render-on-a-server#check-an-email-before-you-send) doesn't ask for its alt text. Defaults to `false`. |
 
 ### Button
@@ -291,7 +291,7 @@ Every type of Block also takes these props, which set the box around its content
 | Prop | Value |
 | --- | --- |
 | `label` | Required. The Button's text, as plain text that isn't blank. |
-| `href` | Optional. A [link](#links). |
+| `href` | Optional. An [allowed link URL](#links). |
 | `backgroundColor` | Optional. A [color](#colors) that isn't `rgba()`, because a see-through one would come out darker than it should. Defaults to the [Email style](#email-style)'s `buttonBackgroundColor`, or else `#2563eb`. |
 | `color` | Optional. The text's [color](#colors). Defaults to `#ffffff`. |
 | `align` | Optional. `"left"`, `"center"` or `"right"`. Defaults to `"left"`. |
@@ -327,7 +327,7 @@ Every type of Block also takes these props, which set the box around its content
 | Link field | Value |
 | --- | --- |
 | `network` | Required. `"facebook"`, `"instagram"`, `"linkedin"`, `"x"`, `"youtube"`, `"tiktok"`, `"pinterest"`, `"threads"`, `"bluesky"` or `"website"`. |
-| `url` | Optional. A [link](#links). A link without one stays in the list, faded on the canvas, and is left out of the exported HTML. A Social Block none of whose links has one is left out too, as an Image without a `src` is. |
+| `url` | Optional. An [allowed link URL](#links). A link without one stays in the list, faded on the canvas, and is left out of the exported HTML. A Social Block none of whose links has one is left out too, as an Image without a `src` is. |
 
 ```json
 {
@@ -359,7 +359,7 @@ A row of links, such as a website's main pages in a header or footer.
 | Link field | Value |
 | --- | --- |
 | `label` | Optional. The words the link shows, as plain text that isn't blank. |
-| `url` | Optional. A [link](#links). |
+| `url` | Optional. An [allowed link URL](#links). |
 
 A link without a `label` or a `url` stays in the list, faded on the canvas, and is left out of the exported HTML. A Menu none of whose links has both is left out too, as an Image without a `src` is. The links sit on one line and wrap onto the next where they don't fit, as on a phone, without underlines.
 
@@ -383,7 +383,7 @@ A picture that links to a video, since email can't play one. Readers click it to
 
 | Prop | Value |
 | --- | --- |
-| `url` | Optional. The video's [link](#links). |
+| `url` | Optional. The video's [allowed link URL](#links). |
 | `thumbnail` | Optional. The picture's URL, starting with `https:` or `http:`, or a [Merge Tag](#merge-tags), as an [Image](#image)'s `src` is. In the editor, a YouTube link fills it in from YouTube's own thumbnail for the video, which someone can replace. |
 | `alt` | Optional. What the picture shows. A screen reader says it for the link to the video, and it shows if images are off. Without it, the exported picture's link falls back to `label` (or `"Watch the video"`). |
 | `play` | Optional. How the email shows it's a video: `"below"`, a line under the picture with a play mark and `label`; `"on"`, a play button on the picture, which is `playThumbnail`; or `"none"`, the picture alone. Defaults to `"below"`. |
@@ -391,7 +391,7 @@ A picture that links to a video, since email can't play one. Readers click it to
 | `label` | Optional. The line's words, as plain text that isn't blank. Defaults to `"Watch the video"`. |
 | `color` | Optional. The line's [color](#colors). Defaults to the [Email style](#email-style)'s `linkColor`, or else its `textColor`, or else `#000000`. The line's size and font are the Email style's text size and body font. |
 
-A Video without both a `url` and a `thumbnail` is left out of the exported HTML, as an Image without a `src` is. The picture fills the Column, and the line sits centred under it. The play mark is a ▶ in a circle of the line's color, which Outlook on Windows draws square. A button laid over the picture would need CSS that Outlook.com and Yahoo Mail drop, so a play button on the picture is drawn into a copy of it instead.
+A Video without both a `url` and a `thumbnail` is left out of the exported HTML, as an Image without a `src` is. The picture fills the Column, and the line sits centered under it. The play mark is a ▶ in a circle of the line's color, which Outlook on Windows draws square. A button laid over the picture would need CSS that Outlook.com and Yahoo Mail drop, so a play button on the picture is drawn into a copy of it instead.
 
 ```json
 {
@@ -509,7 +509,7 @@ Text and Heading Blocks store their text as a limited form of [ProseMirror](http
 - A `text` item has `text`, which can't be empty, and optional `marks`.
 - A `hardBreak` is a line break inside a paragraph. It can have `marks` too.
 - A `mergeTag` is a [Merge Tag](#merge-tags-in-text), with its name in `attrs.name`. It can have `marks` too.
-- The marks are `bold`, `italic`, `underline` and `link`. A link mark has `attrs.href`, which is a [link](#links). A piece of text can't have the same mark twice.
+- The marks are `bold`, `italic`, `underline` and `link`. A link mark has `attrs.href`, which is an [allowed link URL](#links). A piece of text can't have the same mark twice.
 
 Nothing else is accepted, such as headings inside text, colors or other marks.
 

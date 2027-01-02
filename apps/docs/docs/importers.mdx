@@ -122,6 +122,6 @@ npx @mailquilt/editor-cli import newsletter.html --no-html-fallback -o newslette
 | `-o, --out <file>` | Write the imported Format `v7` JSON to a file instead of stdout. |
 | `--no-html-fallback` | Downgrade unrecognized HTML widgets to plain text instead of `html` Blocks. |
 | `--language <code>` | Default BCP 47 language code if the source specifies none. |
-| `--json` | Emit machine-readable JSON (`{ format, warnings, document }`, or `{ format, out, warnings }` with `-o`). |
+| `--json` | Emit machine-readable JSON (`{ ok: true, format, warnings, document }`, or `{ ok: true, format, warnings, out }` with `-o`). |
 
 Warnings are printed to `stderr` so `stdout` stays valid JSON when piping.

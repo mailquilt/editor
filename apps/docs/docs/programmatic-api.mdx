@@ -99,7 +99,7 @@ editor.setPreset("simple"); // switches preset (ignored if disallowed by `preset
 
 editor.openRows(); // opens the Rows drawer (or phone Rows sheet)
 editor.closeRows(); // closes the Rows drawer (or active phone sheet)
-editor.openInspector(); // opens the Inspector drawer in Simple mode (or phone sheet)
+editor.openInspector(); // opens the Inspector drawer in the Simple preset (or phone sheet)
 editor.openAddPanel(); // opens the Add panel (or phone Add sheet)
 editor.closeAddPanel(); // closes the Add panel
 editor.openAi(); // opens the floating AI command bar (when `ai` is set)
@@ -114,7 +114,7 @@ Imperative methods (`apply`, `applyAll`, `applyHtml`, `applyRemote`, `undo`, `re
 
 ## Control and read selection (`select()`, `getSelection()`)
 
-Programmatically focus any Block, Column, or Row — or clear selection to show email-level settings in the Right Inspector:
+Programmatically focus any Block, Column, or Row — or clear selection to show email-level settings in the Inspector:
 
 ```ts
 import type { SelectionTarget } from "@mailquilt/editor";

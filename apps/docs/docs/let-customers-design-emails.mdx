@@ -34,7 +34,7 @@ Save the JSON from the editor's change event, keyed however your app keys a cust
 
 ## Give customers somewhere to start
 
-You can start with the optional [`@mailquilt/templates`](./templates) package — 24 MIT-licensed Starter emails and 20 Saved Rows with brand hydration and zero runtime dependencies — or build your own to match your product. To build your own, design each email in the [Playground](/playground) or a [Shell](./shell) and keep what Export JSON gives you. When a customer creates an email, pass your Starter emails as [`starterEmails`](./api#starter-emails) and an email with no Rows as `value` (`{ ...createEmail(), rows: [] }`), and a start screen lets them pick one or start blank. To skip the choice, pass one Starter email as `value` instead.
+You can start with the optional [`@mailquilt/templates`](./templates) package — 24 MIT-licensed Starter emails and 20 Saved Rows with brand hydration and zero runtime dependencies — or build your own to match your product. To build your own, design each email in the [Playground](/playground) or a [Shell](./shell) and keep what Export JSON gives you. When a customer creates an email, pass your Starter emails as [`starterEmails`](./api#starter-emails) and an empty email (`createEmail({ empty: true })`) as `value`, and a start screen lets them pick one or start blank. To skip the choice, pass one Starter email as `value` instead.
 
 The parts your customers reuse, such as a branded footer, can be [Saved Rows](./api#saved-rows) — either from `@mailquilt/templates` or saved directly from the editor via `saveRow`.
 
@@ -62,6 +62,6 @@ Keep the JSON as the email, and make the HTML when you send, with `renderEmail()
 ## Before you offer it to customers
 
 - **The editor has {{block-count}} Blocks:** {{block-names}}, in Rows of one to {{most-columns}} Columns.
-- **All 7 packages are at `1.0.0`** and follow semantic versioning. Saved emails are brought up to date when they load.
+- **All 7 packages are at `{{editor-version}}`** and follow semantic versioning. Saved emails are brought up to date when they load.
 - **Classic Outlook for Windows shows the HTML with a few limits,** such as black-and-white emoji. [Tested email clients](./email-clients) lists every client it was checked in.
 - **One person builds Mailquilt,** in the open. [Why it exists](/why) explains the project's scope and principles.

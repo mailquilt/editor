@@ -74,7 +74,7 @@ try {
 ## Subpath exports & capabilities
 
 - **`@mailquilt/editor`** — Registers `<mailquilt-editor>` and `<mailquilt-shell>`, exports `MailquiltEditor`, `MailquiltShell`, `STRINGS`, core document helpers (`createEmail`, `createHtmlEmail`, `loadDocument`, `loadBlocksDocument`, `loadHtmlDocument`, `isBlocksDocument`, `isHtmlDocument`, `richText`, `headingText`, `defineCustomBlock`, `countdownBlock`, `BUILTIN_CUSTOM_BLOCKS`), and all TypeScript types.
-- **`@mailquilt/editor/locales` & `@mailquilt/editor/locales/<code>`** — 8 built-in UI locales (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`) plus `getLocale(tag)`, tree-shakable and Node/SSR-safe.
+- **`@mailquilt/editor/locales` & `@mailquilt/editor/locales/<code>`** — 8 built-in UI locales (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`) plus `getLocale(tag)`, tree-shakeable and Node/SSR-safe.
 - **`@mailquilt/editor/strings`** — `STRINGS` default English dictionary and `MailquiltStrings` / `PluralStringId` types (Node/SSR-safe).
 - **`@mailquilt/editor/prosemirror`** — Turnkey, zero-Lit, Node/SSR-safe ProseMirror rich-text kit (`createRichTextSession`, `createTextSchema`, `cleanRichTextJson`, `createRichTextCommands`, `mergeTagsFromText`, `mergeTagPicker`, `pickerOf`, `pickMergeTag`, `pastedContent`, `reconcileTextContent`, `LIST_FORMATTING`) for custom editors without loading `<mailquilt-editor>`.
 - **`@mailquilt/editor/react`, `@mailquilt/editor/vue` & `@mailquilt/editor/svelte`** — TypeScript template/JSX augmentations for `<mailquilt-editor>` and `<mailquilt-shell>` properties and `mq-*` events.
@@ -87,7 +87,7 @@ try {
 - **Add `mq-error` before setting `value`:** `mq-error` fires in a microtask immediately after `value` is refused; attach listeners synchronously before or alongside setting `value` (not in a later async or effect turn), or initial load refusals are missed.
 - **Never set `value` from stale server responses:** Echoing back the exact document from `mq-change` is safe (`isSameDocument()` ignores it), but setting an older snapshot resets undo history and overwrites newer typing. Use `apply()` for live programmatic edits.
 - **Give `<mailquilt-editor>` room to grow:** `<mailquilt-editor>` is at least 600 px tall and grows with the email; don't clip it inside a small fixed-height container (use `<mailquilt-shell>` for fixed-height panels). Below 640 px wide it switches to its WCAG 2.2 AA phone layout.
-- **Content Security Policy:** Check Mode previews require `style-src 'unsafe-inline'` (emails rely on inline styles); the canvas and `exportHtml()` work without it. See [Content Security Policy](https://editor.mailquilt.com/docs/api#content-security-policy).
+- **Content Security Policy:** Check Mode and Full HTML mode live previews require `style-src 'unsafe-inline'` (emails rely on inline styles); the Blocks canvas and `exportHtml()` work without it. See [Content Security Policy](https://editor.mailquilt.com/docs/api#content-security-policy).
 
 ## Related packages
 
