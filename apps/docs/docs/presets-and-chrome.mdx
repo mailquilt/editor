@@ -26,7 +26,7 @@ Set `preset` as an HTML attribute or DOM property:
 />
 ```
 
-Because `preset` is an HTML attribute as well as a property, server-rendered `<mailquilt-editor preset="simple">` keeps the preset before the element upgrades, avoiding layout flash. Both presets read and write the exact same `EmailDocument`.
+Because `preset` is an HTML attribute as well as a property, server-rendered `<mailquilt-editor preset="simple">` keeps the preset before the element upgrades, avoiding layout flash. Both presets read and write the exact same `EmailDocument`. If you are comparing distraction-free writing canvases or rich-text email composers, see [Mailquilt vs Maily](/compare/maily) and [Mailquilt vs React Email editor](/compare/react-email-editor).
 
 ### Locking the preset (`presets`)
 
@@ -136,4 +136,4 @@ mailquilt-editor::part(inspector) {
 
 ## Combining presets with custom rules
 
-Because `preset`, `presets`, `chrome`, `hideTopBar`, `readOnly`, `blocks`, `modes`, slots, and CSS parts are orthogonal, you can combine them cleanly — for example, a docked, top-bar-less Simple composer with custom host controls driven via `mq-view-change`. For theming colors, fonts, and dark mode around the workspace, see [Theme the editor](./theme-the-editor).
+Because `preset`, `presets`, `chrome`, `hideTopBar`, `readOnly`, `blocks`, `modes`, slots, and CSS parts are orthogonal, you can combine them cleanly — for example, a docked, top-bar-less Simple composer with custom host controls driven via `mq-view-change`. For theming colors, fonts, and dark mode around the workspace, see [Theme the editor](./theme-the-editor). For width thresholds, height rules, and scrolling containers around `<mailquilt-editor>` and `<mailquilt-shell>`, see [Fit the editor into your page](./design-your-editor-page).

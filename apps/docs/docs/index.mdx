@@ -29,7 +29,7 @@ Add `<mailquilt-editor>` to a page, and the people using your app can design ema
 - Undo and redo every change.
 - Check the exact HTML the email will be sent as, at a desktop's width and a phone's, with a list of what to fix before it's exported, such as an Image with no alt text or a Button with no link.
 
-To try it, open the [Playground](/playground). There's nothing to install.
+To try it, open the [Playground](/playground), browse the 24 MIT Starter emails and 20 Saved Rows in [Templates](/templates), or test an existing Unlayer, Beefree, MJML, or HTML file in the browser-local [converter](/convert). There's nothing to install.
 
 ## How it works
 
@@ -50,6 +50,8 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 - All 7 packages are at `{{editor-version}}`, MIT licensed, and follow semantic versioning. Saved emails record their format version and upgrade automatically when loaded.
 - Exported HTML is compiled by a direct email HTML renderer (no MJML) and checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, dark mode, RTL, and classic Outlook for Windows (which has a few documented limits). See [Tested email clients](./email-clients).
 - `<mailquilt-editor>` and `<mailquilt-shell>` meet WCAG 2.2 AA including 320 px phone Reflow. See [Accessibility statement](./accessibility).
+
+For the thinking behind the architecture and MIT packaging, read [Why Mailquilt](/why). To see how Mailquilt Editor compares with Unlayer, Beefree, Stripo, GrapesJS, and other editors, see [Compare](/compare).
 
 ## Where to go next
 

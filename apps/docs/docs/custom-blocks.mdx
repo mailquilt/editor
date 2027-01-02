@@ -240,7 +240,7 @@ export const catalogProductBlock = defineCustomBlock<
 
 Returning `null` or `undefined` from `run()` cancels cleanly without creating an undo entry; throwing an `Error` displays its message inline under the action button. Actions are hidden automatically when `editor.readOnly` is `true`.
 
-To enforce cross-field rules or narrow types beyond what the field controls check, add an optional `validate(props)` hook returning `{ ok: true, value }` or `{ ok: false, reason }`. When you pass `customBlocks` to [`createEditor()`](./change-emails-in-code), Commands that insert or update that Custom Block run `validate()` too and refuse invalid values with `invalidProps`.
+To enforce cross-field rules or narrow types beyond what the field controls check, add an optional `validate(props)` hook returning `{ ok: true, value }` or `{ ok: false, reason }`. When you pass `customBlocks` to [`createEditor()`](./change-emails-in-code), Commands that insert or update that Custom Block run `validate()` too and refuse invalid values with `invalidProps`. To insert or update Custom Blocks on a live editor instance without resetting undo history, use `editor.apply()` from the [Programmatic editor API](./programmatic-api).
 
 ## Dynamic preview on the canvas
 
@@ -296,3 +296,5 @@ Mailquilt includes `countdownBlock` (also exported in `BUILTIN_CUSTOM_BLOCKS`), 
 ## AI discovery
 
 When you pass the same `customBlocks` array to `createAiClient(adapter, { customBlocks })` from `@mailquilt/ai`, it includes your Custom Blocks' `type`, `label`, `description`, `defaults`, and `fields` in its schemas and prompts automatically — so AI drafting and visual canvas diffs can insert and edit your Custom Blocks without extra wiring. See [AI assistant](./ai-assistant).
+
+If you are comparing custom-block models across embeddable email editors, see [Mailquilt vs Templatical](/compare/templatical) and [Mailquilt vs GrapesJS](/compare/grapesjs).
