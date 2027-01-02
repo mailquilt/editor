@@ -1,0 +1,22 @@
+---
+title: "v0.10.0 — Full HTML Mode & Importers"
+description: "Mailquilt 0.10.0 introduces Format v7 HtmlDocument, opt-in Full HTML mode, and @mailquilt/importers for Unlayer, Beefree, MJML, and HTML."
+type: changelog
+date: 2026-12-13T12:29:47Z
+changelog:
+  version: "0.10.0"
+  category: Minor
+---
+
+Version `0.10.0` introduces Document Format `v7`, opt-in Full HTML authoring, and the `@mailquilt/importers` package for migrating existing email libraries into Mailquilt JSON.
+
+## Highlights
+
+- **Document Format `v7` (`EmailDocument`):** Added `HtmlDocument` (`kind: "html"`) alongside `BlocksDocument` (`kind: "blocks"`) in a unified `EmailDocument` union validated by `/schema/v7.json`. Existing Format `v6` documents upgrade losslessly on load.
+- **Opt-in Full HTML mode (`allowHtmlMode`):** Off by default (`false`) with zero extra UI when unset. When enabled, opens a split HTML code and sandboxed live preview workspace (`Desktop` / `Phone`, `Light` / `Darken` / `Invert`), a Gmail 102 KB byte gauge, Check support, and lossless `previousBlocks` revert when switching between Blocks and HTML.
+- **New `@mailquilt/importers` package:** Converts Unlayer JSON, Beefree JSON, Mailjet Markup Language (MJML), and email HTML into Format `v7` `BlocksDocument` with conversion warnings and optional HTML fallback.
+- **Breaking type change:** `value` and `mq-change` accept and emit `EmailDocument` (`BlocksDocument | HtmlDocument`); narrow with `isBlocksDocument()` or `isHtmlDocument()` before reading `doc.rows`.
+
+## Related docs
+
+Read [Full HTML mode](/docs/html-mode), [Importers](/docs/importers), [Document format](/docs/document-format), try the browser-local [Converter](/convert), or return to [all releases](/changelog).

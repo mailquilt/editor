@@ -1,0 +1,22 @@
+---
+title: "v0.7.0 — Custom, Table & HTML Blocks"
+description: "Mailquilt 0.7.0 introduces Format v5 with defineCustomBlock(), Table and HTML Blocks, Row and Column background images, and custom plain text."
+type: changelog
+date: 2026-12-07T16:33:29Z
+changelog:
+  version: "0.7.0"
+  category: Minor
+---
+
+Version `0.7.0` introduces Document Format `v5` with lossless `v1`–`v4` migration, declarative Custom Blocks, and expanded layout and plain-text controls.
+
+## Highlights
+
+- **Declarative Custom Blocks (`defineCustomBlock()`):** Added the `custom` Block type for host-defined Blocks plus the built-in `countdownBlock`, backed by host `customBlocks` registration and `validate()` hooks.
+- **Table and HTML Blocks:** Added the `table` Block for structured tabular data (invoices, receipts, comparisons) and the opt-in `html` Block (`allowHtmlBlock`, off by default), protected by a zero-dependency `sanitizeEmailHtml()` sanitizer that strips unsafe tags, event handlers, and CSS while preserving Merge Tags and Outlook conditionals.
+- **Row and Column background images:** Added `backgroundImage` on Rows and Columns, exported with standard CSS alongside Outlook Vector Markup Language (VML) (`v:rect` / `v:fill`) fallbacks.
+- **Mobile stacking and custom plain text:** Added Row `reverseOnPhone`, expanded Phone values (`align`, Spacer `height`, Video and Table `fontSize`), Image `align`, and optional `settings.plainText` for custom plain-text bodies.
+
+## Related docs
+
+Read [Custom Blocks](/docs/custom-blocks), [Document format](/docs/document-format), and [API reference](/docs/api), or return to [all releases](/changelog).
