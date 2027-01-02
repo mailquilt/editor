@@ -1,8 +1,8 @@
 {
   "skills": {
     "audit-receipts": {
-      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
-      "computedHash": "d0bb20f41397b1b84bc4ed40705e1546e2b51e1fac2ffddd3e2f2ecf9c21194a",
+      "commit": "08484e45e519fc6c15b13d2ef58a93217f5b63da",
+      "computedHash": "ad6e51312fa007408864d1c51ab9c3b7dfbf98f3a601552146125947a2019ded",
       "skillPath": "skills/audit-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
@@ -15,8 +15,8 @@
       "sourceType": "github"
     },
     "frontend-receipts": {
-      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
-      "computedHash": "5be6f64261b8dd8f1b77c125fc451b8924bb8b4401f44a12cbab3f0b6ab2c072",
+      "commit": "08484e45e519fc6c15b13d2ef58a93217f5b63da",
+      "computedHash": "8c70c5a82868f0d042df8c62ab2fd275ff899abe4b66bfe35dadc536b415dc9e",
       "skillPath": "skills/frontend-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
@@ -36,8 +36,8 @@
       "sourceType": "github"
     },
     "implement": {
-      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
-      "computedHash": "1404da6071a7fbce0cc37fcb035339f9181bb421d9c5751c3d59259389e21558",
+      "commit": "0e33f2a861af32d7811f77f3ba76fdbd6726e003",
+      "computedHash": "ff7b415fd0ea2d5d442fe9b981daa409a576d3d6b48559453a5f20454532d48f",
       "skillPath": "skills/engineering/implement/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
@@ -57,22 +57,22 @@
       "sourceType": "github"
     },
     "positioning-receipts": {
-      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
-      "computedHash": "6afe5cd3924d520a5d71038849dcd76071e427c793037a0aa2e84cbb83d23fab",
+      "commit": "08484e45e519fc6c15b13d2ef58a93217f5b63da",
+      "computedHash": "f6543464cce6caa198e9661460c505bbf9046d1fe28cc8f5fbd33adff257a803",
       "skillPath": "skills/positioning-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
     },
     "review-receipts": {
-      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
-      "computedHash": "bf27998aa3be668d245f70f0012504c308e2627e7d28659156811774e7204f09",
+      "commit": "08484e45e519fc6c15b13d2ef58a93217f5b63da",
+      "computedHash": "83659d9c00d6f86be1836f15a34aad60ef807e7626f3d12c3e082eb07f556b7a",
       "skillPath": "skills/review-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
     },
     "seo-receipts": {
-      "commit": "10128b3ac9c2c5e25911b7e0a74665ede912326e",
-      "computedHash": "12dfbda17f13219d84adb55e608628af6d409f73495df15533b6e19195235afc",
+      "commit": "08484e45e519fc6c15b13d2ef58a93217f5b63da",
+      "computedHash": "8aa074eaf34a6ff3284ae9e3b990676d33d8cbdf543966120c006ffc378d5ffd",
       "skillPath": "skills/seo-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
@@ -127,8 +127,8 @@
       "sourceType": "github"
     },
     "writing-receipts": {
-      "commit": "10128b3ac9c2c5e25911b7e0a74665ede912326e",
-      "computedHash": "7dc61e2c375862af8fcf9bb4e3725dc11a65a56cb307a9ab75fd42614738b6a6",
+      "commit": "08484e45e519fc6c15b13d2ef58a93217f5b63da",
+      "computedHash": "4f7b0f10786a5b3ba6122fc4ee3bb2fc21a07bb4c4875bc4d52f651e78796e92",
       "skillPath": "skills/writing-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
