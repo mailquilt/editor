@@ -575,4 +575,26 @@ describe(htmlToPlainText, () => {
     expect(htmlToPlainText(nested, { maxDepth: -3 })).toBe("Visible");
     expect(htmlToPlainText(nested, { maxDepth: Number.NaN })).toBe("Visible");
   });
+
+  it("preserves UTF-16 slice alignment when Turkish İ precedes style blocks, preheaders, and anchors", () => {
+    const html = [
+      "<p>İİİ İstanbul</p>",
+      "<style>.secret { display: none; }</style>",
+      '<div data-mq-preheader="true">Hidden preview</div>',
+      '<div style="display:none">Hidden pixel</div>',
+      '<p>Visit <a href="https://example.com/tr">İçerik</a> now.</p>',
+    ].join("");
+
+    expect(htmlToPlainText(html)).toBe(
+      "İİİ İstanbul\nVisit İçerik (https://example.com/tr) now."
+    );
+  });
+
+  it("handles thousands of unclosed anchor tags in linear time", () => {
+    const unclosedAnchors = "<a>".repeat(10_000);
+    const started = performance.now();
+    const result = htmlToPlainText(unclosedAnchors);
+    expect(performance.now() - started).toBeLessThan(200);
+    expect(result).toBe("");
+  });
 });

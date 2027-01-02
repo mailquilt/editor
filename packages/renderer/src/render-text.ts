@@ -218,43 +218,115 @@ const decodePlainTextEntities = (text: string) =>
     }
   );
 
-const SANITIZED_ANCHOR = /<a\b(?<attrs>[^>]*)>(?<inner>[\s\S]*?)<\/a>/giu;
 const SANITIZED_HREF = /(?:^|\s)href="(?<href>[^"]+)"/iu;
 
-const formatSanitizedAnchors = (sanitizedHtml: string): string =>
-  sanitizedHtml.replaceAll(SANITIZED_ANCHOR, (_match, ...args) => {
-    const { attrs, inner } = args.at(-1) as { attrs: string; inner: string };
-    const hrefMatch = SANITIZED_HREF.exec(attrs);
-    const rawHref = hrefMatch?.groups?.href;
-    if (!rawHref) {
-      return inner;
-    }
-    const decodedHref = decodePlainTextEntities(rawHref).trim();
-    if (!decodedHref) {
-      return inner;
-    }
-    const visibleLabel = decodePlainTextEntities(
-      inner.replaceAll(/<[^>]+>/gu, "")
-    )
-      .replaceAll(/\s+/gu, " ")
-      .trim();
-    if (visibleLabel === "") {
-      return rawHref;
-    }
-    if (
-      decodedHref === visibleLabel ||
-      decodedHref === `mailto:${visibleLabel}`
-    ) {
-      return inner;
-    }
-    return `${inner} (${rawHref})`;
-  });
+/**
+ * Lowercases ASCII letters `A`–`Z` without changing UTF-16 code unit length
+ * (unlike `toLowerCase()`, which expands characters such as Turkish `İ`).
+ */
+export const asciiLowerCase = (value: string): string =>
+  value.replaceAll(/[A-Z]/gu, (ch) => ch.toLowerCase());
 
-const isHtmlWhitespace = (ch: string | undefined): boolean =>
+export const isHtmlWhitespace = (ch: string | undefined): boolean =>
   ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f";
 
-const isTagNameBoundary = (ch: string | undefined): boolean =>
+export const isTagNameBoundary = (ch: string | undefined): boolean =>
   ch === undefined || isHtmlWhitespace(ch) || ch === ">" || ch === "/";
+
+/**
+ * Extracts the inner HTML of the first matched `<body>...</body>` element in
+ * linear time, or returns `undefined` when no closed `<body>` element exists.
+ */
+export const extractBodyInnerHtml = (html: string): string | undefined => {
+  const lower = asciiLowerCase(html);
+  let search = 0;
+
+  while (search < lower.length) {
+    const openStart = lower.indexOf("<body", search);
+    if (openStart === -1) {
+      return undefined;
+    }
+    if (!isTagNameBoundary(lower[openStart + 5])) {
+      search = openStart + 5;
+      continue;
+    }
+    const openGt = lower.indexOf(">", openStart + 5);
+    if (openGt === -1) {
+      return undefined;
+    }
+    const closeStart = lower.indexOf("</body>", openGt + 1);
+    if (closeStart === -1) {
+      return undefined;
+    }
+    return html.slice(openGt + 1, closeStart);
+  }
+  return undefined;
+};
+
+const formatAnchorInner = (attrs: string, inner: string): string => {
+  const hrefMatch = SANITIZED_HREF.exec(attrs);
+  const rawHref = hrefMatch?.groups?.href;
+  if (!rawHref) {
+    return inner;
+  }
+  const decodedHref = decodePlainTextEntities(rawHref).trim();
+  if (!decodedHref) {
+    return inner;
+  }
+  const visibleLabel = decodePlainTextEntities(
+    inner.replaceAll(/<[^>]+>/gu, "")
+  )
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+  if (visibleLabel === "") {
+    return rawHref;
+  }
+  if (
+    decodedHref === visibleLabel ||
+    decodedHref === `mailto:${visibleLabel}`
+  ) {
+    return inner;
+  }
+  return `${inner} (${rawHref})`;
+};
+
+const formatSanitizedAnchors = (sanitizedHtml: string): string => {
+  const lower = asciiLowerCase(sanitizedHtml);
+  if (!lower.includes("<a")) {
+    return sanitizedHtml;
+  }
+  const chunks: string[] = [];
+  let cursor = 0;
+
+  while (cursor < sanitizedHtml.length) {
+    const openStart = lower.indexOf("<a", cursor);
+    if (openStart === -1) {
+      chunks.push(sanitizedHtml.slice(cursor));
+      break;
+    }
+    if (!isTagNameBoundary(lower[openStart + 2])) {
+      chunks.push(sanitizedHtml.slice(cursor, openStart + 2));
+      cursor = openStart + 2;
+      continue;
+    }
+    const openGt = lower.indexOf(">", openStart + 2);
+    if (openGt === -1) {
+      chunks.push(sanitizedHtml.slice(cursor));
+      break;
+    }
+    const closeStart = lower.indexOf("</a>", openGt + 1);
+    if (closeStart === -1) {
+      chunks.push(sanitizedHtml.slice(cursor));
+      break;
+    }
+    chunks.push(sanitizedHtml.slice(cursor, openStart));
+    const attrs = sanitizedHtml.slice(openStart + 2, openGt);
+    const inner = sanitizedHtml.slice(openGt + 1, closeStart);
+    chunks.push(formatAnchorInner(attrs, inner));
+    cursor = closeStart + 4;
+  }
+  return chunks.join("");
+};
 
 /** Options for `htmlToPlainText`. */
 export interface HtmlToPlainTextOptions {
@@ -274,7 +346,7 @@ const resolveMaxDepth = (maxDepth: number | undefined): number =>
     ? Math.floor(maxDepth)
     : DEFAULT_HTML_MAX_DEPTH;
 
-const hasStyleDisplayNone = (styleValue: string): boolean => {
+export const hasStyleDisplayNone = (styleValue: string): boolean => {
   let start = 0;
   while (start < styleValue.length) {
     const semi = styleValue.indexOf(";", start);
@@ -299,7 +371,7 @@ const hasStyleDisplayNone = (styleValue: string): boolean => {
   return false;
 };
 
-const skipHtmlWhitespace = (input: string, start: number): number => {
+export const skipHtmlWhitespace = (input: string, start: number): number => {
   let index = start;
   while (index < input.length && isHtmlWhitespace(input[index])) {
     index += 1;
@@ -307,7 +379,7 @@ const skipHtmlWhitespace = (input: string, start: number): number => {
   return index;
 };
 
-const readHtmlAttributeValue = (
+export const readHtmlAttributeValue = (
   lower: string,
   start: number
 ): { readonly nextIndex: number; readonly value: string } | null => {
@@ -476,7 +548,7 @@ const findMatchingHiddenClose = (
 };
 
 const stripPreheaderDivs = (rawHtml: string, maxDepth: number): string => {
-  const lower = rawHtml.toLowerCase();
+  const lower = asciiLowerCase(rawHtml);
   if (
     !lower.includes("data-mq-preheader") &&
     !lower.includes("data-mailquilt-preheader") &&
@@ -517,11 +589,20 @@ const stripPreheaderDivs = (rawHtml: string, maxDepth: number): string => {
   return chunks.join("");
 };
 
+/**
+ * Strips hidden preheader and `display:none` `<div>`/`<span>` containers with
+ * bounded nesting depth. Internal helper shared with `check-deliverability.ts`.
+ */
+export const stripHiddenPreheaderHtml = (
+  rawHtml: string,
+  maxDepth?: number
+): string => stripPreheaderDivs(rawHtml, resolveMaxDepth(maxDepth));
+
 const stripRawTextElements = (
   rawHtml: string,
   tagName: "head" | "script" | "style"
 ): string => {
-  const lower = rawHtml.toLowerCase();
+  const lower = asciiLowerCase(rawHtml);
   const openPrefix = `<${tagName}`;
   if (!lower.includes(openPrefix)) {
     return rawHtml;

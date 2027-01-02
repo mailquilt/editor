@@ -4,7 +4,16 @@ import { isHiddenOn, menuLinks, MERGE_TAG } from "@mailquilt/core/internal";
 import type { ExtractedLinkLocation } from "./check-brand.js";
 import type { Problem } from "./check-email.js";
 import { parseHttpUrl, stripNonRenderedHtmlElements } from "./check-links.js";
-import { htmlToPlainText } from "./render-text.js";
+import {
+  asciiLowerCase,
+  extractBodyInnerHtml,
+  hasStyleDisplayNone,
+  htmlToPlainText,
+  isHtmlWhitespace,
+  readHtmlAttributeValue,
+  skipHtmlWhitespace,
+  stripHiddenPreheaderHtml,
+} from "./render-text.js";
 
 /** Options controlling opt-in deliverability advisories in `checkEmail()`. */
 export interface DeliverabilityCheckOptions {
@@ -149,6 +158,67 @@ const blockVisibleCopy = (block: Block): string => {
   }
 };
 
+const readAttrNameEnd = (lower: string, start: number): number => {
+  let index = start;
+  while (
+    index < lower.length &&
+    !isHtmlWhitespace(lower[index]) &&
+    lower[index] !== "=" &&
+    lower[index] !== ">" &&
+    lower[index] !== "/"
+  ) {
+    index += 1;
+  }
+  return index;
+};
+
+const isHiddenImgAttrs = (attrs: string): boolean => {
+  const lower = asciiLowerCase(attrs);
+  let index = 0;
+
+  while (index < lower.length) {
+    index = skipHtmlWhitespace(lower, index);
+    if (index >= lower.length) {
+      return false;
+    }
+    const nameEnd = readAttrNameEnd(lower, index);
+    if (nameEnd === index) {
+      index += 1;
+      continue;
+    }
+    const attrName = lower.slice(index, nameEnd);
+    index = skipHtmlWhitespace(lower, nameEnd);
+    if (lower[index] !== "=") {
+      continue;
+    }
+    const parsed = readHtmlAttributeValue(
+      lower,
+      skipHtmlWhitespace(lower, index + 1)
+    );
+    if (!parsed) {
+      return false;
+    }
+    if (attrName === "style" && hasStyleDisplayNone(parsed.value)) {
+      return true;
+    }
+    index = parsed.nextIndex;
+  }
+  return false;
+};
+
+const stripNonVisibleHtml = (rawHtml: string): string =>
+  stripHiddenPreheaderHtml(stripNonRenderedHtmlElements(rawHtml));
+
+const countVisibleHtmlImages = (cleanedHtml: string): number => {
+  let images = 0;
+  for (const match of cleanedHtml.matchAll(/<img\b(?<attrs>[^>]*)>/giu)) {
+    if (!isHiddenImgAttrs(match.groups?.attrs ?? "")) {
+      images += 1;
+    }
+  }
+  return images;
+};
+
 const countDocumentImagesAndWords = (
   document: BlocksDocument
 ): { readonly images: number; readonly words: number } => {
@@ -166,10 +236,8 @@ const countDocumentImagesAndWords = (
         if (block.type === "image" && block.props.src !== undefined) {
           images += 1;
         } else if (block.type === "html") {
-          const cleaned = stripNonRenderedHtmlElements(block.props.html);
-          for (const _match of cleaned.matchAll(/<img\b[^>]*>/giu)) {
-            images += 1;
-          }
+          const cleaned = stripNonVisibleHtml(block.props.html);
+          images += countVisibleHtmlImages(cleaned);
           copyParts.push(blockVisibleCopy(block));
         } else {
           const copy = blockVisibleCopy(block);
@@ -186,11 +254,8 @@ const countDocumentImagesAndWords = (
 const countHtmlImagesAndWords = (
   renderedHtml: string
 ): { readonly images: number; readonly words: number } => {
-  const cleaned = stripNonRenderedHtmlElements(renderedHtml);
-  let images = 0;
-  for (const _match of cleaned.matchAll(/<img\b[^>]*>/giu)) {
-    images += 1;
-  }
+  const cleaned = stripNonVisibleHtml(renderedHtml);
+  const images = countVisibleHtmlImages(cleaned);
   const withoutImages = cleaned.replaceAll(/<img\b[^>]*>/giu, " ");
   const text = htmlToPlainText(withoutImages, { includeLinks: false });
   return { images, words: countWords(text) };
@@ -209,7 +274,7 @@ const isImageHeavy = (
     Number.isFinite(maxImageRatio) &&
     maxImageRatio > 0
   ) {
-    return images / Math.max(words, 1) > maxImageRatio;
+    return words === 0 || images / words > maxImageRatio;
   }
   return (
     words < DEFAULT_MIN_WORDS_WITH_IMAGES ||
@@ -234,7 +299,8 @@ const advisory = (
 
 const collectLinkAdvisories = (
   links: readonly ExtractedLinkLocation[],
-  options: DeliverabilityCheckOptions
+  options: DeliverabilityCheckOptions,
+  reportedShorteners?: ReadonlySet<string>
 ): Problem[] => {
   const problems: Problem[] = [];
   const shorteners = buildShortenerList(options.urlShortenerHosts);
@@ -256,7 +322,7 @@ const collectLinkAdvisories = (
     const shortener = matchShortenerHost(parsed.hostname, shorteners);
     if (shortener !== undefined) {
       const key = `${entry.blockId ?? ""}:${entry.field}:${shortener}`;
-      if (!seenShorteners.has(key)) {
+      if (!seenShorteners.has(key) && !reportedShorteners?.has(key)) {
         seenShorteners.add(key);
         problems.push(
           advisory(
@@ -347,7 +413,7 @@ const summarizeRowOpener = (
           summary.hasTextOrHeading = true;
         }
       } else if (block.type === "html") {
-        const cleaned = stripNonRenderedHtmlElements(block.props.html);
+        const cleaned = stripNonVisibleHtml(block.props.html);
         if (hasHtmlImageOnlyOpener(cleaned)) {
           summary.firstImage ??= { blockId: block.id, columnId: column.id };
         } else if (
@@ -394,17 +460,16 @@ const findDocumentImageOnlyOpener = (
 };
 
 const hasHtmlImageOnlyOpener = (cleanedHtml: string): boolean => {
-  const bodyMatch = /<body\b[^>]*>(?<body>[\s\S]*?)<\/body>/iu.exec(
-    cleanedHtml
-  );
-  const body = bodyMatch?.groups?.body ?? cleanedHtml;
-  const imgMatch = /<img\b[^>]*>/iu.exec(body);
-  if (!imgMatch) {
-    return false;
+  const body = extractBodyInnerHtml(cleanedHtml) ?? cleanedHtml;
+  for (const match of body.matchAll(/<img\b(?<attrs>[^>]*)>/giu)) {
+    if (isHiddenImgAttrs(match.groups?.attrs ?? "")) {
+      continue;
+    }
+    const beforeImg = body.slice(0, match.index);
+    const textBefore = htmlToPlainText(beforeImg, { includeLinks: false });
+    return textBefore.trim() === "";
   }
-  const beforeImg = body.slice(0, imgMatch.index);
-  const textBefore = htmlToPlainText(beforeImg, { includeLinks: false });
-  return textBefore.trim() === "";
+  return false;
 };
 
 const collectSubjectAdvisories = (subject: string | undefined): Problem[] => {
@@ -459,10 +524,15 @@ export const collectDeliverabilityProblems = (
   context: {
     readonly links: readonly ExtractedLinkLocation[];
     readonly plainText: string;
+    readonly reportedShorteners?: ReadonlySet<string> | undefined;
     readonly subject?: string | undefined;
   }
 ): Problem[] => {
-  const problems = collectLinkAdvisories(context.links, options);
+  const problems = collectLinkAdvisories(
+    context.links,
+    options,
+    context.reportedShorteners
+  );
 
   if (hasViewInBrowserOpener(context.plainText)) {
     problems.push(
@@ -505,10 +575,15 @@ export const collectHtmlDeliverabilityProblems = (
   options: DeliverabilityCheckOptions,
   context: {
     readonly links: readonly ExtractedLinkLocation[];
+    readonly reportedShorteners?: ReadonlySet<string> | undefined;
     readonly subject?: string | undefined;
   }
 ): Problem[] => {
-  const problems = collectLinkAdvisories(context.links, options);
+  const problems = collectLinkAdvisories(
+    context.links,
+    options,
+    context.reportedShorteners
+  );
   const plainText = htmlToPlainText(renderedHtml, { includeLinks: false });
 
   if (hasViewInBrowserOpener(plainText)) {
@@ -520,9 +595,7 @@ export const collectHtmlDeliverabilityProblems = (
         { field: "html" }
       )
     );
-  } else if (
-    hasHtmlImageOnlyOpener(stripNonRenderedHtmlElements(renderedHtml))
-  ) {
+  } else if (hasHtmlImageOnlyOpener(stripNonVisibleHtml(renderedHtml))) {
     problems.push(
       advisory(
         "deliverability-apple-intelligence-opener",

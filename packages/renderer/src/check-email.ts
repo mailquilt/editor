@@ -78,7 +78,11 @@ import type { RenderEmailOptions } from "./compile-html.js";
 import { prepareDynamicDocument } from "./dynamic-render.js";
 import { GMAIL_CLIP_BYTES, utf8Bytes } from "./gmail-size.js";
 import { renderLoadedDocument } from "./render-email.js";
-import { htmlToPlainText, renderText } from "./render-text.js";
+import {
+  extractBodyInnerHtml,
+  htmlToPlainText,
+  renderText,
+} from "./render-text.js";
 import { drawnPieces } from "./text-to-html.js";
 
 export type { BrandCheckOptions, BrandColor } from "./check-brand.js";
@@ -1452,8 +1456,8 @@ const checkStyleSizeProblem = (
     });
   }
   if (checkBodyStyles) {
-    const bodyMatch = /<body\b[^>]*>(?<body>[\s\S]*?)<\/body>/iu.exec(cleaned);
-    if (bodyMatch && /<style\b/iu.test(bodyMatch.groups?.body ?? "")) {
+    const body = extractBodyInnerHtml(cleaned);
+    if (body !== undefined && /<style\b/iu.test(body)) {
       problems.push({
         code: "style-too-large",
         field: "html",
@@ -1965,6 +1969,30 @@ const resolveDeliverabilityOptions = (
   return typeof deliverability === "object" ? deliverability : undefined;
 };
 
+const SHORTENER_KEY_HOST = /“(?<host>[^”]+)”/u;
+
+const reportedCompatibilityShorteners = (
+  problems: readonly Problem[],
+  disabledChecks: readonly ProblemCode[] | undefined
+): ReadonlySet<string> => {
+  if (disabledChecks?.includes("client-compatibility")) {
+    return new Set();
+  }
+  const keys = new Set<string>();
+  for (const problem of problems) {
+    if (
+      problem.code === "client-compatibility" &&
+      problem.compatibility?.feature === "url-shortener"
+    ) {
+      const host = SHORTENER_KEY_HOST.exec(problem.message)?.groups?.host;
+      if (host !== undefined) {
+        keys.add(`${problem.blockId ?? ""}:${problem.field ?? ""}:${host}`);
+      }
+    }
+  }
+  return keys;
+};
+
 const collectExtendedProblems = async (
   sourceDocument: BlocksDocument,
   document: BlocksDocument,
@@ -1976,6 +2004,7 @@ const collectExtendedProblems = async (
     | "checkLinks"
     | "compatibility"
     | "deliverability"
+    | "disabledChecks"
     | "rules"
     | "signal"
     | "subject"
@@ -1983,14 +2012,20 @@ const collectExtendedProblems = async (
     readonly checkableLinks: ReturnType<typeof collectCheckableLinks>;
     readonly renderOptions: RenderEmailOptions;
   }
-): Promise<{ builtInProblems: Problem[]; customRuleProblems: Problem[] }> => {
+): Promise<{
+  builtInProblems: Problem[];
+  customRuleProblems: Problem[];
+  deliverabilityProblems: Problem[];
+}> => {
   const builtInProblems: Problem[] = [];
+  const deliverabilityProblems: Problem[] = [];
   const {
     brand,
     checkableLinks,
     checkLinks,
     compatibility,
     deliverability,
+    disabledChecks,
     renderOptions,
     rules,
     signal,
@@ -2037,10 +2072,14 @@ const collectExtendedProblems = async (
         ? {}
         : { sampleValues: renderOptions.sampleValues }),
     });
-    builtInProblems.push(
+    deliverabilityProblems.push(
       ...collectDeliverabilityProblems(document, deliverabilityOptions, {
         links: checkableLinks,
         plainText,
+        reportedShorteners: reportedCompatibilityShorteners(
+          builtInProblems,
+          disabledChecks
+        ),
         subject,
       })
     );
@@ -2061,7 +2100,7 @@ const collectExtendedProblems = async (
           signal
         )
       : [];
-  return { builtInProblems, customRuleProblems };
+  return { builtInProblems, customRuleProblems, deliverabilityProblems };
 };
 
 const translatableBlockField = (block: Block): string => {
@@ -2522,15 +2561,17 @@ const checkHtmlDocument = async (
       )
     );
   }
-  if (deliverabilityOptions !== undefined) {
-    builtInProblems.push(
-      ...collectHtmlDeliverabilityProblems(
-        renderedHtml,
-        deliverabilityOptions,
-        { links: checkableLinks, subject }
-      )
-    );
-  }
+  const deliverabilityProblems =
+    deliverabilityOptions === undefined
+      ? []
+      : collectHtmlDeliverabilityProblems(renderedHtml, deliverabilityOptions, {
+          links: checkableLinks,
+          reportedShorteners: reportedCompatibilityShorteners(
+            builtInProblems,
+            disabledChecks
+          ),
+          subject,
+        });
   if (checkLinks !== undefined) {
     builtInProblems.push(
       ...(await collectBrokenLinkProblems(checkableLinks, checkLinks, signal))
@@ -2549,6 +2590,7 @@ const checkHtmlDocument = async (
       : [];
   return [
     ...filterDisabledProblems(builtInProblems, disabledChecks),
+    ...deliverabilityProblems,
     ...customRuleProblems,
   ];
 };
@@ -2777,29 +2819,31 @@ export const checkEmail = async (
       requireMergeTagFallbacks,
     })
   );
-  const { builtInProblems, customRuleProblems } = await collectExtendedProblems(
-    loaded.document,
-    targetDocument,
-    renderedHtml,
-    customBlocks,
-    {
-      brand,
-      checkableLinks,
-      checkLinks,
-      compatibility,
-      deliverability,
-      renderOptions,
-      rules,
-      signal,
-      subject,
-    }
-  );
+  const { builtInProblems, customRuleProblems, deliverabilityProblems } =
+    await collectExtendedProblems(
+      loaded.document,
+      targetDocument,
+      renderedHtml,
+      customBlocks,
+      {
+        brand,
+        checkableLinks,
+        checkLinks,
+        compatibility,
+        deliverability,
+        disabledChecks,
+        renderOptions,
+        rules,
+        signal,
+        subject,
+      }
+    );
   const filteredBuiltIn = filterDisabledProblems(
     [...problems, ...builtInProblems],
     disabledChecks
   );
   return remapExpandedLoopProblems(
-    [...filteredBuiltIn, ...customRuleProblems],
+    [...filteredBuiltIn, ...deliverabilityProblems, ...customRuleProblems],
     expandedRowSourceIds
   );
 };

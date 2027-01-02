@@ -381,6 +381,138 @@ describe("checkEmail() — extensibility & opt-in deliverability", () => {
         html: "",
       });
       expect(deliverabilityCodes(relaxedRatio)).toStrictEqual([]);
+
+      // Zero words with an image is still image-heavy even when maxImageRatio >= 1.
+      const zeroWords = ready({
+        props: { alt: "Only image", src: "https://acme.example/only.jpg" },
+        type: "image",
+      });
+      const zeroWordProblems = await checkEmail(zeroWords, {
+        deliverability: { maxImageRatio: 1 },
+        html: "",
+      });
+      expect(deliverabilityCodes(zeroWordProblems)).toContain(
+        "deliverability-image-heavy"
+      );
+    });
+
+    it("does not duplicate URL-shortener advisories when compatibility is active and enabled", async () => {
+      const email = ready(
+        textBlock(
+          "This message contains plenty of readable body copy so it is not flagged as image-heavy."
+        ),
+        {
+          props: { href: "https://bit.ly/deal", label: "Offer" },
+          type: "button",
+        }
+      );
+
+      const both = await checkEmail(email, {
+        compatibility: true,
+        deliverability: true,
+        html: "",
+      });
+      const bothShorteners = both.filter(
+        (p) =>
+          p.compatibility?.feature === "url-shortener" ||
+          p.customCode === "deliverability-url-shortener"
+      );
+      expect(bothShorteners).toHaveLength(1);
+      expect(bothShorteners[0]?.code).toBe("client-compatibility");
+
+      const compatOff = await checkEmail(email, {
+        compatibility: false,
+        deliverability: true,
+        html: "",
+      });
+      expect(deliverabilityCodes(compatOff)).toStrictEqual([
+        "deliverability-url-shortener",
+      ]);
+
+      const compatDisabled = await checkEmail(email, {
+        compatibility: true,
+        deliverability: true,
+        disabledChecks: ["client-compatibility"],
+        html: "",
+      });
+      const disabledShorteners = compatDisabled.filter(
+        (p) =>
+          p.compatibility?.feature === "url-shortener" ||
+          p.customCode === "deliverability-url-shortener"
+      );
+      expect(disabledShorteners).toHaveLength(1);
+      expect(disabledShorteners[0]?.customCode).toBe(
+        "deliverability-url-shortener"
+      );
+    });
+
+    it("keeps opt-in deliverability advisories when custom-rule is in disabledChecks", async () => {
+      const email = ready(
+        textBlock(
+          "This message contains plenty of readable body copy so only the shortener link triggers."
+        ),
+        {
+          props: { href: "https://bit.ly/keep", label: "Offer" },
+          type: "button",
+        }
+      );
+      const blockProblems = await checkEmail(email, {
+        deliverability: true,
+        disabledChecks: ["custom-rule"],
+        html: "",
+      });
+      expect(deliverabilityCodes(blockProblems)).toStrictEqual([
+        "deliverability-url-shortener",
+      ]);
+
+      const htmlDoc = createHtmlEmail({
+        html: '<html lang="en"><body><p>Plenty of readable copy here for the newsletter subscribers today.</p><a href="https://bit.ly/keep">Offer</a></body></html>',
+        settings: { language: "en", preheader: "Ready" },
+      });
+      const htmlProblems = await checkEmail(htmlDoc, {
+        deliverability: true,
+        disabledChecks: ["custom-rule"],
+      });
+      expect(deliverabilityCodes(htmlProblems)).toStrictEqual([
+        "deliverability-url-shortener",
+      ]);
+    });
+
+    it("ignores hidden display:none containers and tracking pixels in HTML opener and image-ratio checks", async () => {
+      const bodyCopy =
+        "Quarterly product notes are ready with enough readable words to keep this email balanced and easy to summarize.";
+      const hiddenContainer = createHtmlEmail({
+        html: `<div style="display:none"><img src="https://example.com/pixel.gif" /></div><p>${bodyCopy}</p>`,
+        settings: { language: "en", preheader: "Quarterly notes" },
+      });
+      const containerProblems = await checkEmail(hiddenContainer, {
+        deliverability: true,
+      });
+      expect(deliverabilityCodes(containerProblems)).toStrictEqual([]);
+
+      const hiddenImg = createHtmlEmail({
+        html: `<img style="DISPLAY: NONE !IMPORTANT" src="https://example.com/pixel.gif" /><p>${bodyCopy}</p>`,
+        settings: { language: "en", preheader: "Quarterly notes" },
+      });
+      const imgProblems = await checkEmail(hiddenImg, {
+        deliverability: true,
+      });
+      expect(deliverabilityCodes(imgProblems)).toStrictEqual([]);
+    });
+
+    it("scans repeated unclosed body tags in linear time on HtmlDocuments", async () => {
+      const doc = createHtmlEmail({
+        html: `${"<body>".repeat(15_000)}<img src="https://example.com/hero.jpg" alt="Hero">`,
+        settings: { language: "en", preheader: "Ready" },
+      });
+
+      const started = performance.now();
+      const problems = await checkEmail(doc, { deliverability: true });
+      expect(performance.now() - started).toBeLessThan(200);
+      expect(deliverabilityCodes(problems)).toStrictEqual([
+        "deliverability-apple-intelligence-opener",
+        "deliverability-image-heavy",
+      ]);
     });
 
     it("evaluates subject-line ALL CAPS and excessive punctuation heuristics", async () => {
