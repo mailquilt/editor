@@ -15,9 +15,213 @@ import { importUnlayer } from "./unlayer.js";
 const MJML_TAG_PATTERN =
   /<mjml[\s>]|<mj-body[\s>]|<mj-section[\s>]|<mj-wrapper[\s>]|<mj-hero[\s>]/iu;
 const HTML_TAG_PATTERN =
-  /<!doctype\s+html|<html[\s>]|<body[\s>]|<table[\s>]|<div[\s>]|<p[\s>]|<h[1-6][\s>]|<img[\s>]|<a[\s>]|<section[\s>]|<header[\s>]|<footer[\s>]|<article[\s>]|<ul[\s>]|<ol[\s>]|<span[\s>]|<hr[\s/>]|<blockquote[\s>]/iu;
-const MARKDOWN_SYNTAX_PATTERN =
-  /(?:^#{1,6}[ \t]+\S|^\[\[[^\]]+\]\]\([^)\n]+\)[ \t]*$|^\[?!\[[^\]]*\]\([^)\n]+\)(?:\]\([^)\n]+\))?[ \t]*$|^(?:---+|\*\*\*+|___+)[ \t]*$|^[-*][ \t]+\S|^\d+\.[ \t]+\S|^\|?.+\|.+\n\|?[ \t]*:?-{1,}:?[ \t]*(?:\|[ \t]*:?-{1,}:?[ \t]*)+\|?[ \t]*$|\[[^\]\n]+\]\((?:https?:\/\/|mailto:|tel:|\{\{)[^)\s]+\)|\*\*[^*\n]+\*\*)/imu;
+  /<!doctype\s+html|<html[\s>]|<body[\s>]|<table[\s>]|<div[\s>]|<p[\s>]|<h[1-6][\s>]|<img[\s>]|<a[\s>]|<section[\s>]|<header[\s>]|<footer[\s>]|<article[\s>]|<ul[\s>]|<ol[\s>]|<span[\s>]|<hr[\s/>]|<blockquote[\s>]|<(?:strong|em|b|i|u|br|center|font|main|tr|td|th)[\s/>]/iu;
+const HEADING_LINE_PATTERN = /^#{1,6}[ \t]+\S/u;
+const HR_LINE_PATTERN = /^(?:---+|\*\*\*+|___+)[ \t]*$/u;
+const BULLET_LIST_LINE_PATTERN = /^[-*][ \t]+\S/u;
+const ORDERED_LIST_LINE_PATTERN = /^(?<num>\d+)\.[ \t]+\S/u;
+const TABLE_DELIM_CELL_PATTERN = /^:?-{1,}:?$/u;
+const LINK_SCHEME_PATTERN = /^(?:https?:\/\/|mailto:|tel:|\{\{)/iu;
+
+const findBalancedCloseParen = (line: string, openIndex: number): number => {
+  let depth = 1;
+  for (let i = openIndex + 1; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) {
+        return i;
+      }
+    }
+  }
+  return -1;
+};
+
+const isMarkdownButtonLine = (trimmed: string): boolean => {
+  if (!trimmed.startsWith("[[")) {
+    return false;
+  }
+  const labelEnd = trimmed.indexOf("]](", 2);
+  if (labelEnd <= 2) {
+    return false;
+  }
+  const closeIdx = findBalancedCloseParen(trimmed, labelEnd + 2);
+  return closeIdx === trimmed.length - 1 && closeIdx > labelEnd + 3;
+};
+
+const isMarkdownImageLine = (trimmed: string): boolean => {
+  if (trimmed.startsWith("[![")) {
+    const altEnd = trimmed.indexOf("](", 3);
+    if (altEnd === -1) {
+      return false;
+    }
+    const imgEnd = findBalancedCloseParen(trimmed, altEnd + 1);
+    if (imgEnd === -1 || !trimmed.startsWith("](", imgEnd + 1)) {
+      return false;
+    }
+    const hrefEnd = findBalancedCloseParen(trimmed, imgEnd + 2);
+    return hrefEnd === trimmed.length - 1 && hrefEnd > imgEnd + 3;
+  }
+  if (!trimmed.startsWith("![")) {
+    return false;
+  }
+  const altEnd = trimmed.indexOf("](", 2);
+  if (altEnd === -1) {
+    return false;
+  }
+  const srcEnd = findBalancedCloseParen(trimmed, altEnd + 1);
+  return srcEnd === trimmed.length - 1 && srcEnd > altEnd + 2;
+};
+
+const isMarkdownTableDelimiter = (line: string): boolean => {
+  if (!line.includes("|") || !line.includes("-")) {
+    return false;
+  }
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) {
+    trimmed = trimmed.slice(1);
+  }
+  if (trimmed.endsWith("|")) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  const cells = trimmed.split("|");
+  if (cells.length < 2) {
+    return false;
+  }
+  return cells.every((cell) => TABLE_DELIM_CELL_PATTERN.test(cell.trim()));
+};
+
+const hasMarkdownInlineLink = (line: string): boolean => {
+  let pos = 0;
+  while (pos < line.length) {
+    const closeBracket = line.indexOf("](", pos);
+    if (closeBracket === -1) {
+      return false;
+    }
+    pos = closeBracket + 2;
+    let openBracket = closeBracket - 1;
+    while (openBracket >= 0) {
+      const ch = line[openBracket];
+      if (ch === "]") {
+        openBracket = -1;
+        break;
+      }
+      if (ch === "[") {
+        break;
+      }
+      openBracket -= 1;
+    }
+    if (openBracket === -1 || openBracket >= closeBracket - 1) {
+      continue;
+    }
+    const urlStart = closeBracket + 2;
+    if (!LINK_SCHEME_PATTERN.test(line.slice(urlStart, urlStart + 10))) {
+      continue;
+    }
+    let cursor = urlStart;
+    while (cursor < line.length) {
+      const ch = line[cursor];
+      if (ch === ")") {
+        if (cursor > urlStart) {
+          return true;
+        }
+        break;
+      }
+      if (ch === " " || ch === "\t") {
+        break;
+      }
+      cursor += 1;
+    }
+    if (cursor >= line.length) {
+      return false;
+    }
+    pos = cursor + 1;
+  }
+  return false;
+};
+
+const hasMarkdownBold = (line: string): boolean => {
+  let pos = 0;
+  while (pos < line.length) {
+    const open = line.indexOf("**", pos);
+    if (open === -1) {
+      return false;
+    }
+    let inner = open + 2;
+    while (inner < line.length && line[inner] === "*") {
+      inner += 1;
+    }
+    const close = line.indexOf("**", inner);
+    if (close === -1) {
+      return false;
+    }
+    if (close > inner) {
+      return true;
+    }
+    pos = close + 2;
+  }
+  return false;
+};
+
+const isMarkdownOrderedListAt = (
+  lines: readonly string[],
+  index: number
+): boolean => {
+  const line = lines[index];
+  if (line === undefined) {
+    return false;
+  }
+  const orderedMatch = ORDERED_LIST_LINE_PATTERN.exec(line);
+  if (orderedMatch?.groups?.num === undefined) {
+    return false;
+  }
+  if (Number(orderedMatch.groups.num) === 1) {
+    return true;
+  }
+  const prevLine = lines[index - 1];
+  const nextLine = lines[index + 1];
+  return (
+    (prevLine !== undefined && ORDERED_LIST_LINE_PATTERN.test(prevLine)) ||
+    (nextLine !== undefined && ORDERED_LIST_LINE_PATTERN.test(nextLine))
+  );
+};
+
+const isMarkdownLineStart = (line: string, trimmed: string): boolean =>
+  HEADING_LINE_PATTERN.test(trimmed) ||
+  HR_LINE_PATTERN.test(trimmed) ||
+  BULLET_LIST_LINE_PATTERN.test(line) ||
+  isMarkdownButtonLine(trimmed) ||
+  isMarkdownImageLine(trimmed);
+
+const hasMarkdownSyntax = (normalized: string): boolean => {
+  const lines = normalized.split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] as string;
+    const trimmed = line.trim();
+    if (trimmed === "") {
+      continue;
+    }
+    if (
+      isMarkdownLineStart(line, trimmed) ||
+      hasMarkdownInlineLink(line) ||
+      hasMarkdownBold(line) ||
+      isMarkdownOrderedListAt(lines, i)
+    ) {
+      return true;
+    }
+    const nextLine = lines[i + 1];
+    if (
+      nextLine !== undefined &&
+      line.includes("|") &&
+      isMarkdownTableDelimiter(nextLine)
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
 
 const stripHtmlComments = (input: string): string => {
   let out = "";
@@ -91,11 +295,10 @@ export const detectImportFormat = (input: unknown): ImportFormat | null => {
   if (HTML_TAG_PATTERN.test(uncommented)) {
     return "html";
   }
-  const normalizedLines = uncommented.replaceAll("\r\n", "\n");
-  if (
-    normalizedLines.trim() !== "" &&
-    MARKDOWN_SYNTAX_PATTERN.test(normalizedLines)
-  ) {
+  const normalizedLines = uncommented
+    .replaceAll("\r\n", "\n")
+    .replaceAll("\r", "\n");
+  if (normalizedLines.trim() !== "" && hasMarkdownSyntax(normalizedLines)) {
     return "markdown";
   }
   return null;

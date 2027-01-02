@@ -244,14 +244,32 @@ const normalizeBlockMergeTags = (block: Block): Block => {
       };
     }
     case "image": {
-      if (block.props.href === undefined) {
+      const nextAlt =
+        block.props.alt === undefined
+          ? undefined
+          : normalizeEspMergeTagsInText(block.props.alt);
+      const nextHref =
+        block.props.href === undefined
+          ? undefined
+          : normalizeEspMergeTagsInText(block.props.href);
+      const nextSrc =
+        block.props.src === undefined
+          ? undefined
+          : normalizeEspMergeTagsInText(block.props.src);
+      if (
+        nextAlt === block.props.alt &&
+        nextHref === block.props.href &&
+        nextSrc === block.props.src
+      ) {
         return block;
       }
       return {
         ...block,
         props: {
           ...block.props,
-          href: normalizeEspMergeTagsInText(block.props.href),
+          ...(nextAlt === undefined ? {} : { alt: nextAlt }),
+          ...(nextHref === undefined ? {} : { href: nextHref }),
+          ...(nextSrc === undefined ? {} : { src: nextSrc }),
         },
       };
     }
@@ -260,10 +278,30 @@ const normalizeBlockMergeTags = (block: Block): Block => {
         ...block,
         props: {
           ...block.props,
-          links: block.props.links.map((link) =>
-            link.url === undefined
-              ? link
-              : { ...link, url: normalizeEspMergeTagsInText(link.url) }
+          links: block.props.links.map((link) => ({
+            ...link,
+            ...(link.label === undefined
+              ? {}
+              : { label: normalizeEspMergeTagsInText(link.label) }),
+            ...(link.url === undefined
+              ? {}
+              : { url: normalizeEspMergeTagsInText(link.url) }),
+          })),
+        },
+      };
+    }
+    case "table": {
+      return {
+        ...block,
+        props: {
+          ...block.props,
+          rows: block.props.rows.map((row) =>
+            row.map((cell) => {
+              const nextText = normalizeEspMergeTagsInText(cell.text);
+              return nextText === cell.text
+                ? cell
+                : { ...cell, text: nextText };
+            })
           ),
         },
       };
@@ -343,6 +381,20 @@ export const matchEspCdnHost = (rawUrl: string): string | undefined => {
   return undefined;
 };
 
+const warnedEspUrls = new WeakMap<ImportWarning[], Set<string>>();
+
+const normalizeAssetUrlKey = (rawUrl: string): string => {
+  const trimmed = rawUrl.trim();
+  const hashIndex = trimmed.indexOf("#");
+  const withoutHash = hashIndex === -1 ? trimmed : trimmed.slice(0, hashIndex);
+  const match = HTTP_AUTHORITY_PATTERN.exec(withoutHash);
+  if (!match) {
+    return withoutHash;
+  }
+  const authorityEnd = match[0].length;
+  return `${withoutHash.slice(0, authorityEnd).toLowerCase()}${withoutHash.slice(authorityEnd)}`;
+};
+
 export const warnIfEspAsset = (
   rawUrl: string | undefined,
   warnings: ImportWarning[],
@@ -355,6 +407,16 @@ export const warnIfEspAsset = (
   if (host === undefined) {
     return;
   }
+  let seen = warnedEspUrls.get(warnings);
+  if (!seen) {
+    seen = new Set<string>();
+    warnedEspUrls.set(warnings, seen);
+  }
+  const key = normalizeAssetUrlKey(rawUrl);
+  if (seen.has(key)) {
+    return;
+  }
+  seen.add(key);
   warnings.push({
     code: "external-esp-asset",
     message: `Asset URL is hosted on an external ESP CDN (${host}). Re-host it on your own CDN before sending.`,

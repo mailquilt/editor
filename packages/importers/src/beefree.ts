@@ -345,7 +345,8 @@ const mapBeefreeVideo = ({
   const thumbnail = sanitizeImageUrl(
     video.src ?? video.thumbnail,
     warnings,
-    path
+    path,
+    options.normalizeMergeTags === true
   );
   const alt = typeof video.title === "string" ? video.title : undefined;
   return {

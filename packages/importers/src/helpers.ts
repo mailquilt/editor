@@ -563,11 +563,18 @@ export const sanitizeLinkUrl = (
   return undefined;
 };
 
+const INVISIBLE_PREVIEW_PADDING_PATTERN = /[\u034F\u200B-\u200D\uFEFF]+/gu;
+
+/** Strips invisible email preview-padding characters (`&#847;`, zero-width joiners/spaces, BOM). */
+export const stripPreheaderPadding = (raw: string): string =>
+  raw.replaceAll(INVISIBLE_PREVIEW_PADDING_PATTERN, "").trim();
+
 /** Validates an image URL against Mailquilt's scheme allowlist, recording a warning if dropped. */
 export const sanitizeImageUrl = (
   raw: unknown,
   warnings: ImportWarning[],
-  path?: string
+  path?: string,
+  normalizeMergeTags = false
 ): string | undefined => {
   if (typeof raw !== "string") {
     return undefined;
@@ -576,8 +583,11 @@ export const sanitizeImageUrl = (
   if (trimmed === "") {
     return undefined;
   }
-  if (ALLOWED_IMAGE_SRC.test(trimmed)) {
-    return trimmed;
+  const candidate = normalizeMergeTags
+    ? normalizeEspMergeTagsInText(trimmed)
+    : trimmed;
+  if (ALLOWED_IMAGE_SRC.test(candidate)) {
+    return candidate;
   }
   warnings.push({
     code: "dropped-attribute",
@@ -1450,7 +1460,7 @@ export const createImageBlock = (
   path?: string,
   normalizeMergeTags = false
 ): Block => {
-  const src = sanitizeImageUrl(raw.src, warnings, path);
+  const src = sanitizeImageUrl(raw.src, warnings, path, normalizeMergeTags);
   let href = sanitizeLinkUrl(raw.href, warnings, path, normalizeMergeTags);
   const alt = raw.alt?.trim() || raw.title?.trim() || undefined;
   if (href !== undefined && alt === undefined) {
@@ -1527,7 +1537,17 @@ const cleanOptionalSettings = (
     partialSettings.language?.trim() ||
     options.defaultLanguage?.trim() ||
     undefined;
-  const preheader = partialSettings.preheader?.trim() || undefined;
+  const cleanedPreheader =
+    partialSettings.preheader === undefined
+      ? undefined
+      : stripPreheaderPadding(partialSettings.preheader);
+  let preheader: string | undefined;
+  if (cleanedPreheader !== undefined && cleanedPreheader !== "") {
+    preheader =
+      options.normalizeMergeTags === true
+        ? normalizeEspMergeTagsInText(cleanedPreheader)
+        : cleanedPreheader;
+  }
   const style = partialSettings.style
     ? Object.fromEntries(
         Object.entries(partialSettings.style).filter(

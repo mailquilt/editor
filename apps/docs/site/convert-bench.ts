@@ -226,7 +226,9 @@ const isFormatChoice = (value: string): value is ConverterFormatChoice =>
   value === "mjml" ||
   value === "html";
 
-const isSampleKey = (value: string): value is ImportFormat =>
+const isSampleKey = (
+  value: string
+): value is Exclude<ImportFormat, "markdown"> =>
   value === "unlayer" ||
   value === "beefree" ||
   value === "mjml" ||
@@ -272,7 +274,7 @@ const initConvertBench = () => {
   )
     ? dom.formatSelect.value
     : initialFormat;
-  let activeSampleKey: ImportFormat | null = null;
+  let activeSampleKey: Exclude<ImportFormat, "markdown"> | null = null;
   let currentFileStem = "mailquilt-email";
   let detectedSummary = "";
   let lastSuccess: ConvertSuccess | null = null;
@@ -556,7 +558,7 @@ const initConvertBench = () => {
     options: {
       filename?: string;
       format?: ConverterFormatChoice;
-      sampleKey?: ImportFormat | null;
+      sampleKey?: Exclude<ImportFormat, "markdown"> | null;
     } = {}
   ) => {
     activeSampleKey = options.sampleKey ?? null;

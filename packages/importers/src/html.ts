@@ -34,6 +34,7 @@ import {
   sanitizeLinkUrl,
   serializeChildren,
   serializeNode,
+  stripPreheaderPadding,
 } from "./helpers.js";
 import type { PaddingProps } from "./helpers.js";
 import { ImportError } from "./types.js";
@@ -826,7 +827,8 @@ const mapKnownTagToBlocks = (
           width: el.attribs.width ?? styles.width,
         },
         state.warnings,
-        path
+        path,
+        state.options.normalizeMergeTags === true
       ),
     ];
   }
@@ -852,7 +854,9 @@ const extractBlocksFromElement = (
     return [];
   }
   if (isHiddenPreheader(el)) {
-    const text = nodeTextContent(el).replaceAll(/\s+/gu, " ").trim();
+    const text = stripPreheaderPadding(nodeTextContent(el))
+      .replaceAll(/\s+/gu, " ")
+      .trim();
     if (text && state.preheader === undefined) {
       state.preheader = text;
     }
@@ -1231,7 +1235,9 @@ const extractRowsFromNodes = (
       continue;
     }
     if (isHiddenPreheader(node)) {
-      const text = nodeTextContent(node).replaceAll(/\s+/gu, " ").trim();
+      const text = stripPreheaderPadding(nodeTextContent(node))
+        .replaceAll(/\s+/gu, " ")
+        .trim();
       if (text && state.preheader === undefined) {
         state.preheader = text;
       }

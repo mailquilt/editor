@@ -233,8 +233,12 @@ describe(importMarkdown, () => {
   it("auto-detects Markdown syntax without misclassifying HTML, MJML, JSON, or plain text", () => {
     expect({
       button: detectImportFormat("[[Shop Now]](https://example.com)"),
+      consecutiveOrdered: detectImportFormat("2. Second\n3. Third"),
       explicitFormat: importEmail("Plain body line.", { from: "markdown" })
         .format,
+      htmlBreak: detectImportFormat("Line one<br/>Line two"),
+      htmlStrong: detectImportFormat("<strong>Hi</strong>"),
+      htmlTableCell: detectImportFormat("<tr><td>Cell</td></tr>"),
       htmlWithHash: detectImportFormat(
         "<html><body><p># heading</p></body></html>"
       ),
@@ -244,11 +248,17 @@ describe(importMarkdown, () => {
         "<mjml><mj-body><mj-text>**bold**</mj-text></mj-body></mjml>"
       ),
       nonString: safeImportEmail(123, { from: "markdown" }),
+      orderedStartingAtOne: detectImportFormat("1. First item"),
       plainText: detectImportFormat("just plain text without tags"),
       table: detectImportFormat("A | B\n--- | ---\n1 | 2"),
+      yearProse: detectImportFormat("1999. That was good"),
     }).toStrictEqual({
       button: "markdown",
+      consecutiveOrdered: "markdown",
       explicitFormat: "markdown",
+      htmlBreak: "html",
+      htmlStrong: "html",
+      htmlTableCell: "html",
       htmlWithHash: "html",
       image: "markdown",
       json: null,
@@ -258,9 +268,151 @@ describe(importMarkdown, () => {
         format: "markdown",
         ok: false,
       }),
+      orderedStartingAtOne: "markdown",
       plainText: null,
       table: "markdown",
+      yearProse: null,
     });
+  });
+
+  it("handles pathological inputs in linear time across format detection and Markdown parsing", () => {
+    const t0 = performance.now();
+    const unclosedBrackets = detectImportFormat("[a".repeat(30_000));
+    const manyPipes = detectImportFormat("|".repeat(10_000));
+    const detectMs = performance.now() - t0;
+
+    const t1 = performance.now();
+    importMarkdown(" _a".repeat(30_000));
+    const underMs = performance.now() - t1;
+
+    const t2 = performance.now();
+    importMarkdown("[a](".repeat(30_000));
+    const linkOpenMs = performance.now() - t2;
+
+    const t3 = performance.now();
+    importMarkdown("[a".repeat(30_000));
+    const bracketMs = performance.now() - t3;
+
+    const t4 = performance.now();
+    importMarkdown("{{".repeat(30_000));
+    const mergeMs = performance.now() - t4;
+
+    const t5 = performance.now();
+    importMarkdown(`${"# a"}${" ".repeat(40_000)}x`);
+    const headingMs = performance.now() - t5;
+
+    const t6 = performance.now();
+    importMarkdown(`${"[a](".repeat(30_000)})`);
+    const linkNestedMs = performance.now() - t6;
+
+    expect({
+      bracketFast: bracketMs < 250,
+      detectFast: detectMs < 100,
+      headingFast: headingMs < 100,
+      linkNestedFast: linkNestedMs < 250,
+      linkOpenFast: linkOpenMs < 250,
+      manyPipes,
+      mergeFast: mergeMs < 250,
+      unclosedBrackets,
+      underFast: underMs < 250,
+    }).toStrictEqual({
+      bracketFast: true,
+      detectFast: true,
+      headingFast: true,
+      linkNestedFast: true,
+      linkOpenFast: true,
+      manyPipes: null,
+      mergeFast: true,
+      unclosedBrackets: null,
+      underFast: true,
+    });
+  });
+
+  it("parses double-underscore bold and inline code spans literally", () => {
+    const md = [
+      "__bold__ and _italic_ with foo__bar__baz.",
+      "",
+      "Use `*not italic*`, `_not_`, `[not](https://x.com)`, `*|FNAME|*`, and **bold `code`**.",
+    ].join("\n");
+
+    const result = importMarkdown(md);
+    const [emphasisPara, codePara] =
+      result.document.rows[0]?.columns[0]?.blocks ?? [];
+
+    expect({
+      codeNodes:
+        codePara?.type === "text"
+          ? (codePara.props.content.content[0]?.content ?? [])
+          : [],
+      emphasisNodes:
+        emphasisPara?.type === "text"
+          ? (emphasisPara.props.content.content[0]?.content ?? [])
+          : [],
+    }).toStrictEqual({
+      codeNodes: [
+        {
+          text: "Use *not italic*, _not_, [not](https://x.com), *|FNAME|*, and ",
+          type: "text",
+        },
+        { marks: [{ type: "bold" }], text: "bold code", type: "text" },
+        { text: ".", type: "text" },
+      ],
+      emphasisNodes: [
+        { marks: [{ type: "bold" }], text: "bold", type: "text" },
+        { text: " and ", type: "text" },
+        { marks: [{ type: "italic" }], text: "italic", type: "text" },
+        { text: " with foo__bar__baz.", type: "text" },
+      ],
+    });
+  });
+
+  it("parses inline link/button titles and buttons with balanced parentheses in URLs", () => {
+    const md = [
+      '[link](https://a.com "title")',
+      "[[Open Wiki]](https://en.wikipedia.org/wiki/Email_(disambiguation))",
+      "",
+      "[[CTA]](https://b.com 'button title')",
+    ].join("\n");
+
+    const result = importMarkdown(md);
+    const [linkPara, wikiBtn, titledBtn] =
+      result.document.rows[0]?.columns[0]?.blocks ?? [];
+
+    const firstLinkNode =
+      linkPara?.type === "text" &&
+      linkPara.props.content.content[0]?.type === "paragraph"
+        ? linkPara.props.content.content[0].content?.[0]
+        : undefined;
+
+    expect({
+      linkHref:
+        firstLinkNode?.type === "text" ? firstLinkNode.marks?.[0] : undefined,
+      titledBtn: titledBtn?.type === "button" ? titledBtn.props : undefined,
+      wikiBtn: wikiBtn?.type === "button" ? wikiBtn.props : undefined,
+    }).toStrictEqual({
+      linkHref: { attrs: { href: "https://a.com" }, type: "link" },
+      titledBtn: { href: "https://b.com", label: "CTA" },
+      wikiBtn: {
+        href: "https://en.wikipedia.org/wiki/Email_(disambiguation)",
+        label: "Open Wiki",
+      },
+    });
+  });
+
+  it("does not duplicate text when an italic span ends with |* under normalizeMergeTags", () => {
+    const result = importMarkdown("Hi *foo|* end", {
+      normalizeMergeTags: true,
+    });
+    const [para] = result.document.rows[0]?.columns[0]?.blocks ?? [];
+    const nodes =
+      para?.type === "text"
+        ? (para.props.content.content[0]?.content ?? [])
+        : [];
+    expect(nodes).toStrictEqual([
+      { text: "Hi ", type: "text" },
+      { marks: [{ type: "italic" }], text: "foo|", type: "text" },
+      { text: " end", type: "text" },
+    ]);
   });
 });
 
@@ -348,6 +500,46 @@ describe("normalizeMergeTags option", () => {
         " custom_tag ",
       ],
       unsubLinkNormalized: true,
+    });
+  });
+
+  it("normalizes ESP tokens in table cells, menu labels, image src/alt, preheaders, and Markdown table cells", () => {
+    const mdTable = [
+      "| Name | Email |",
+      "| --- | --- |",
+      "| *|FNAME|* | *|EMAIL|* |",
+    ].join("\n");
+    const mdRes = importMarkdown(mdTable, { normalizeMergeTags: true });
+    const [table] = mdRes.document.rows[0]?.columns[0]?.blocks ?? [];
+
+    const htmlRes = importHtml(
+      '<div style="display:none">Hi *|FNAME|*</div><img src="*|HERO_URL|*" alt="Hello *|FNAME|*" />',
+      { normalizeMergeTags: true }
+    );
+    const [img] = htmlRes.document.rows[0]?.columns[0]?.blocks ?? [];
+
+    const mjmlRes = importMjml(
+      '<mjml><mj-body><mj-section><mj-column><mj-navbar><mj-navbar-link href="*|UNSUB|*">Bye *|FNAME|*</mj-navbar-link></mj-navbar></mj-column></mj-section></mj-body></mjml>',
+      { normalizeMergeTags: true }
+    );
+    const [menu] = mjmlRes.document.rows[0]?.columns[0]?.blocks ?? [];
+
+    expect({
+      imgProps:
+        img?.type === "image"
+          ? { alt: img.props.alt, src: img.props.src }
+          : undefined,
+      menuLinks: menu?.type === "menu" ? menu.props.links : undefined,
+      preheader: htmlRes.document.settings.preheader,
+      tableRows: table?.type === "table" ? table.props.rows : undefined,
+    }).toStrictEqual({
+      imgProps: { alt: "Hello {{first_name}}", src: "{{hero_url}}" },
+      menuLinks: [{ label: "Bye {{first_name}}", url: "{{unsubscribe_url}}" }],
+      preheader: "Hi {{first_name}}",
+      tableRows: [
+        [{ text: "Name" }, { text: "Email" }],
+        [{ text: "{{first_name}}" }, { text: "{{email}}" }],
+      ],
     });
   });
 
@@ -582,6 +774,56 @@ describe("flagExternalEspAssets option", () => {
       html: 1,
       mjml: 1,
       unlayer: 2,
+    });
+  });
+
+  it("deduplicates external-esp-asset warnings per normalized URL within an import pass", () => {
+    const html = [
+      '<table style="background-image:url(https://mcusercontent.com/spacer.gif)"><tr><td>',
+      '<img src="https://MCUSERCONTENT.COM/spacer.gif#v1" alt="Spacer 1" />',
+      '<img src="https://mcusercontent.com/spacer.gif" alt="Spacer 2" />',
+      '<iframe src="https://example.com" data-bg="1"></iframe>',
+      '<img src="https://mcusercontent.com/other.png" alt="Hero" />',
+      "</td></tr></table>",
+    ].join("");
+    const result = importHtml(html, { flagExternalEspAssets: true });
+    const espWarnings = result.warnings.filter(
+      (w) => w.code === "external-esp-asset"
+    );
+    expect(espWarnings).toHaveLength(2);
+  });
+});
+
+describe("preheader invisible padding round-trip", () => {
+  it("strips invisible preview-padding characters and ignores pure-padding hidden divs", async () => {
+    const padded = importHtml(
+      '<div data-mq-preheader="true" style="display:none">Welcome aboard&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div><p>Body</p>'
+    );
+    const purePadding = importHtml(
+      '<div data-mq-preheader="true" style="display:none">&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div><p>Body</p>'
+    );
+    const fallbackSecond = importHtml(
+      '<div><div style="display:none">&#847;&zwnj;&nbsp;</div><p>Body</p><div style="display:none">Real preview&#847;&zwnj;</div></div>'
+    );
+    const rendered = await renderEmail({
+      ...padded.document,
+      settings: {
+        ...padded.document.settings,
+        preheader: "Clean preview text",
+      },
+    });
+    const roundTripped = importHtml(rendered);
+
+    expect({
+      fallbackSecond: fallbackSecond.document.settings.preheader,
+      padded: padded.document.settings.preheader,
+      purePadding: purePadding.document.settings.preheader,
+      roundTripped: roundTripped.document.settings.preheader,
+    }).toStrictEqual({
+      fallbackSecond: "Real preview",
+      padded: "Welcome aboard",
+      purePadding: undefined,
+      roundTripped: "Clean preview text",
     });
   });
 });

@@ -386,7 +386,8 @@ const mapUnlayerVideo = ({
   const thumbnail = sanitizeImageUrl(
     videoObj.thumbnail ?? values.thumbnail,
     warnings,
-    path
+    path,
+    options.normalizeMergeTags === true
   );
   return {
     id: createId(),

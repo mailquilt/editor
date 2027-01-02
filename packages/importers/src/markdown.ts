@@ -38,13 +38,101 @@ export type {
 
 type RichInline = RichTextText | RichTextHardBreak | RichTextMergeTag;
 
-const HEADING_PATTERN = /^(?<hashes>#{1,6})[ \t]+(?<text>.+?)[ \t]*$/u;
+const HEADING_PATTERN = /^(?<hashes>#{1,6})[ \t]+(?<text>.+)$/u;
 const HR_PATTERN = /^(?<char>[-*_])(?:[ \t]*\k<char>){2,}[ \t]*$/u;
 const BULLET_LIST_PATTERN = /^[ \t]*[-*][ \t]+(?<item>.+)$/u;
 const ORDERED_LIST_PATTERN = /^[ \t]*\d+\.[ \t]+(?<item>.+)$/u;
-const BUTTON_PATTERN = /^\[\[(?<label>[^\]]+)\]\]\((?<url>[^)\n]+)\)$/u;
 const TABLE_DELIM_CELL = /^:?-{1,}:?$/u;
 const ALNUM_PATTERN = /[A-Za-z\d]/u;
+
+type EmphasisDelimiter = "*" | "**" | "_" | "__";
+
+interface InlineScanWatermarks {
+  readonly lastCloseParen: number;
+  noBacktickAfter: number;
+  noDoubleAsteriskAfter: number;
+  noDoubleUnderscoreAfter: number;
+  noLinkEndAfter: number;
+  noMailchimpCloseAfter: number;
+  noMergeTagCloseAfter: number;
+  noSingleAsteriskAfter: number;
+  noSingleUnderscoreAfter: number;
+  parenMap?: ReadonlyMap<number, number>;
+}
+
+interface InlineTokenStep {
+  readonly flushed: boolean;
+  readonly nextIndex: number;
+}
+
+const createWatermarks = (input: string): InlineScanWatermarks => ({
+  lastCloseParen: input.lastIndexOf(")"),
+  noBacktickAfter: Number.POSITIVE_INFINITY,
+  noDoubleAsteriskAfter: Number.POSITIVE_INFINITY,
+  noDoubleUnderscoreAfter: Number.POSITIVE_INFINITY,
+  noLinkEndAfter: Number.POSITIVE_INFINITY,
+  noMailchimpCloseAfter: Number.POSITIVE_INFINITY,
+  noMergeTagCloseAfter: Number.POSITIVE_INFINITY,
+  noSingleAsteriskAfter: Number.POSITIVE_INFINITY,
+  noSingleUnderscoreAfter: Number.POSITIVE_INFINITY,
+});
+
+const getDelimiterWatermark = (
+  watermarks: InlineScanWatermarks,
+  delimiter: EmphasisDelimiter
+): number => {
+  switch (delimiter) {
+    case "**": {
+      return watermarks.noDoubleAsteriskAfter;
+    }
+    case "__": {
+      return watermarks.noDoubleUnderscoreAfter;
+    }
+    case "*": {
+      return watermarks.noSingleAsteriskAfter;
+    }
+    default: {
+      return watermarks.noSingleUnderscoreAfter;
+    }
+  }
+};
+
+const setDelimiterWatermark = (
+  watermarks: InlineScanWatermarks,
+  delimiter: EmphasisDelimiter,
+  from: number
+): void => {
+  switch (delimiter) {
+    case "**": {
+      watermarks.noDoubleAsteriskAfter = Math.min(
+        watermarks.noDoubleAsteriskAfter,
+        from
+      );
+      break;
+    }
+    case "__": {
+      watermarks.noDoubleUnderscoreAfter = Math.min(
+        watermarks.noDoubleUnderscoreAfter,
+        from
+      );
+      break;
+    }
+    case "*": {
+      watermarks.noSingleAsteriskAfter = Math.min(
+        watermarks.noSingleAsteriskAfter,
+        from
+      );
+      break;
+    }
+    default: {
+      watermarks.noSingleUnderscoreAfter = Math.min(
+        watermarks.noSingleUnderscoreAfter,
+        from
+      );
+      break;
+    }
+  }
+};
 
 const marksEqual = (
   a: readonly RichTextMark[] | undefined,
@@ -104,13 +192,18 @@ const pushText = (
 const findClosingDelimiter = (
   input: string,
   from: number,
-  delimiter: string,
-  requireBoundary: boolean
+  delimiter: EmphasisDelimiter,
+  requireBoundary: boolean,
+  watermarks: InlineScanWatermarks
 ): number => {
+  if (from >= getDelimiterWatermark(watermarks, delimiter)) {
+    return -1;
+  }
   let pos = from;
   while (pos < input.length) {
     const idx = input.indexOf(delimiter, pos);
     if (idx === -1) {
+      setDelimiterWatermark(watermarks, delimiter, from);
       return -1;
     }
     if (delimiter.length === 1 && input[idx + 1] === delimiter) {
@@ -129,6 +222,7 @@ const findClosingDelimiter = (
     }
     pos = idx + delimiter.length;
   }
+  setDelimiterWatermark(watermarks, delimiter, from);
   return -1;
 };
 
@@ -148,19 +242,43 @@ const findClosingParen = (input: string, openIndex: number): number => {
   return -1;
 };
 
-const splitImageUrlAndTitle = (
-  raw: string
-): { src: string; title?: string } => {
+const buildParenMap = (input: string): ReadonlyMap<number, number> => {
+  const map = new Map<number, number>();
+  const stack: number[] = [];
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (ch === "(") {
+      stack.push(i);
+    } else if (ch === ")" && stack.length > 0) {
+      map.set(stack.pop() as number, i);
+    }
+  }
+  return map;
+};
+
+const findClosingParenCached = (
+  input: string,
+  openIndex: number,
+  watermarks: InlineScanWatermarks
+): number => {
+  if (openIndex >= watermarks.lastCloseParen) {
+    return -1;
+  }
+  watermarks.parenMap ??= buildParenMap(input);
+  return watermarks.parenMap.get(openIndex) ?? -1;
+};
+
+const splitUrlAndTitle = (raw: string): { title?: string; url: string } => {
   const trimmed = raw.trim();
   const titleMatch =
-    /^(?<src>\S+)[ \t]+(?<quote>["'])(?<title>.*)\k<quote>$/u.exec(trimmed);
-  if (titleMatch?.groups?.src) {
+    /^(?<url>\S+)[ \t]+(?<quote>["'])(?<title>.*)\k<quote>$/u.exec(trimmed);
+  if (titleMatch?.groups?.url) {
     return {
-      src: titleMatch.groups.src,
       ...(titleMatch.groups.title ? { title: titleMatch.groups.title } : {}),
+      url: titleMatch.groups.url,
     };
   }
-  return { src: trimmed };
+  return { url: trimmed };
 };
 
 const parseStandaloneImage = (
@@ -180,10 +298,10 @@ const parseStandaloneImage = (
       return undefined;
     }
     const alt = line.slice(3, altEnd);
-    const { src, title } = splitImageUrlAndTitle(
+    const { title, url: src } = splitUrlAndTitle(
       line.slice(altEnd + 2, imgEnd)
     );
-    const href = line.slice(imgEnd + 3, hrefEnd).trim();
+    const { url: href } = splitUrlAndTitle(line.slice(imgEnd + 3, hrefEnd));
     return src === ""
       ? undefined
       : {
@@ -205,7 +323,7 @@ const parseStandaloneImage = (
     return undefined;
   }
   const alt = line.slice(2, altEnd);
-  const { src, title } = splitImageUrlAndTitle(line.slice(altEnd + 2, srcEnd));
+  const { title, url: src } = splitUrlAndTitle(line.slice(altEnd + 2, srcEnd));
   return src === ""
     ? undefined
     : { alt, src, ...(title === undefined ? {} : { title }) };
@@ -218,30 +336,82 @@ interface InlineScanContext {
   readonly path: string;
   readonly target: RichInline[];
   readonly warnings: ImportWarning[];
+  readonly watermarks: InlineScanWatermarks;
 }
+
+const findCachedTokenEnd = (
+  input: string,
+  from: number,
+  token: string,
+  watermark: number
+): { found: number; nextWatermark: number } => {
+  if (from >= watermark) {
+    return { found: -1, nextWatermark: watermark };
+  }
+  const found = input.indexOf(token, from);
+  return {
+    found,
+    nextWatermark: found === -1 ? Math.min(watermark, from) : watermark,
+  };
+};
 
 const tryParseInlineToken = (
   ctx: InlineScanContext,
   i: number,
   flushPlain: (end: number) => void
-): number | null => {
-  const { inheritedMarks, input, normalizeMergeTags, path, target, warnings } =
-    ctx;
+): InlineTokenStep | null => {
+  const {
+    inheritedMarks,
+    input,
+    normalizeMergeTags,
+    path,
+    target,
+    warnings,
+    watermarks,
+  } = ctx;
   const ch = input[i];
+
+  // Inline code span: `...` (Format v7 has no code mark; emit literally).
+  if (ch === "`") {
+    const search = findCachedTokenEnd(
+      input,
+      i + 1,
+      "`",
+      watermarks.noBacktickAfter
+    );
+    watermarks.noBacktickAfter = search.nextWatermark;
+    if (search.found > i + 1) {
+      flushPlain(i);
+      pushText(target, input.slice(i + 1, search.found), inheritedMarks);
+      return { flushed: true, nextIndex: search.found + 1 };
+    }
+  }
 
   // Preserve Mailchimp merge tags (*|TAG|*) from being parsed as *italic*.
   if (normalizeMergeTags && ch === "*" && input[i + 1] === "|") {
-    const close = input.indexOf("|*", i + 2);
-    if (close !== -1) {
-      return close + 2;
+    const search = findCachedTokenEnd(
+      input,
+      i + 2,
+      "|*",
+      watermarks.noMailchimpCloseAfter
+    );
+    watermarks.noMailchimpCloseAfter = search.nextWatermark;
+    if (search.found !== -1) {
+      return { flushed: false, nextIndex: search.found + 2 };
     }
   }
 
   // Atomic Merge Tag: {{name}}
   if (ch === "{" && input[i + 1] === "{") {
-    const close = input.indexOf("}}", i + 2);
-    if (close !== -1) {
-      const inner = input.slice(i + 2, close);
+    const search = findCachedTokenEnd(
+      input,
+      i + 2,
+      "}}",
+      watermarks.noMergeTagCloseAfter
+    );
+    watermarks.noMergeTagCloseAfter = search.nextWatermark;
+    if (search.found !== -1) {
+      const inner = input.slice(i + 2, search.found);
       if (isMergeTagName(inner)) {
         flushPlain(i);
         const cleanMarks =
@@ -251,36 +421,42 @@ const tryParseInlineToken = (
           ...(cleanMarks ? { marks: cleanMarks } : {}),
           type: "mergeTag",
         });
-        return close + 2;
+        return { flushed: true, nextIndex: search.found + 2 };
       }
     }
   }
 
-  // Inline link: [label](url)
+  // Inline link: [label](url "optional title")
   if (ch === "[") {
-    const labelEnd = input.indexOf("](", i + 1);
-    if (labelEnd > i + 1) {
-      const urlEnd = findClosingParen(input, labelEnd + 1);
+    const search = findCachedTokenEnd(
+      input,
+      i + 1,
+      "](",
+      watermarks.noLinkEndAfter
+    );
+    watermarks.noLinkEndAfter = search.nextWatermark;
+    if (search.found > i + 1) {
+      const urlEnd = findClosingParenCached(
+        input,
+        search.found + 1,
+        watermarks
+      );
       if (urlEnd !== -1) {
         flushPlain(i);
-        const href = sanitizeLinkUrl(
-          input.slice(labelEnd + 2, urlEnd),
-          warnings,
-          path,
-          normalizeMergeTags
-        );
+        const { url } = splitUrlAndTitle(input.slice(search.found + 2, urlEnd));
+        const href = sanitizeLinkUrl(url, warnings, path, normalizeMergeTags);
         const nextMarks = href
           ? [...inheritedMarks, { attrs: { href }, type: "link" as const }]
           : inheritedMarks;
         parseInlineMarkdown(
-          input.slice(i + 1, labelEnd),
+          input.slice(i + 1, search.found),
           nextMarks,
           target,
           warnings,
           path,
           normalizeMergeTags
         );
-        return urlEnd + 1;
+        return { flushed: true, nextIndex: urlEnd + 1 };
       }
     }
   }
@@ -292,13 +468,20 @@ const tryParseEmphasisToken = (
   ctx: InlineScanContext,
   i: number,
   flushPlain: (end: number) => void
-): number | null => {
-  const { inheritedMarks, input, normalizeMergeTags, path, target, warnings } =
-    ctx;
+): InlineTokenStep | null => {
+  const {
+    inheritedMarks,
+    input,
+    normalizeMergeTags,
+    path,
+    target,
+    warnings,
+    watermarks,
+  } = ctx;
   const ch = input[i];
 
   if (ch === "*" && input[i + 1] === "*") {
-    const close = findClosingDelimiter(input, i + 2, "**", false);
+    const close = findClosingDelimiter(input, i + 2, "**", false, watermarks);
     if (close !== -1) {
       flushPlain(i);
       parseInlineMarkdown(
@@ -309,12 +492,12 @@ const tryParseEmphasisToken = (
         path,
         normalizeMergeTags
       );
-      return close + 2;
+      return { flushed: true, nextIndex: close + 2 };
     }
   }
 
   if (ch === "*" && input[i + 1] !== "*") {
-    const close = findClosingDelimiter(input, i + 1, "*", false);
+    const close = findClosingDelimiter(input, i + 1, "*", false, watermarks);
     if (close !== -1) {
       flushPlain(i);
       parseInlineMarkdown(
@@ -325,14 +508,33 @@ const tryParseEmphasisToken = (
         path,
         normalizeMergeTags
       );
-      return close + 1;
+      return { flushed: true, nextIndex: close + 1 };
     }
   }
 
-  if (ch === "_" && input[i + 1] !== "_") {
+  if (ch === "_" && input[i + 1] === "_") {
     const prev = input[i - 1];
     if (prev === undefined || !ALNUM_PATTERN.test(prev)) {
-      const close = findClosingDelimiter(input, i + 1, "_", true);
+      const close = findClosingDelimiter(input, i + 2, "__", true, watermarks);
+      if (close !== -1) {
+        flushPlain(i);
+        parseInlineMarkdown(
+          input.slice(i + 2, close),
+          [...inheritedMarks, { type: "bold" }],
+          target,
+          warnings,
+          path,
+          normalizeMergeTags
+        );
+        return { flushed: true, nextIndex: close + 2 };
+      }
+    }
+  }
+
+  if (ch === "_" && input[i + 1] !== "_" && input[i - 1] !== "_") {
+    const prev = input[i - 1];
+    if (prev === undefined || !ALNUM_PATTERN.test(prev)) {
+      const close = findClosingDelimiter(input, i + 1, "_", true, watermarks);
       if (close !== -1) {
         flushPlain(i);
         parseInlineMarkdown(
@@ -343,7 +545,7 @@ const tryParseEmphasisToken = (
           path,
           normalizeMergeTags
         );
-        return close + 1;
+        return { flushed: true, nextIndex: close + 1 };
       }
     }
   }
@@ -373,17 +575,14 @@ const parseInlineMarkdown = (
     path,
     target,
     warnings,
+    watermarks: createWatermarks(input),
   };
 
   while (i < input.length) {
-    const nextPos = tryParseInlineToken(ctx, i, flushPlain);
-    if (nextPos !== null) {
-      i = nextPos;
-      if (!(
-        normalizeMergeTags &&
-        input[i - 1] === "*" &&
-        input[i - 2] === "|"
-      )) {
+    const step = tryParseInlineToken(ctx, i, flushPlain);
+    if (step !== null) {
+      i = step.nextIndex;
+      if (step.flushed) {
         textStart = i;
       }
       continue;
@@ -429,7 +628,7 @@ const toHeadingLevel = (hashes: string): 1 | 2 | 3 => {
   return 3;
 };
 
-const splitTableRow = (line: string): string[] => {
+const splitTableRow = (line: string, normalizeMergeTags = false): string[] => {
   let trimmed = line.trim();
   if (trimmed.startsWith("|")) {
     trimmed = trimmed.slice(1);
@@ -441,6 +640,14 @@ const splitTableRow = (line: string): string[] => {
   let current = "";
   for (let i = 0; i < trimmed.length; i += 1) {
     const ch = trimmed[i];
+    if (normalizeMergeTags && ch === "*" && trimmed[i + 1] === "|") {
+      const close = trimmed.indexOf("|*", i + 2);
+      if (close !== -1) {
+        current += trimmed.slice(i, close + 2);
+        i = close + 1;
+        continue;
+      }
+    }
     if (ch === "\\" && trimmed[i + 1] === "|") {
       current += "|";
       i += 1;
@@ -484,7 +691,11 @@ const parseTableAlignments = (
   });
 };
 
-const isTableStart = (lines: readonly string[], index: number): boolean => {
+const isTableStart = (
+  lines: readonly string[],
+  index: number,
+  normalizeMergeTags = false
+): boolean => {
   const header = lines[index];
   const delimiter = lines[index + 1];
   if (!header || !delimiter || !header.includes("|")) {
@@ -494,16 +705,20 @@ const isTableStart = (lines: readonly string[], index: number): boolean => {
   if (!aligns) {
     return false;
   }
-  return splitTableRow(header).length >= 1;
+  return splitTableRow(header, normalizeMergeTags).length >= 1;
 };
 
 const parseGfmTable = (
   lines: readonly string[],
   startIndex: number,
   warnings: ImportWarning[],
-  path: string
+  path: string,
+  normalizeMergeTags = false
 ): { block: Block; nextIndex: number } => {
-  const headerCells = splitTableRow(lines[startIndex] as string);
+  const headerCells = splitTableRow(
+    lines[startIndex] as string,
+    normalizeMergeTags
+  );
   const aligns = parseTableAlignments(lines[startIndex + 1] as string) ?? [];
   const rawRows: string[][] = [headerCells];
 
@@ -513,7 +728,7 @@ const parseGfmTable = (
     if (line.trim() === "" || !line.includes("|")) {
       break;
     }
-    rawRows.push(splitTableRow(line));
+    rawRows.push(splitTableRow(line, normalizeMergeTags));
     idx += 1;
   }
 
@@ -560,7 +775,33 @@ const parseGfmTable = (
   };
 };
 
-const isBlockBoundary = (lines: readonly string[], index: number): boolean => {
+const parseMarkdownButtonSpec = (
+  trimmed: string
+): { label: string; url: string } | undefined => {
+  if (!trimmed.startsWith("[[")) {
+    return undefined;
+  }
+  const labelEnd = trimmed.indexOf("]](", 2);
+  if (labelEnd <= 2) {
+    return undefined;
+  }
+  const urlEnd = findClosingParen(trimmed, labelEnd + 2);
+  if (urlEnd !== trimmed.length - 1) {
+    return undefined;
+  }
+  const label = trimmed.slice(2, labelEnd).trim();
+  const url = trimmed.slice(labelEnd + 3, urlEnd).trim();
+  if (label === "" || url === "") {
+    return undefined;
+  }
+  return { label, url };
+};
+
+const isBlockBoundary = (
+  lines: readonly string[],
+  index: number,
+  normalizeMergeTags = false
+): boolean => {
   const line = lines[index] ?? "";
   const trimmed = line.trim();
   if (trimmed === "") {
@@ -569,16 +810,32 @@ const isBlockBoundary = (lines: readonly string[], index: number): boolean => {
   return (
     HR_PATTERN.test(trimmed) ||
     HEADING_PATTERN.test(trimmed) ||
-    BUTTON_PATTERN.test(trimmed) ||
+    parseMarkdownButtonSpec(trimmed) !== undefined ||
     parseStandaloneImage(trimmed) !== undefined ||
     BULLET_LIST_PATTERN.test(line) ||
     ORDERED_LIST_PATTERN.test(line) ||
-    isTableStart(lines, index)
+    isTableStart(lines, index, normalizeMergeTags)
   );
 };
 
-const stripTrailingHeadingHashes = (raw: string): string =>
-  raw.replace(/[ \t]+#+$/u, "").trim();
+const stripTrailingHeadingHashes = (raw: string): string => {
+  let end = raw.length;
+  while (end > 0 && (raw[end - 1] === " " || raw[end - 1] === "\t")) {
+    end -= 1;
+  }
+  let hashEnd = end;
+  while (hashEnd > 0 && raw[hashEnd - 1] === "#") {
+    hashEnd -= 1;
+  }
+  if (
+    hashEnd < end &&
+    hashEnd > 0 &&
+    (raw[hashEnd - 1] === " " || raw[hashEnd - 1] === "\t")
+  ) {
+    end = hashEnd;
+  }
+  return raw.slice(0, end).trim();
+};
 
 const parseMarkdownButton = (
   trimmed: string,
@@ -586,25 +843,17 @@ const parseMarkdownButton = (
   path: string,
   normalizeMergeTags: boolean
 ): Block | undefined => {
-  const match = BUTTON_PATTERN.exec(trimmed);
-  if (!match?.groups?.label || !match.groups.url) {
+  const spec = parseMarkdownButtonSpec(trimmed);
+  if (!spec) {
     return undefined;
   }
-  const label = match.groups.label.trim();
-  if (label === "") {
-    return undefined;
-  }
-  const href = sanitizeLinkUrl(
-    match.groups.url.trim(),
-    warnings,
-    path,
-    normalizeMergeTags
-  );
+  const { url } = splitUrlAndTitle(spec.url);
+  const href = sanitizeLinkUrl(url, warnings, path, normalizeMergeTags);
   return {
     id: createId(),
     props: {
       ...(href === undefined ? {} : { href }),
-      label,
+      label: spec.label,
     },
     type: "button",
   };
@@ -743,8 +992,14 @@ export const importMarkdown = (
       continue;
     }
 
-    if (isTableStart(lines, i)) {
-      const parsed = parseGfmTable(lines, i, warnings, blockPath);
+    if (isTableStart(lines, i, normalizeMergeTags)) {
+      const parsed = parseGfmTable(
+        lines,
+        i,
+        warnings,
+        blockPath,
+        normalizeMergeTags
+      );
       blocks.push(parsed.block);
       i = parsed.nextIndex;
       continue;
@@ -782,7 +1037,7 @@ export const importMarkdown = (
 
     const paragraphLines: string[] = [line];
     i += 1;
-    while (i < lines.length && !isBlockBoundary(lines, i)) {
+    while (i < lines.length && !isBlockBoundary(lines, i, normalizeMergeTags)) {
       paragraphLines.push(lines[i] as string);
       i += 1;
     }
