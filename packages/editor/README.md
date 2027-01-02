@@ -2,9 +2,9 @@
 
 The Mailquilt Editor drag-and-drop email editor as Web Components: `<mailquilt-editor>`, an embeddable editor for your own page, and `<mailquilt-shell>`, a ready-made editor page with Export, Import, messages, and browser saving. Works in any framework or plain HTML.
 
-[![Using the Mailquilt 1.0 editor: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](https://editor.mailquilt.com/editor-demo.gif)](https://editor.mailquilt.com/playground)
+[![Using the Mailquilt Editor 1.0 interface: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](https://editor.mailquilt.com/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
-Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA tested ([accessibility statement](https://editor.mailquilt.com/docs/accessibility)) for any web app.
 
 ## Prerequisites
 

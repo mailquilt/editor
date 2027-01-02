@@ -1,11 +1,11 @@
 ---
 title: Import emails
-description: Convert Unlayer JSON, Beefree JSON, MJML, and raw HTML into validated Mailquilt Format v7 JSON using @mailquilt/importers or @mailquilt/editor-cli.
+description: Convert Unlayer, Beefree, MJML, HTML, and Markdown into Mailquilt Editor Format v7 JSON with @mailquilt/importers or @mailquilt/editor-cli.
 seo:
   title: "Import Unlayer, Beefree, MJML & HTML"
 ---
 
-[`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) converts existing email templates from **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** into validated Mailquilt Format `v7` `BlocksDocument`s—with plain-English warnings for any feature that cannot map 1:1.
+[`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) converts existing email templates from **Unlayer JSON**, **Beefree JSON**, **MJML**, **raw HTML**, and **Markdown** (`importMarkdown()`) into validated Mailquilt Editor Format `v7` `BlocksDocument`s—with plain-English warnings for any feature that cannot map 1:1.
 
 It needs no DOM and runs in both **Node 22+** and **modern browsers**. To test an existing file without installing anything, paste or drop it in the [browser converter](/convert) — everything runs locally in your tab.
 
@@ -68,6 +68,7 @@ const title = htmlToHeadingText("Spring <em>release</em>");
 | **Beefree JSON** | `"beefree"` | Page settings (`page.body.container`), multi-column rows (`grid-columns` normalized to 100%), Title/Heading, Paragraph/Text, List, Image, Button, Divider, Spacer, Social, Menu, Video, Table, and HTML modules. |
 | **MJML** | `"mjml"` | `<mj-head>` (`<mj-attributes>`, `<mj-font>`, `<mj-preview>`, `<mj-title>`), `<mj-section>` / `<mj-column>` (1–4 columns), `<mj-text>`, `<mj-image>`, `<mj-button>`, `<mj-divider>`, `<mj-spacer>`, `<mj-social>`, `<mj-navbar>`, `<mj-table>`, and `<mj-raw>`. |
 | **Raw HTML** | `"html"` | Layout `<table>` rows and columns (1–4 columns), headings (`h1`–`h3`), paragraphs and lists, images, button links, `<hr>` dividers, spacer cells, data tables, preheader text, and inline styles. Scripts and unsafe markup are always stripped. |
+| **Markdown** | `importMarkdown()` _(explicit; not auto-detected)_ | Imported via `@mailquilt/importers` or `@mailquilt/importers/markdown` into Format `v7` `BlocksDocument`s with inline formatting, headings, lists, links, images, and optional `normalizeMergeTags`. |
 
 If you are migrating off another editor, test an export locally in the [browser converter](/convert) (or jump straight to [Unlayer JSON to HTML](/convert/unlayer-to-html), [Beefree JSON to HTML](/convert/beefree-to-html), or [MJML to HTML](/convert/mjml-to-html)), read the architecture walkthrough in [Migrating From Unlayer and Beefree JSON Safely](/blog/migrating-from-unlayer-and-beefree-json), or check the side-by-side comparisons for [Unlayer](/compare/unlayer), [Beefree](/compare/beefree), [Stripo](/compare/stripo), [Topol](/compare/topol), and [GrapesJS](/compare/grapesjs).
 

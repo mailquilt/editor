@@ -5,7 +5,7 @@ seo:
   title: "Editor CLI: CI checks & live editing"
 ---
 
-`@mailquilt/editor-cli` brings Mailquilt's deterministic document engine, renderer, checker, and importers into your terminal and CI pipeline — with no account or hosted service. It requires **Node 22 or later** and ships as **ES modules only**.
+`@mailquilt/editor-cli` brings Mailquilt Editor's deterministic document engine, renderer, checker, and importers into your terminal and CI pipeline — with no account or hosted service. It requires **Node 22 or later** and ships as **ES modules only**.
 
 ```package-install
 npm install -D @mailquilt/editor-cli
@@ -84,6 +84,15 @@ npx @mailquilt/editor-cli import legacy.html --no-html-fallback --language en --
 | `--no-html-fallback` | Downgrade unrecognized HTML widgets to plain text instead of wrapping them in sanitized HTML Blocks. |
 | `--language <code>` | Set `settings.language` on the imported document. |
 | `--json` | Output `{ ok: true, format, warnings, document }` (or `{ ok: true, format, warnings, out }` when `-o` / `--out` is set) as JSON. |
+
+### `mailquilt-editor copy-icons`
+
+Copy `@mailquilt/renderer`'s packaged social icon PNG files and `NOTICE.md` into `<destDir>` so you can serve them from your own storage or CDN instead of jsDelivr:
+
+```bash
+npx @mailquilt/editor-cli copy-icons ./public/email-icons
+npx @mailquilt/editor-cli copy-icons ./public/email-icons --json
+```
 
 ### `mailquilt-editor dev`
 

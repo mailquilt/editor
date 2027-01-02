@@ -2,7 +2,7 @@
 
 Turns a Mailquilt Editor Format `v7` email (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text, and runs pre-flight checks (`checkEmail()`). Runs without a DOM in Node and browsers.
 
-Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA tested ([accessibility statement](https://editor.mailquilt.com/docs/accessibility)) for any web app.
 
 ## Prerequisites
 
@@ -57,7 +57,7 @@ try {
 
 - **`renderEmail(document, options?)`:** Async. Compiles `BlocksDocument` directly into client-tested email HTML (table layout, Outlook MSO/VML, responsive CSS), or passes `HtmlDocument` through without loading the block compiler. Supports `customBlocks`, `locale`, `mergeTagSyntax`, `persona`, `sampleValues`, and `socialIconsUrl`.
 - **`renderPreview(document, options?)` & `createRenderer()`:** Canvas-ready preview HTML with `data-mq-row-id`/`data-mq-column-id`/`data-mq-block-id` anchors, clickable empty placeholders, and `renderCanvas()` support (`createRenderer()` warms the compiler once for synchronous `renderEmail`/`renderPreview`/`renderText`).
-- **`renderText(document, options?)`:** Synchronous. Returns `settings.plainText` when set, or converts Blocks/HTML into clean plain text while keeping link URLs and Merge Tags intact. Supports `customBlocks`, `locale`, `mergeTagSyntax`, `persona`, and `sampleValues`.
+- **`renderText(document, options?)` & `htmlToPlainText(rawHtml, options?)`:** Synchronous. `renderText()` returns `settings.plainText` when set, or converts Blocks/HTML into clean plain text while keeping link URLs and Merge Tags intact (`customBlocks`, `locale`, `mergeTagSyntax`, `persona`, `sampleValues`). `htmlToPlainText()` sanitizes and converts arbitrary email HTML strings directly to readable plain text without a DOM.
 - **`checkEmail(document, options?)`:** Async. Returns `Problem[]` covering Gmail 102 KB clipping, accessibility (alt text, contrast, language, RTL direction, vague link text), Merge Tags (unknown or missing fallback), Brand Check guardrails (`brand`), offline Can I email advisories (`compatibility`), async broken-link checks (`checkLinks` with `signal`), `customBlocks`, and custom host `rules`.
 - **Rich text, size & icon helpers:** `richTextToHtml()`, `headingToHtml()`, `socialIconUrl()`, `GMAIL_CLIP_BYTES`, and `gmailKilobytes()`.
 

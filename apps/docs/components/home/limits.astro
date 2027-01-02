@@ -31,27 +31,32 @@ const { size } = Astro.props;
           there is no commercial SLA or hosted SaaS behind it. Instead, you own
           a published JSON Schema, a readable direct HTML compiler (+
           {kilobytes(size.renderer)} gz lazy chunk in the editor), and
-          standalone MIT source across all 7 packages (separate from the
-          AGPL-3.0 Mailquilt sending platform).
+          standalone MIT source across all 7 packages — built by the same author
+          under the <code>mailquilt</code> org, with zero runtime or license
+          dependency on the separate AGPL-3.0 Mailquilt sending platform.
         </li>
         <li>
-          <strong>Bring your own backend:</strong> Mailquilt Editor doesn't send
-          email, host images, or run a collaboration server. Wire your own
-          storage (<code>uploadImage</code> / <code>media</code>), sending
-          service, AI proxy, or WebSocket/CRDT transport.
+          <strong>Built-in UI vs. your backend:</strong> the MIT packages ship
+          the editor canvas, Inspector, Check Studio (Dark-Mode Simulator, Test
+          Personas, Brand Check), Media Library UI, template locks, comments UI,
+          and undo/redo. Your app wires image storage (<code>uploadImage</code>{" "}
+          / <code>media</code>), sending, auth/permissions, AI proxy, and
+          realtime WebSocket/CRDT transport.
         </li>
         <li>
           <strong>Social icons default to jsDelivr:</strong> the Social Block's
-          PNG icons load from jsDelivr unless you set{" "}
+          PNG icons load from jsDelivr unless you copy them with{" "}
+          <code>mailquilt-editor copy-icons</code> and set{" "}
           <code>socialIconsUrl</code> to serve them from your own storage.
         </li>
         <li>
           <strong>Classic Outlook &amp; screen-reader caveats:</strong> classic
           Outlook for Windows renders emoji in black and white, draws rounded
-          corners square, and forces dark-mode inversion. NVDA, real browser
-          zoom and Windows High Contrast have not been checked by hand yet
-          (Playwright runs in Chromium, Firefox and WebKit; automated axe-core
-          scans run in Chromium — see the{" "}
+          corners square, and forces dark-mode inversion. Manual VoiceOver
+          checks cover versions through 1.0, while NVDA, real browser zoom and
+          Windows High Contrast have not been checked by hand yet (Playwright
+          runs in Chromium, Firefox and WebKit; automated axe-core scans run in
+          Chromium — see the{" "}
           <a class="site-link" href={withBase("/docs/accessibility")}>
             accessibility statement
           </a>

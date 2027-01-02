@@ -26,7 +26,7 @@ const exportedHtml = await renderEmail(homeEmail);
   <div class="site-wrap">
     <div class="site-split">
       <h2 class="site-h2">
-        Your database owns the JSON. A direct compiler writes the HTML.
+        Strict JSON in your database. Table-and-MSO HTML without MJML.
       </h2>
       <div>
         <p class="site-lead">
@@ -37,8 +37,9 @@ const exportedHtml = await renderEmail(homeEmail);
           — save it in your own database and compile table-and-MSO email HTML in
           the browser (+{kilobytes(size.renderer)} gz lazy chunk) or on Node 22+
           without MJML or remote servers. Already on Unlayer or Beefree? Paste
-          an export into the browser-local converter to test migration in
-          seconds.
+          an export into the browser-local converter to test migration locally;
+          unsupported widgets emit plain-English warnings instead of dropping
+          silently.
         </p>
         <div class="site-actions">
           <a class="site-link" href={withBase("/convert")}>

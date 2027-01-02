@@ -29,7 +29,7 @@ const facts = [
   },
   {
     name: "Access",
-    value: "WCAG 2.2 AA + 320 px Reflow",
+    value: "WCAG 2.2 AA tested + 320 px Reflow",
   },
   {
     name: "Works with",
@@ -61,7 +61,7 @@ const themes = [
 <section class="site-section home-hero">
   <div class="site-wrap">
     <h1 class="site-h1">
-      The open-source drag-and-drop email editor, zero MJML
+      The open-source drag-and-drop email editor, without MJML
       <span aria-hidden="true" class="site-period"></span>
     </h1>
 
@@ -69,9 +69,10 @@ const themes = [
       <div>
         <p class="site-lead">
           Drop <code>&lt;mailquilt-editor&gt;</code> into React, Vue, Angular,
-          Svelte, or plain HTML. Its direct compiler (+
-          {kilobytes(size.renderer)} gz lazy) outputs client-tested email HTML
-          without MJML. White-label and WCAG 2.2 AA accessible.
+          Svelte, or plain HTML. Its lazy direct compiler (+
+          {kilobytes(size.renderer)} gz) outputs client-tested email HTML with
+          zero MJML runtime, white-label tokens, and WCAG 2.2 AA tested
+          accessibility.
         </p>
         <div class="site-actions">
           <a

@@ -1,8 +1,8 @@
 # @mailquilt/importers
 
-Import **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** emails into validated Mailquilt Format `v7` `BlocksDocument`s, with structured plain-English warnings for anything that cannot map 1:1. Runs without a DOM in Node and browsers.
+Import **Unlayer JSON**, **Beefree JSON**, **MJML**, **raw HTML**, and **Markdown** emails into validated Mailquilt Editor Format `v7` `BlocksDocument`s, with structured plain-English warnings for anything that cannot map 1:1. Runs without a DOM in Node and browsers.
 
-Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app. [Test Unlayer, Beefree, MJML, or HTML locally in the browser converter](https://editor.mailquilt.com/convert).
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA tested ([accessibility statement](https://editor.mailquilt.com/docs/accessibility)) for any web app. [Test Unlayer, Beefree, MJML, or HTML locally in the browser converter](https://editor.mailquilt.com/convert).
 
 ## Prerequisites
 
@@ -50,11 +50,12 @@ if (!result.ok) {
 
 ### Use format-specific entrypoints (tree-shakeable & subpath exports)
 
-Import a single parser directly from its subpath (`@mailquilt/importers/html`, `/mjml`, `/unlayer`, `/beefree`) so bundlers and Node.js only load the format you need:
+Import a single parser directly from its subpath (`@mailquilt/importers/html`, `/mjml`, `/unlayer`, `/beefree`, `/markdown`) so bundlers and Node.js only load the format you need (`importMarkdown()` is explicit and not auto-detected by `importEmail()`):
 
 ```ts
 import { importBeefree } from "@mailquilt/importers/beefree";
 import { importHtml } from "@mailquilt/importers/html";
+import { importMarkdown } from "@mailquilt/importers/markdown";
 import { importMjml } from "@mailquilt/importers/mjml";
 import { importUnlayer } from "@mailquilt/importers/unlayer";
 
@@ -62,6 +63,7 @@ const fromUnlayer = importUnlayer(unlayerJson);
 const fromBeefree = importBeefree(beefreeJson);
 const fromMjml = importMjml(mjmlSource);
 const fromHtml = importHtml(htmlSource, { allowHtmlFallback: true });
+const fromMarkdown = importMarkdown(markdownSource);
 ```
 
 ### Convert inline HTML to rich text (`htmlToRichText`, `htmlToHeadingText`)

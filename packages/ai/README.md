@@ -1,8 +1,8 @@
 # @mailquilt/ai
 
-Provider-agnostic bring-your-own (BYO) AI engine for Mailquilt Editor: prompt-to-email drafting, lock-aware validated Command diffs, inline text rewrite, Email style extraction, 1-click Check Problem auto-fix, and multi-language email translation (`translateEmail()`). Zero vendor SDK dependencies, zero API keys in the browser, tree-shakeable (`sideEffects: false`), and platform-neutral.
+Provider-agnostic bring-your-own (BYO) AI engine for Mailquilt Editor: prompt-to-email drafting, lock-aware validated Command diffs, inline text rewrite, Email style extraction, 1-click Check Problem auto-fix, multi-language email translation (`translateEmail()`), and OpenAI/Anthropic request and response helpers (`@mailquilt/ai/providers`). Zero vendor SDK dependencies, zero API keys in the browser, tree-shakeable (`sideEffects: false`), and platform-neutral.
 
-Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA tested ([accessibility statement](https://editor.mailquilt.com/docs/accessibility)) for any web app.
 
 ## Prerequisites
 
