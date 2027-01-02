@@ -2,6 +2,18 @@
 
 Accepted limits, and rules a review doesn't raise again unless something has changed since, such as a bug report or a new feature that depends on them. A PR that changes one of these says so, gives the reason and updates this page.
 
+> **Read only the section you touch** (this file is ~73 KB; search or pass `StartLine`/`EndLine` to avoid truncation):
+>
+> - [Keys and focus](#keys-and-focus) (`L33–L74`)
+> - [The panels](#the-panels) (`L75–L125`)
+> - [Editing](#editing) (`L126–L138`)
+> - [The Shell](#the-shell) (`L139–L151`)
+> - [Core and the document](#core-and-the-document) (`L152–L169`)
+> - [Rendering](#rendering) (`L170–L185`)
+> - [Packages and the docs site](#packages-and-the-docs-site) (`L186–L199`)
+> - [Tests](#tests) (`L200–L219`)
+> - [Studio v2 UI & Host-App DX](#studio-v2-ui--host-app-dx-supersedes-earlier-selection-bar-floating-check-toolbar-and-auto-expanded-rows-list-entries-above) (`L220–end`)
+
 Which module owns what, and why, is in `docs/adr/`:
 
 - The key map and the text's keys, ADR 0004, 0008 and 0014.
