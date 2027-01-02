@@ -9,6 +9,7 @@ import { boxSection, sectionOf, targetOf } from "./bar-sections.js";
 import type { Target } from "./bar-sections.js";
 import { renderCustomBlockInspector } from "./custom-block-view.js";
 import { place } from "./editor-places.js";
+import type { EmailField } from "./host-app.js";
 import { renderHtmlInspector } from "./html-block-view.js";
 import { ICONS } from "./icons.js";
 import {
@@ -808,6 +809,52 @@ const backgroundTargetOf = (target: Target): BackgroundTarget | undefined => {
   return undefined;
 };
 
+const renderEmailPrimaryFields = (
+  target: Target,
+  section: SettingsSection,
+  api: PanelApi,
+  skip: ReadonlySet<string>
+) => {
+  const hiddenEmailFields = new Set<EmailField>(api.hideEmailFields);
+  const visible = section.fields.filter(
+    ({ key }) => !skip.has(key) && !hiddenEmailFields.has(key as EmailField)
+  );
+  const directionControl =
+    api.emailStyle && !hiddenEmailFields.has("direction")
+      ? api.emailStyle.renderDirection(api.email, Boolean(api.readOnly))
+      : undefined;
+  if (visible.length === 0 && !directionControl) {
+    return nothing;
+  }
+  const directionAfterLanguage =
+    directionControl !== undefined &&
+    visible.some((field) => field.key === "language");
+  return html`
+    <div class="settings" data-place=${place("settings")}>
+      <div class="section">
+        <fieldset ?disabled=${Boolean(api.readOnly)}>
+          <legend>${api.text("style.layoutAndInbox")}</legend>
+          ${visible.map(
+            (field) => html`
+              ${renderSmartField(target, section, field, api)}
+              ${
+                directionAfterLanguage && field.key === "language"
+                  ? directionControl
+                  : nothing
+              }
+            `
+          )}
+          ${
+            directionControl && !directionAfterLanguage
+              ? directionControl
+              : nothing
+          }
+        </fieldset>
+      </div>
+    </div>
+  `;
+};
+
 /** Renders the target's primary settings fields directly inside the Inspector. */
 const renderPrimaryFields = (
   target: Target,
@@ -848,34 +895,25 @@ const renderPrimaryFields = (
     ...BORDER_SET,
     ...(isVideo ? ["play"] : []),
   ]);
+  if (target.kind === "email") {
+    return renderEmailPrimaryFields(target, section, api, skip);
+  }
   const visible = section.fields.filter(({ key }) => !skip.has(key));
   const bgTarget = backgroundTargetOf(target);
-  const isEmail = target.kind === "email";
-  if (visible.length === 0 && !isVideo && !bgTarget && !isEmail) {
+  if (visible.length === 0 && !isVideo && !bgTarget) {
     return nothing;
   }
-  const directionControl =
-    isEmail && api.emailStyle
-      ? api.emailStyle.renderDirection(api.email, Boolean(api.readOnly))
-      : nothing;
   return html`
     <div class="settings" data-place=${place("settings")}>
       ${
-        visible.length > 0 || bgTarget || isEmail
+        visible.length > 0 || bgTarget
           ? html`
               <div class="section">
                 <fieldset ?disabled=${Boolean(api.readOnly)}>
-                  <legend class=${isEmail ? nothing : "visually-hidden"}>
-                    ${isEmail ? api.text("style.layoutAndInbox") : section.legend}
-                  </legend>
+                  <legend class="visually-hidden">${section.legend}</legend>
                   ${visible.map(
                     (field) => html`
                       ${renderSmartField(target, section, field, api)}
-                      ${
-                        isEmail && field.key === "language"
-                          ? directionControl
-                          : nothing
-                      }
                       ${
                         bgTarget && field.key === "backgroundColor"
                           ? renderBackgroundImageControl(bgTarget, api)

@@ -17,6 +17,7 @@ import type { NotOnDevice } from "./canvas.js";
 import type { ColorPickerController } from "./color-picker.js";
 import type { CustomBlockController } from "./custom-block-view.js";
 import type { ShownFieldPicker } from "./field-merge-tags.js";
+import type { EmailField } from "./host-app.js";
 import type { HtmlController } from "./html-block-view.js";
 import type { MediaPickKind } from "./media-library.js";
 import type {
@@ -216,6 +217,8 @@ export interface OwnPanelsApi {
   colorPicker?: ColorPickerController | undefined;
   /** Unified Email style sections & font picker controller rendered inside the Email Inspector. */
   emailStyle?: StylePanelController | undefined;
+  /** Specific Email Inspector fields hidden by the Host app (`hideEmailFields`). */
+  hideEmailFields?: readonly EmailField[] | undefined;
   /** When `true`, hides Colors, Typography, and Buttons in the Email Inspector. */
   hideEmailStyle?: boolean | undefined;
   /** Row & Column Background Image controller. */

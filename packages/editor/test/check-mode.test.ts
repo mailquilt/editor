@@ -8,7 +8,10 @@ import {
   checkZoom,
   createCheck,
   firstWords,
+  isHiddenEmailFieldProblem,
   kilobytes,
+  problemWords,
+  resolveProblemWordIds,
   withSamples,
 } from "../src/check-mode.js";
 
@@ -904,5 +907,388 @@ describe(createCheck, () => {
       { interval: 1 }
     );
     expect(check.personaId).toBeUndefined();
+  });
+
+  it("uses host preheader as fallback to suppress empty-preheader and check brand words", async () => {
+    const email = createEmail();
+    email.settings.language = "en";
+    email.settings.preheader = "";
+
+    const check = createCheck({
+      brand: () => ({ disallowedWords: ["guaranteed"] }),
+      email: () => email,
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => [],
+      preheader: () => "Guaranteed savings inside",
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => "Spring update",
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(
+      () => {
+        expect(check.run?.result && "html" in check.run.result).toBe(true);
+      },
+      { interval: 1 }
+    );
+    const checked = check.run?.result;
+    if (!checked || !("problems" in checked)) {
+      throw new Error("Expected checked result with problems");
+    }
+    expect(checked.usedHostPreheader).toBe(true);
+    expect(
+      checked.problems.some((problem) => problem.code === "empty-preheader")
+    ).toBe(false);
+    expect(
+      checked.problems.some(
+        (problem) =>
+          problem.code === "brand-word" && problem.field === "preheader"
+      )
+    ).toBe(true);
+  });
+
+  it("lets document and active-locale preheader take precedence over host preheader", async () => {
+    const email = createEmail();
+    email.settings.language = "en";
+    email.settings.preheader = "";
+    email.translations = {
+      fr: {
+        preheader: "Aperçu localisé",
+      },
+    };
+
+    const check = createCheck({
+      activeLocale: () => "fr",
+      brand: () => ({ disallowedWords: ["forbidden"] }),
+      email: () => email,
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => [],
+      preheader: () => "Forbidden host preheader",
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => "Bonjour",
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(
+      () => {
+        expect(check.run?.result && "html" in check.run.result).toBe(true);
+      },
+      { interval: 1 }
+    );
+    const checked = check.run?.result;
+    if (!checked || !("problems" in checked)) {
+      throw new Error("Expected checked result with problems");
+    }
+    expect(checked.usedHostPreheader).toBeUndefined();
+    expect(
+      checked.problems.some((problem) => problem.code === "brand-word")
+    ).toBe(false);
+    expect(
+      checked.problems.some((problem) => problem.code === "empty-preheader")
+    ).toBe(false);
+  });
+
+  it.each([undefined, "fr"] as const)(
+    "does not emit false missing-translation when host preheader fills an empty base preheader on a complete translation (locale: %s)",
+    async (locale) => {
+      const email = createEmail();
+      email.settings.language = "en";
+      email.settings.preheader = "";
+      email.rows = [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "b1",
+                  props: { href: "https://acme.example/en", label: "Read" },
+                  type: "button",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ];
+      email.translations = {
+        fr: {
+          blocks: {
+            b1: { href: "https://acme.example/fr", label: "Lire" },
+          },
+        },
+      };
+
+      const check = createCheck({
+        activeLocale: () => locale,
+        email: () => email,
+        exportHtml: () =>
+          Promise.resolve("<html><body><p>Hi</p></body></html>"),
+        exportText: () => "Hi",
+        isShown: () => true,
+        mergeTags: () => [],
+        preheader: () => "Host fallback preheader",
+        requestUpdate: () => {},
+        say: () => {},
+        sendTest: () => {},
+        subject: () => "Update",
+        text: (id) => id,
+      });
+
+      check.ensure();
+      await vi.waitFor(
+        () => {
+          expect(check.run?.result && "html" in check.run.result).toBe(true);
+        },
+        { interval: 1 }
+      );
+      const checked = check.run?.result;
+      if (!checked || !("problems" in checked)) {
+        throw new Error("Expected checked result with problems");
+      }
+      expect(checked.usedHostPreheader).toBe(true);
+      expect(
+        checked.problems.filter((p) => p.code === "missing-translation")
+      ).toStrictEqual([]);
+      expect(checked.problems.some((p) => p.code === "empty-preheader")).toBe(
+        false
+      );
+    }
+  );
+
+  it.each([undefined, "fr"] as const)(
+    "reports exact 1/2 missing-translation pointing to the missing block when host preheader is active (locale: %s)",
+    async (locale) => {
+      const email = createEmail();
+      email.settings.language = "en";
+      email.settings.preheader = "";
+      email.rows = [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "b1",
+                  props: { href: "https://acme.example/en", label: "Read" },
+                  type: "button",
+                },
+                {
+                  id: "b2",
+                  props: { href: "https://acme.example/more", label: "More" },
+                  type: "button",
+                },
+              ],
+              id: "c1",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "r1",
+          props: {},
+        },
+      ];
+      email.translations = {
+        fr: {
+          blocks: {
+            b1: { href: "https://acme.example/fr", label: "Lire" },
+          },
+        },
+      };
+
+      const check = createCheck({
+        activeLocale: () => locale,
+        email: () => email,
+        exportHtml: () =>
+          Promise.resolve("<html><body><p>Hi</p></body></html>"),
+        exportText: () => "Hi",
+        isShown: () => true,
+        mergeTags: () => [],
+        preheader: () => "Host fallback preheader",
+        requestUpdate: () => {},
+        say: () => {},
+        sendTest: () => {},
+        subject: () => "Update",
+        text: (id) => id,
+      });
+
+      check.ensure();
+      await vi.waitFor(
+        () => {
+          expect(check.run?.result && "html" in check.run.result).toBe(true);
+        },
+        { interval: 1 }
+      );
+      const checked = check.run?.result;
+      if (!checked || !("problems" in checked)) {
+        throw new Error("Expected checked result with problems");
+      }
+      expect(checked.usedHostPreheader).toBe(true);
+      const missing = checked.problems.filter(
+        (p) => p.code === "missing-translation"
+      );
+      expect(missing).toHaveLength(1);
+      expect(missing[0]).toMatchObject({
+        blockId: "b2",
+        code: "missing-translation",
+        columnId: "c1",
+        field: "label",
+        rowId: "r1",
+      });
+      expect(missing[0]?.message).toContain("1/2 translated");
+      expect(missing[0]?.field).not.toBe("preheader");
+    }
+  );
+});
+
+describe(isHiddenEmailFieldProblem, () => {
+  it("matches updateEmailSettings fix commands targeting hidden fields even without matching problem.field", () => {
+    const view = {
+      hideEmailFields: ["direction", "preheader"] as const,
+    } as unknown as Parameters<typeof isHiddenEmailFieldProblem>[1];
+
+    expect(
+      isHiddenEmailFieldProblem(
+        {
+          code: "custom-rule",
+          fix: {
+            commands: [
+              { settings: { direction: "rtl" }, type: "updateEmailSettings" },
+            ],
+            label: "Fix dir",
+          },
+          message: "Set RTL",
+        },
+        view
+      )
+    ).toBe(true);
+
+    expect(
+      isHiddenEmailFieldProblem(
+        {
+          code: "custom-rule",
+          fix: {
+            commands: [
+              { settings: { language: "fr" }, type: "updateEmailSettings" },
+            ],
+            label: "Fix lang",
+          },
+          message: "Set lang",
+        },
+        view
+      )
+    ).toBe(false);
+  });
+});
+
+describe(problemWords, () => {
+  it("suppresses fix label for custom-rule preheader findings when usedHostPreheader is true", () => {
+    const view = {
+      email: createEmail(),
+      text: (id: string) => id,
+    } as unknown as Parameters<typeof problemWords>[1];
+    const baseChecked = {
+      checkableUrlCount: 0,
+      html: "",
+      problems: [],
+      ran: {
+        brand: false,
+        compatibility: true,
+        mergeTags: false,
+        unsubscribe: false,
+      },
+      size: 1,
+      templateHtml: "",
+      templateSize: 1,
+      words: "",
+    };
+    const problem = {
+      code: "custom-rule" as const,
+      field: "preheader",
+      message: "Preheader violates policy",
+    };
+
+    expect(
+      problemWords(problem, view, { ...baseChecked, usedHostPreheader: true })
+        .fix
+    ).toBeUndefined();
+    expect(problemWords(problem, view, baseChecked).fix).toBe(
+      "check.showInEdit"
+    );
+  });
+});
+
+describe(resolveProblemWordIds, () => {
+  const baseWords = {
+    title: "problem.size" as const,
+    why: "problem.sizeWhy" as const,
+  };
+
+  it("keeps brand size copy when maxHtmlKilobytes is stricter than Gmail's limit even above 102 KB", () => {
+    expect(
+      resolveProblemWordIds(
+        { code: "html-too-large", message: "too large" },
+        baseWords,
+        {},
+        {
+          checkableUrlCount: 0,
+          html: "",
+          maxHtmlKilobytes: 80,
+          problems: [],
+          ran: {
+            brand: true,
+            compatibility: true,
+            mergeTags: false,
+            unsubscribe: false,
+          },
+          size: 120,
+          templateHtml: "",
+          templateSize: 120,
+          words: "",
+        }
+      )
+    ).toStrictEqual({
+      titleId: "problem.sizeBrand",
+      whyId: "problem.sizeBrandWhy",
+    });
+
+    expect(
+      resolveProblemWordIds(
+        { code: "html-too-large", message: "too large" },
+        baseWords,
+        {},
+        {
+          checkableUrlCount: 0,
+          html: "",
+          maxHtmlKilobytes: 150,
+          problems: [],
+          ran: {
+            brand: true,
+            compatibility: true,
+            mergeTags: false,
+            unsubscribe: false,
+          },
+          size: 120,
+          templateHtml: "",
+          templateSize: 120,
+          words: "",
+        }
+      )
+    ).toStrictEqual({
+      titleId: "problem.size",
+      whyId: "problem.sizeWhy",
+    });
   });
 });

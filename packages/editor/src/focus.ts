@@ -1259,3 +1259,350 @@ export const createFocus = ({
     revealRow: (rowId: string) => revealWhenRendered({ rowId }),
   };
 };
+
+const EDITOR_TAG_NAMES = new Set(["MAILQUILT-EDITOR", "MAILQUILT-SHELL"]);
+const FORM_CONTROL_TAGS = new Set(["BUTTON", "INPUT", "SELECT", "TEXTAREA"]);
+
+const isEditorHost = (node: unknown): boolean => {
+  if (!node || typeof node !== "object") {
+    return false;
+  }
+  const { tagName } = node as { tagName?: unknown };
+  return (
+    typeof tagName === "string" && EDITOR_TAG_NAMES.has(tagName.toUpperCase())
+  );
+};
+
+/**
+ * Returns `true` when `event` originated inside a `<mailquilt-editor>` or
+ * `<mailquilt-shell>` element (including its Shadow DOM, nested shadow roots,
+ * and slotted light-DOM controls).
+ *
+ * Checks `event.composedPath()` first and falls back to walking `event.target`
+ * through `parentNode` and `ShadowRoot.host` links so non-composed and
+ * synthetic events dispatched inside an editor shadow tree are also detected.
+ * Events targeting elements outside the editor (such as clicks outside while
+ * focus was previously inside) return `false`.
+ */
+export const isEventInsideEditor = (event: Event): boolean => {
+  if (typeof event.composedPath === "function") {
+    for (const node of event.composedPath()) {
+      if (isEditorHost(node)) {
+        return true;
+      }
+    }
+  }
+  let current: unknown = event.target;
+  while (current && typeof current === "object") {
+    if (isEditorHost(current)) {
+      return true;
+    }
+    const asNode = current as { host?: unknown; parentNode?: unknown };
+    current = asNode.parentNode ?? asNode.host;
+  }
+  return false;
+};
+
+const computedStyleOf = (element: Element): CSSStyleDeclaration | undefined =>
+  typeof getComputedStyle === "function"
+    ? getComputedStyle(element)
+    : undefined;
+
+const isSubtreeHidden = (element: Element): boolean => {
+  if (
+    element.hasAttribute("hidden") ||
+    element.hasAttribute("inert") ||
+    element.getAttribute("aria-hidden") === "true"
+  ) {
+    return true;
+  }
+  if (
+    element.tagName.toUpperCase() === "DIALOG" &&
+    !element.hasAttribute("open")
+  ) {
+    return true;
+  }
+  const style = computedStyleOf(element);
+  return style?.display === "none";
+};
+
+const ALWAYS_TABBABLE_TAGS = new Set([
+  "BUTTON",
+  "IFRAME",
+  "INPUT",
+  "SELECT",
+  "TEXTAREA",
+]);
+
+const isFirstSummaryOfDetails = (element: Element): boolean => {
+  const parent = element.parentElement;
+  if (!parent || parent.tagName.toUpperCase() !== "DETAILS") {
+    return false;
+  }
+  for (const child of parent.children) {
+    if (child.tagName.toUpperCase() === "SUMMARY") {
+      return child === element;
+    }
+  }
+  return false;
+};
+
+const isElementDisabled = (
+  element: Element,
+  inDisabledFieldset: boolean
+): boolean => {
+  const tag = element.tagName.toUpperCase();
+  if (
+    FORM_CONTROL_TAGS.has(tag) &&
+    (inDisabledFieldset || element.hasAttribute("disabled"))
+  ) {
+    return true;
+  }
+  try {
+    return element.matches(":disabled");
+  } catch {
+    return false;
+  }
+};
+
+const isNativeFocusable = (tag: string, element: Element): boolean => {
+  if (ALWAYS_TABBABLE_TAGS.has(tag)) {
+    return true;
+  }
+  if (tag === "SUMMARY") {
+    return isFirstSummaryOfDetails(element);
+  }
+  if ((tag === "A" || tag === "AREA") && element.hasAttribute("href")) {
+    return true;
+  }
+  const contentEditable = element.getAttribute("contenteditable");
+  if (contentEditable === null) {
+    return false;
+  }
+  const normalized = contentEditable.toLowerCase();
+  return (
+    normalized === "" ||
+    normalized === "true" ||
+    normalized === "plaintext-only"
+  );
+};
+
+const isTabbableElement = (
+  element: Element,
+  inDisabledFieldset: boolean
+): boolean => {
+  if (isElementDisabled(element, inDisabledFieldset)) {
+    return false;
+  }
+  const tag = element.tagName.toUpperCase();
+  if (
+    tag === "INPUT" &&
+    element.getAttribute("type")?.toLowerCase() === "hidden"
+  ) {
+    return false;
+  }
+  if (element.hasAttribute("tabindex")) {
+    const raw = element.getAttribute("tabindex")?.trim() ?? "";
+    if (raw === "") {
+      return false;
+    }
+    const parsed = Math.trunc(Number(raw));
+    return Number.isFinite(parsed) && parsed >= 0;
+  }
+  return isNativeFocusable(tag, element);
+};
+
+const isElementVisible = (element: Element, hasLayout: boolean): boolean => {
+  const style = computedStyleOf(element);
+  if (style?.visibility === "hidden" || style?.visibility === "collapse") {
+    return false;
+  }
+  if (hasLayout && element.getClientRects().length === 0) {
+    return false;
+  }
+  return true;
+};
+
+const collectFocusableElements = (
+  root: ShadowRoot | Element,
+  hasLayout: boolean,
+  visited: Set<Element>,
+  result: HTMLElement[],
+  inDisabledFieldset = false
+) => {
+  const visitChildren = (
+    children: HTMLCollection | readonly Element[],
+    fieldsetDisabled: boolean
+  ) => {
+    for (const child of children) {
+      visit(child, fieldsetDisabled);
+    }
+  };
+
+  const visit = (element: Element, fieldsetDisabled: boolean) => {
+    if (visited.has(element)) {
+      return;
+    }
+    visited.add(element);
+    const tag = element.tagName.toUpperCase();
+    if (tag === "SLOT") {
+      const slot = element as HTMLSlotElement;
+      const assigned =
+        typeof slot.assignedElements === "function"
+          ? slot.assignedElements({ flatten: true })
+          : [];
+      visitChildren(
+        assigned.length > 0 ? assigned : slot.children,
+        fieldsetDisabled
+      );
+      return;
+    }
+    if (isSubtreeHidden(element)) {
+      return;
+    }
+    if (
+      isTabbableElement(element, fieldsetDisabled) &&
+      isElementVisible(element, hasLayout) &&
+      typeof (element as HTMLElement).focus === "function"
+    ) {
+      result.push(element as HTMLElement);
+    }
+    const nextFieldsetDisabled =
+      fieldsetDisabled ||
+      (tag === "FIELDSET" && element.hasAttribute("disabled"));
+    if (tag === "DETAILS" && !element.hasAttribute("open")) {
+      const summary = [...element.children].find(
+        (child) => child.tagName.toUpperCase() === "SUMMARY"
+      );
+      if (summary) {
+        visit(summary, nextFieldsetDisabled);
+      }
+      return;
+    }
+    if (element.shadowRoot) {
+      visitChildren(element.shadowRoot.children, nextFieldsetDisabled);
+      return;
+    }
+    if (tag === "FIELDSET" && element.hasAttribute("disabled")) {
+      const firstLegend = [...element.children].find(
+        (child) => child.tagName.toUpperCase() === "LEGEND"
+      );
+      for (const child of element.children) {
+        visit(child, child === firstLegend ? fieldsetDisabled : true);
+      }
+      return;
+    }
+    visitChildren(element.children, nextFieldsetDisabled);
+  };
+
+  visitChildren(root.children, inDisabledFieldset);
+};
+
+const isModalDialog = (element: Element): boolean => {
+  if (
+    element.tagName.toUpperCase() !== "DIALOG" ||
+    !element.hasAttribute("open")
+  ) {
+    return false;
+  }
+  try {
+    return element.matches(":modal");
+  } catch {
+    return false;
+  }
+};
+
+const findTopModalDialog = (
+  root: ShadowRoot | Element
+): HTMLElement | undefined => {
+  const visited = new Set<Element>();
+  let topModal: HTMLElement | undefined;
+
+  const visitChildren = (children: HTMLCollection | readonly Element[]) => {
+    for (const child of children) {
+      visit(child);
+    }
+  };
+
+  const visit = (element: Element) => {
+    if (visited.has(element)) {
+      return;
+    }
+    visited.add(element);
+    const tag = element.tagName.toUpperCase();
+    if (tag === "SLOT") {
+      const slot = element as HTMLSlotElement;
+      const assigned =
+        typeof slot.assignedElements === "function"
+          ? slot.assignedElements({ flatten: true })
+          : [];
+      visitChildren(assigned.length > 0 ? assigned : slot.children);
+      return;
+    }
+    if (isSubtreeHidden(element)) {
+      return;
+    }
+    if (isModalDialog(element)) {
+      topModal = element as HTMLElement;
+    }
+    if (element.shadowRoot) {
+      visitChildren(element.shadowRoot.children);
+      return;
+    }
+    visitChildren(element.children);
+  };
+
+  visitChildren(root.children);
+  return topModal;
+};
+
+const hasFocus = (
+  ownerDoc: Document | undefined,
+  candidate: HTMLElement
+): boolean => {
+  let current: Element | null | undefined = ownerDoc?.activeElement;
+  while (current) {
+    if (current === candidate) {
+      return true;
+    }
+    current = current.shadowRoot?.activeElement;
+  }
+  return false;
+};
+
+/**
+ * Focuses the first or last visible, enabled, tabbable control inside `root`
+ * (descending through nested shadow roots and assigned `<slot>` elements).
+ * When an open modal `<dialog>` is present inside `root`, scopes traversal to
+ * the topmost open modal dialog. Verifies focus actually moved to a candidate
+ * and returns `false` if none accepts focus.
+ */
+export const focusBoundaryElement = (
+  root: ShadowRoot | Element,
+  edge: "first" | "last"
+): boolean => {
+  const ownerDoc =
+    "ownerDocument" in root && root.ownerDocument
+      ? root.ownerDocument
+      : (root as ShadowRoot).host?.ownerDocument;
+  const hasLayout = Boolean(
+    ownerDoc?.documentElement &&
+    ownerDoc.documentElement.getClientRects().length > 0
+  );
+  const scope = findTopModalDialog(root) ?? root;
+  const focusables: HTMLElement[] = [];
+  collectFocusableElements(scope, hasLayout, new Set(), focusables);
+  const start = edge === "first" ? 0 : focusables.length - 1;
+  const step = edge === "first" ? 1 : -1;
+  for (let i = start; i >= 0 && i < focusables.length; i += step) {
+    const candidate = focusables[i];
+    if (!candidate) {
+      continue;
+    }
+    candidate.focus();
+    if (hasFocus(ownerDoc, candidate)) {
+      return true;
+    }
+  }
+  return false;
+};

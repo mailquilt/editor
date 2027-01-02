@@ -13,6 +13,7 @@ import {
 import type { NotOnDevice } from "./canvas.js";
 import type { FixNote } from "./check-mode.js";
 import type { EditorFocus, FocusTarget } from "./focus.js";
+import type { EmailField } from "./host-app.js";
 import { locate } from "./positions.js";
 import type { EditorSelection } from "./selection.js";
 import type { ListPart } from "./settings-drafts.js";
@@ -41,6 +42,8 @@ interface CheckFixHost {
   toEdit: () => void;
   /** Focuses an Email style or Direction control in the Email Inspector. */
   focusStyleSetting?: ((field: string) => void) | undefined;
+  /** Specific Email Inspector fields hidden by the host (`hideEmailFields`). */
+  hideEmailFields?: (() => readonly EmailField[] | undefined) | undefined;
   /** Whether Email style sections are hidden by the host (`hideEmailStyle`). */
   hideEmailStyle?: (() => boolean) | undefined;
   selection: Pick<EditorSelection, "select" | "selectColumn" | "selectRow">;
@@ -183,6 +186,7 @@ export const createCheckFix = ({
   fixNote,
   focus,
   focusStyleSetting,
+  hideEmailFields,
   hideEmailStyle = () => false,
   notOnDevice,
   openPlainTextFix,
@@ -254,6 +258,9 @@ export const createCheckFix = ({
       };
     }
     if (field) {
+      if (hideEmailFields?.()?.includes(field as EmailField)) {
+        return { handled: false, showNote: false };
+      }
       selection.select(undefined);
       openFieldIn();
       return {
@@ -363,13 +370,17 @@ export const createCheckFix = ({
     ) {
       toEdit();
       selection.select(undefined);
-      if (field === "direction" || !hideEmailStyle()) {
+      const isHidden =
+        field === "direction"
+          ? Boolean(hideEmailFields?.()?.includes("direction"))
+          : hideEmailStyle();
+      if (isHidden) {
+        fixNote.close();
+      } else {
         openFieldIn();
         focusStyleSetting(field);
         fixNote.open(note);
         say(text("check.fixSaid", { ...note }));
-      } else {
-        fixNote.close();
       }
       return;
     }

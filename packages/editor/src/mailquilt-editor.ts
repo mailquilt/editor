@@ -117,7 +117,7 @@ import {
 } from "./editor-places.js";
 import { createEmailPictures } from "./email-pictures.js";
 import { createFieldMergeTags } from "./field-merge-tags.js";
-import { createFocus } from "./focus.js";
+import { createFocus, focusBoundaryElement } from "./focus.js";
 import type { FocusTarget } from "./focus.js";
 import { createLinkForm, formatBarStyles } from "./format-bar.js";
 import {
@@ -350,7 +350,7 @@ const elementStyles = css`
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
-    min-height: 600px;
+    min-height: var(--mq-min-height, 600px);
     position: relative;
   }
 
@@ -660,14 +660,17 @@ const isLocalTextCommitOp = (
  * The `<mailquilt-editor>` drag-and-drop email editor Web Component.
  *
  * Set `value` to open a Format `v7` `EmailDocument` (`BlocksDocument` or
- * `HtmlDocument`) and listen for `mq-change`, `mq-error` (attach before setting
- * `value`), `mq-presence`, `mq-selection-change`, and `mq-view-change`. Use
+ * `HtmlDocument`) and listen for `mq-change`, `mq-error` (emitted on a
+ * microtask, so listeners attached before or synchronously after setting
+ * `value` — including declarative React 19 `onmq-error` — receive it),
+ * `mq-presence`, `mq-selection-change`, and `mq-view-change`. Use
  * `exportHtml()`, `exportText()`, `apply()`, `applyAll()`, `applyHtml()`,
  * `applyRemote()`, `undo()`, `redo()`, `getMode()`/`setMode()`,
  * `getDevice()`/`setDevice()`, `getPreset()`/`setPreset()`,
  * `getLocale()`/`setLocale()`, `openInspector()`, `openRows()`/`closeRows()`,
  * `openAddPanel()`/`closeAddPanel()`, `openAi()`/`closeAi()`,
  * `openComments()`/`closeComments()`, `openHtmlSwitch()`, `exitTextEditing()`,
+ * `focusFirst()`, `focusLast()`,
  * `select()`, `getSelection()`, `setPresence()`, `clearPresence()`,
  * `subscribeOperations()`, and `subscribeHtmlOperations()` for imperative control.
  *
@@ -680,7 +683,7 @@ const isLocalTextCommitOp = (
  *
  * Slots: `header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`.
  * CSS parts: `frame`, `top-bar`, `workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, `start-screen`.
- * CSS custom properties: `--mq-accent`, `--mq-sticky-top`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, `--mq-color-text`, plus all `--mq-*` tokens in `custom-elements.json`.
+ * CSS custom properties: `--mq-accent`, `--mq-min-height`, `--mq-sticky-top`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, `--mq-color-text`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailquiltEditor extends LitElement implements HostAppProperties {
   static override properties = {
@@ -712,6 +715,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    hideEmailFields: { attribute: false, hasChanged: hasHostListChanged },
     hideEmailStyle: {
       attribute: "hide-email-style",
       reflect: true,
@@ -780,6 +784,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       hasChanged: (next: unknown, previous: unknown) =>
         Boolean(next) !== Boolean(previous),
     },
+    preheader: { attribute: "preheader" },
     presence: { attribute: false, hasChanged: hasHostListChanged },
     // Reflected, so hosts can read or style against the configured preset.
     preset: { reflect: true },
@@ -882,6 +887,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare customBlocks: HostAppProperties["customBlocks"];
   /** Host web fonts offered under "Your fonts" in Email style. */
   declare fonts: HostAppProperties["fonts"];
+  /** Hides specific Email Inspector and HTML settings fields (`"preheader" | "language" | "direction" | "width"`). */
+  declare hideEmailFields: HostAppProperties["hideEmailFields"];
   /** Hides the Email style sections in the Email Inspector when `true`. */
   declare hideEmailStyle: HostAppProperties["hideEmailStyle"];
   /** Hides the locale switcher in the top bar and phone menu when `true`. */
@@ -914,6 +921,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare personas: HostAppProperties["personas"];
   /** Custom host image picker overriding the built-in Media Library modal. */
   declare pickImage: HostAppProperties["pickImage"];
+  /** Host-owned fallback preheader used in Check Mode when the document's resolved preheader is empty. */
+  declare preheader: HostAppProperties["preheader"];
   /** Live remote collaborators currently viewing or editing this email (never serialized into document JSON). */
   declare presence: HostAppProperties["presence"];
   /** Layout preset: full Studio (`"studio"`, default) or distraction-free Simple writing mode (`"simple"`). */
@@ -1239,6 +1248,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       mergeTags: () => this.#mergeTags,
       mergeTagSyntax: () => this.mergeTagSyntax,
       personas: () => this.personas,
+      preheader: () => this.preheader,
       requestUpdate: () => this.requestUpdate(),
       requireMergeTagFallbacks: () => this.requireMergeTagFallbacks,
       say: (words) => this.#announcements.say(words),
@@ -1255,6 +1265,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       focusStyleSetting: (field: string) => {
         this.#stylePanel.showSetting(field);
       },
+      hideEmailFields: () => this.hideEmailFields,
       hideEmailStyle: () => Boolean(this.hideEmailStyle),
       notOnDevice: () => this.#notOnDevice,
       openPlainTextFix: () => {
@@ -3052,6 +3063,30 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   /**
+   * Focuses the first visible, enabled, tabbable control inside the editor's
+   * Shadow DOM (descending into nested shadow roots and assigned slots).
+   * Returns `false` when disconnected or when no focusable control exists.
+   */
+  focusFirst(): boolean {
+    if (!this.isConnected) {
+      return false;
+    }
+    return focusBoundaryElement(this.renderRoot, "first");
+  }
+
+  /**
+   * Focuses the last visible, enabled, tabbable control inside the editor's
+   * Shadow DOM (descending into nested shadow roots and assigned slots).
+   * Returns `false` when disconnected or when no focusable control exists.
+   */
+  focusLast(): boolean {
+    if (!this.isConnected) {
+      return false;
+    }
+    return focusBoundaryElement(this.renderRoot, "last");
+  }
+
+  /**
    * Selects a Block, Column, or Row in the open email, or clears selection
    * with `null`. Unknown IDs and calls without a document are ignored without
    * changing the current selection.
@@ -3593,6 +3628,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     const checkInvalidatingProps = [
       "socialIconsUrl",
       "subject",
+      "preheader",
       "mergeTags",
       "mergeTagSyntax",
       "personas",
@@ -4689,6 +4725,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         allowHtmlMode: editableHtmlMode,
         controller: this.#htmlMode,
         doc: htmlDoc,
+        hideEmailFields: this.hideEmailFields,
         onUpdateHtml: (next) => this.#applyHtmlEdit(next),
         onUpdateSettings: (settings) => this.#applyHtmlSettings(settings),
         phone,
@@ -5218,12 +5255,14 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       checksLinks: Boolean(this.checkLinks),
       email: checkDoc,
       events: this.#checkEvents,
+      hideEmailFields: this.hideEmailFields,
       hideEmailStyle: Boolean(this.hideEmailStyle),
       mergeTags: this.#mergeTags,
       mergeTagSyntax: this.mergeTagSyntax,
       personas: isHtmlDocument(checkDoc) ? undefined : this.personas,
       phone: this.#phone,
       phoneZoom: this.#phone ? 1 : checkMod.checkPhoneZoom(room),
+      preheader: this.preheader,
       sender: this.sender,
       sendsTests: Boolean(this.sendTest),
       sideBySide: this.#phone
@@ -5960,6 +5999,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       editingText: this.#selection.editingText,
       email,
       emailStyle: this.#stylePanel,
+      hideEmailFields: this.hideEmailFields,
       hideEmailStyle: Boolean(this.hideEmailStyle),
       fieldMergeTags: offersTags
         ? {

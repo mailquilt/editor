@@ -21,7 +21,7 @@ import { live } from "lit/directives/live.js";
 import { simulateDarkModeHtml } from "./check-dark-sim.js";
 import type { DarkSimMode } from "./check-dark-sim.js";
 import { findPlace, place } from "./editor-places.js";
-import type { ImportHtmlHandler } from "./host-app.js";
+import type { EmailField, ImportHtmlHandler } from "./host-app.js";
 import type { HtmlCodeEditorHandle } from "./html-code-editor.js";
 import { ICONS } from "./icons.js";
 import { claim, keyFor } from "./key-map.js";
@@ -716,7 +716,12 @@ export const createHtmlModeController = (host: HtmlModeHost) => {
       host.requestUpdate();
       if (opening && !host.isPhone()) {
         requestAnimationFrame(() => {
-          host.root().querySelector<HTMLElement>("#html-preheader")?.focus();
+          const popover = findPlace(host.root(), "htmlSettingsPopover");
+          popover
+            ?.querySelector<HTMLElement>(
+              "#html-preheader, #html-language, [data-action^='html-dir-'], #html-syntax"
+            )
+            ?.focus();
         });
       }
     },
@@ -783,8 +788,13 @@ const renderCodeSkeleton = () => html`
 const renderSettingsFields = (
   doc: HtmlDocument,
   onUpdateSettings: (settings: Partial<HtmlEmailSettings>) => void,
-  text: Text
+  text: Text,
+  hideEmailFields?: readonly EmailField[]
 ) => {
+  const hidden = new Set<EmailField>(hideEmailFields);
+  const showPreheader = !hidden.has("preheader");
+  const showLanguage = !hidden.has("language");
+  const showDirection = !hidden.has("direction");
   const {
     direction = "ltr",
     language = "en",
@@ -792,68 +802,95 @@ const renderSettingsFields = (
     preheader,
   } = doc.settings;
   const activeSyntax = builtinSyntaxOf(mergeTagSyntax);
-  return html`
-    <div class="html-field">
-      <label class="html-field-label" for="html-preheader">
-        ${text("htmlMode.preheader")}
-      </label>
-      <input
-        class="html-field-input"
-        data-testid="html-preheader-input"
-        id="html-preheader"
-        placeholder=${text("htmlMode.preheaderPlaceholder")}
-        type="text"
-        .value=${live(preheader ?? "")}
-        @input=${(event: Event) => {
-          const next = (event.currentTarget as HTMLInputElement).value;
-          onUpdateSettings({ preheader: next.length > 0 ? next : undefined });
-        }}
-      />
-    </div>
-    <div class="html-field-row">
-      <div class="html-field">
-        <label class="html-field-label" for="html-language">
-          ${text("htmlMode.language")}
-        </label>
-        <input
-          class="html-field-input"
-          data-testid="html-language-input"
-          id="html-language"
-          type="text"
-          .value=${live(language)}
-          @input=${(event: Event) => {
-            const next = (event.currentTarget as HTMLInputElement).value.trim();
-            if (next.length > 0) {
-              onUpdateSettings({ language: next });
-            }
-          }}
-        />
-      </div>
-      <div class="html-field">
-        <span class="html-field-label" id="html-dir-label">
-          ${text("htmlMode.direction")}
-        </span>
-        <div
-          aria-labelledby="html-dir-label"
-          class="segments html-dir-segments"
-          role="group"
-        >
-          ${(["ltr", "rtl"] as const).map(
-            (choice: TextDirection) => html`
-              <button
-                aria-pressed=${direction === choice ? "true" : "false"}
-                class="segment"
-                data-action=${`html-dir-${choice}`}
-                type="button"
-                @click=${() => onUpdateSettings({ direction: choice })}
-              >
-                ${choice.toUpperCase()}
-              </button>
-            `
-          )}
+  const languageField = showLanguage
+    ? html`
+        <div class="html-field">
+          <label class="html-field-label" for="html-language">
+            ${text("htmlMode.language")}
+          </label>
+          <input
+            class="html-field-input"
+            data-testid="html-language-input"
+            id="html-language"
+            type="text"
+            .value=${live(language)}
+            @input=${(event: Event) => {
+              const next = (
+                event.currentTarget as HTMLInputElement
+              ).value.trim();
+              if (next.length > 0) {
+                onUpdateSettings({ language: next });
+              }
+            }}
+          />
         </div>
-      </div>
-    </div>
+      `
+    : nothing;
+  const directionField = showDirection
+    ? html`
+        <div class="html-field">
+          <span class="html-field-label" id="html-dir-label">
+            ${text("htmlMode.direction")}
+          </span>
+          <div
+            aria-labelledby="html-dir-label"
+            class="segments html-dir-segments"
+            role="group"
+          >
+            ${(["ltr", "rtl"] as const).map(
+              (choice: TextDirection) => html`
+                <button
+                  aria-pressed=${direction === choice ? "true" : "false"}
+                  class="segment"
+                  data-action=${`html-dir-${choice}`}
+                  type="button"
+                  @click=${() => onUpdateSettings({ direction: choice })}
+                >
+                  ${choice.toUpperCase()}
+                </button>
+              `
+            )}
+          </div>
+        </div>
+      `
+    : nothing;
+  let languageDirectionRow: unknown = nothing;
+  if (showLanguage && showDirection) {
+    languageDirectionRow = html`<div class="html-field-row">
+      ${languageField}${directionField}
+    </div>`;
+  } else if (showLanguage) {
+    languageDirectionRow = languageField;
+  } else if (showDirection) {
+    languageDirectionRow = directionField;
+  }
+  return html`
+    ${
+      showPreheader
+        ? html`
+            <div class="html-field">
+              <label class="html-field-label" for="html-preheader">
+                ${text("htmlMode.preheader")}
+              </label>
+              <input
+                class="html-field-input"
+                data-testid="html-preheader-input"
+                id="html-preheader"
+                placeholder=${text("htmlMode.preheaderPlaceholder")}
+                type="text"
+                .value=${live(preheader ?? "")}
+                @input=${(event: Event) => {
+                  const next = (event.currentTarget as HTMLInputElement).value;
+                  onUpdateSettings({
+                    preheader: next.length > 0 ? next : undefined,
+                  });
+                }}
+              />
+            </div>
+          `
+        : nothing
+    }
+    ${languageDirectionRow}
     <div class="html-field">
       <label class="html-field-label" for="html-syntax">
         ${text("htmlMode.mergeTagSyntax")}
@@ -1006,6 +1043,7 @@ const renderPreviewStage = (
           ?data-dark-sim=${controller.darkSim !== "light"}
           data-testid="html-preview-iframe"
           sandbox="allow-same-origin"
+          tabindex="-1"
           title=${text("htmlMode.previewTitle")}
           .srcdoc=${controller.previewSrcdoc}
           @load=${guardHtmlPreview}
@@ -1144,6 +1182,7 @@ export const renderHtmlWorkspace = ({
   allowHtmlMode,
   controller,
   doc,
+  hideEmailFields,
   onUpdateHtml,
   onUpdateSettings,
   phone,
@@ -1152,6 +1191,7 @@ export const renderHtmlWorkspace = ({
   allowHtmlMode: boolean;
   controller: HtmlModeController;
   doc: HtmlDocument;
+  hideEmailFields?: readonly EmailField[] | undefined;
   onUpdateHtml: (next: string) => void;
   onUpdateSettings: (settings: Partial<HtmlEmailSettings>) => void;
   phone: boolean;
@@ -1178,7 +1218,7 @@ export const renderHtmlWorkspace = ({
                 ${renderPreviewStage(controller, true, text)}
               </div>`
         }
-        ${renderHtmlSettingsOverlay(doc, controller, onUpdateSettings, true, text)}
+        ${renderHtmlSettingsOverlay(doc, controller, onUpdateSettings, true, text, hideEmailFields)}
       </div>
     `;
   }
@@ -1204,7 +1244,7 @@ export const renderHtmlWorkspace = ({
         @pointerdown=${controller.onSeamPointerDown}
       ></div>
       ${renderPreviewStage(controller, false, text)}
-      ${renderHtmlSettingsOverlay(doc, controller, onUpdateSettings, false, text)}
+      ${renderHtmlSettingsOverlay(doc, controller, onUpdateSettings, false, text, hideEmailFields)}
     </div>
   `;
 };
@@ -1214,7 +1254,8 @@ const renderHtmlSettingsOverlay = (
   controller: HtmlModeController,
   onUpdateSettings: (settings: Partial<HtmlEmailSettings>) => void,
   phone: boolean,
-  text: Text
+  text: Text,
+  hideEmailFields?: readonly EmailField[]
 ) => {
   if (!controller.settingsOpen) {
     return nothing;
@@ -1224,7 +1265,7 @@ const renderHtmlSettingsOverlay = (
     return renderSheet({
       body: html`
         <div class="html-settings-body">
-          ${renderSettingsFields(doc, onUpdateSettings, text)}
+          ${renderSettingsFields(doc, onUpdateSettings, text, hideEmailFields)}
         </div>
       `,
       className: "html-settings-sheet",
@@ -1270,7 +1311,7 @@ const renderHtmlSettingsOverlay = (
         </button>
       </div>
       <div class="html-settings-body">
-        ${renderSettingsFields(doc, onUpdateSettings, text)}
+        ${renderSettingsFields(doc, onUpdateSettings, text, hideEmailFields)}
       </div>
     </div>
   `;

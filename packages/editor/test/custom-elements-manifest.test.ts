@@ -43,6 +43,27 @@ describe(buildEditorManifests, () => {
     }
   });
 
+  it("documents preheader, focusFirst, focusLast, and --mq-min-height on both elements", () => {
+    const { customElementsManifest } = buildEditorManifests(themeSource);
+    const declarations = customElementsManifest.modules[0]?.declarations ?? [];
+    for (const name of ["MailquiltEditor", "MailquiltShell"]) {
+      const decl = declarations.find((entry) => entry.name === name);
+      const methodNames = (decl?.members ?? [])
+        .filter((member) => member.kind === "method")
+        .map((member) => member.name);
+      expect(
+        (decl?.attributes ?? []).some(
+          (attr) => attr.name === "preheader" && attr.fieldName === "preheader"
+        )
+      ).toBe(true);
+      expect(methodNames).toContain("focusFirst");
+      expect(methodNames).toContain("focusLast");
+      expect(
+        decl?.cssProperties.some((p) => p.name === "--mq-min-height")
+      ).toBe(true);
+    }
+  });
+
   it("extracts every --mq-* token from theme.ts into CEM and CSS custom data", () => {
     const { cssCustomData, customElementsManifest } =
       buildEditorManifests(themeSource);

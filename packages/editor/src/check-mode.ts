@@ -1,5 +1,7 @@
-import { isHtmlDocument } from "@mailquilt/core";
+import { countTranslationProgress, isHtmlDocument } from "@mailquilt/core";
 import type {
+  Block,
+  BlocksDocument,
   BuiltinMergeTagSyntax,
   CustomBlockDefinition,
   EmailDocument,
@@ -15,6 +17,7 @@ import type {
 } from "@mailquilt/renderer";
 import {
   checkableLinkUrls,
+  GMAIL_CLIP_BYTES,
   gmailKilobytes,
   prepareDynamicDocument,
 } from "@mailquilt/renderer/internal";
@@ -29,7 +32,7 @@ import { simulateDarkModeHtml } from "./check-dark-sim.js";
 import type { DarkSimMode } from "./check-dark-sim.js";
 import { findPlace, place } from "./editor-places.js";
 import { shadowRootsUpFrom } from "./geometry.js";
-import type { HostAppProperties } from "./host-app.js";
+import type { EmailField, HostAppProperties } from "./host-app.js";
 import { htmlLines } from "./html-lines.js";
 import type { HtmlPart } from "./html-lines.js";
 import { ICONS } from "./icons.js";
@@ -1729,6 +1732,8 @@ interface Checked {
   personaEvaluation?: PersonaEvaluationSummary | undefined;
   /** Optional active persona name for the Check panel summary strip. */
   personaName?: string | undefined;
+  /** Whether host `preheader` stood in because the document's own preheader was empty. */
+  usedHostPreheader?: boolean | undefined;
   /** Which opt-in / configurable checks ran for this email. */
   ran: {
     brand: boolean;
@@ -1933,6 +1938,8 @@ interface CheckHost {
   mergeTags: () => MergeTags;
   mergeTagSyntax?: () => MergeTagSyntax | undefined;
   personas?: () => readonly TestPersona[] | undefined;
+  /** Host-owned fallback preheader used when the document's resolved preheader is empty. */
+  preheader?: () => string | undefined;
   requireMergeTagFallbacks?: () => HostAppProperties["requireMergeTagFallbacks"];
   sendTest: () => HostAppProperties["sendTest"];
   subject: () => string | undefined;
@@ -2018,6 +2025,165 @@ const linksAnnouncement = (
     : text("check.linksCheckedBrokenMany", { count: brokenCount });
 };
 
+const resolvedPreheaderOf = (
+  document: EmailDocument,
+  locale: string | undefined
+): string | undefined => {
+  if (!isHtmlDocument(document) && locale && document.translations) {
+    const variant = Object.hasOwn(document.translations, locale)
+      ? document.translations[locale]
+      : undefined;
+    if (variant?.preheader !== undefined) {
+      return variant.preheader;
+    }
+  }
+  return document.settings.preheader;
+};
+
+const withFallbackPreheader = (
+  document: EmailDocument,
+  fallbackPreheader: string,
+  locale: string | undefined
+): EmailDocument => {
+  if (isHtmlDocument(document)) {
+    return {
+      ...document,
+      settings: { ...document.settings, preheader: fallbackPreheader },
+    };
+  }
+  if (locale && document.translations) {
+    const variant = Object.hasOwn(document.translations, locale)
+      ? document.translations[locale]
+      : undefined;
+    if (variant) {
+      return {
+        ...document,
+        translations: {
+          ...document.translations,
+          [locale]: { ...variant, preheader: fallbackPreheader },
+        },
+      };
+    }
+  }
+  return {
+    ...document,
+    settings: { ...document.settings, preheader: fallbackPreheader },
+  };
+};
+
+const resolveCheckDocument = (
+  document: EmailDocument,
+  locale: string | undefined,
+  rawHostPreheader: string | undefined
+): { docForCheck: EmailDocument; usedHostPreheader: boolean } => {
+  const fallbackPreheader = rawHostPreheader?.trim()
+    ? rawHostPreheader
+    : undefined;
+  const docPreheader = resolvedPreheaderOf(document, locale);
+  const usedHostPreheader =
+    !docPreheader?.trim() && fallbackPreheader !== undefined;
+  return {
+    docForCheck: usedHostPreheader
+      ? withFallbackPreheader(document, fallbackPreheader, locale)
+      : document,
+    usedHostPreheader,
+  };
+};
+
+const translatableBlockField = (block: Block): string => {
+  switch (block.type) {
+    case "button":
+    case "video": {
+      return "label";
+    }
+    case "image": {
+      return "alt";
+    }
+    case "table": {
+      return "rows";
+    }
+    default: {
+      return "content";
+    }
+  }
+};
+
+const findBlockLocation = (
+  document: BlocksDocument,
+  blockId: string
+): { block: Block; columnId: string; rowId: string } | undefined => {
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (block.id === blockId) {
+          return { block, columnId: column.id, rowId: row.id };
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
+const collectMissingTranslationProblems = (
+  document: BlocksDocument
+): Problem[] => {
+  if (!document.translations) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  for (const code of Object.keys(document.translations)) {
+    if (!Object.hasOwn(document.translations, code)) {
+      continue;
+    }
+    const progress = countTranslationProgress(document, code);
+    const missingCount =
+      progress.missingBlockIds.length + (progress.missingPreheader ? 1 : 0);
+    if (missingCount > 0) {
+      const [firstBlockId] = progress.missingBlockIds;
+      const located =
+        !progress.missingPreheader && firstBlockId !== undefined
+          ? findBlockLocation(document, firstBlockId)
+          : undefined;
+      let field = "content";
+      if (progress.missingPreheader) {
+        field = "preheader";
+      } else if (located) {
+        field = translatableBlockField(located.block);
+      }
+      problems.push({
+        ...(located === undefined
+          ? {}
+          : {
+              blockId: located.block.id,
+              columnId: located.columnId,
+              rowId: located.rowId,
+            }),
+        code: "missing-translation",
+        field,
+        message: `Translation "${code}" is missing ${missingCount} ${missingCount === 1 ? "field" : "fields"} (${progress.translated}/${progress.total} translated).`,
+      });
+    }
+  }
+  return problems;
+};
+
+const replaceMissingTranslationProblems = (
+  problems: readonly Problem[],
+  document: BlocksDocument
+): Problem[] => {
+  const firstIndex = problems.findIndex(
+    (problem) => problem.code === "missing-translation"
+  );
+  if (firstIndex === -1) {
+    return [...problems];
+  }
+  const next = problems.filter(
+    (problem) => problem.code !== "missing-translation"
+  );
+  next.splice(firstIndex, 0, ...collectMissingTranslationProblems(document));
+  return next;
+};
+
 const buildCheckedResult = (
   document: EmailDocument,
   exported: string,
@@ -2030,6 +2196,7 @@ const buildCheckedResult = (
     personaEval: PersonaEvaluationSummary | undefined;
     tags: MergeTags;
     templateHtml: string;
+    usedHostPreheader?: boolean;
   }
 ): Checked => ({
   checkableUrlCount: checkableLinkUrls(document, {
@@ -2046,6 +2213,7 @@ const buildCheckedResult = (
         personaEvaluation: meta.personaEval,
         personaName: meta.persona?.name,
       }),
+  ...(meta.usedHostPreheader ? { usedHostPreheader: true } : {}),
   problems,
   ran: {
     brand: hasBrandConfig(meta.brandConfig),
@@ -2077,6 +2245,7 @@ export const createCheck = ({
   mergeTags,
   mergeTagSyntax: hostSyntax,
   personas: hostPersonas,
+  preheader: hostPreheader,
   requestUpdate,
   requireMergeTagFallbacks: hostRequireFallbacks,
   say,
@@ -2195,6 +2364,49 @@ export const createCheck = ({
     return { persona, personaEval, renderOpts, templateOpts };
   };
 
+  const runChecks = async (
+    document: EmailDocument,
+    exported: string,
+    renderOpts: {
+      locale?: string | undefined;
+      mergeTagSyntax?: MergeTagSyntax | undefined;
+      persona?: TestPersona | undefined;
+    },
+    meta: {
+      brandConfig: HostAppProperties["brand"];
+      compatConfig: NonNullable<HostAppProperties["compatibility"]>;
+      rulesConfig: HostAppProperties["checkRules"];
+      tags: MergeTags;
+    }
+  ) => {
+    const currentSubject = subject();
+    const { docForCheck, usedHostPreheader } = resolveCheckDocument(
+      document,
+      renderOpts.locale,
+      hostPreheader?.()
+    );
+    const rawProblems = await checkEmail(docForCheck, {
+      ...renderOpts,
+      ...(meta.brandConfig === undefined ? {} : { brand: meta.brandConfig }),
+      compatibility: meta.compatConfig,
+      customBlocks: customBlocks?.(),
+      html: exported,
+      mergeTags: meta.tags,
+      ...(hostRequireFallbacks?.() ? { requireMergeTagFallbacks: true } : {}),
+      ...(meta.rulesConfig === undefined ? {} : { rules: meta.rulesConfig }),
+      ...(currentSubject === undefined ? {} : { subject: currentSubject }),
+    });
+    const problems =
+      usedHostPreheader &&
+      !isHtmlDocument(document) &&
+      renderOpts.locale === undefined &&
+      document.translations &&
+      Object.keys(document.translations).length > 0
+        ? replaceMissingTranslationProblems(rawProblems, document)
+        : rawProblems;
+    return { problems, usedHostPreheader };
+  };
+
   const start = async (document: EmailDocument) => {
     const run: Run = { templateText: "", text: "" };
     current = run;
@@ -2216,18 +2428,12 @@ export const createCheck = ({
       if (current !== run) {
         return;
       }
-      const currentSubject = subject();
-      const problems = await checkEmail(document, {
-        ...renderOpts,
-        ...(brandConfig === undefined ? {} : { brand: brandConfig }),
-        compatibility: compatConfig,
-        customBlocks: customBlocks?.(),
-        html: exported,
-        mergeTags: tags,
-        ...(hostRequireFallbacks?.() ? { requireMergeTagFallbacks: true } : {}),
-        ...(rulesConfig === undefined ? {} : { rules: rulesConfig }),
-        ...(currentSubject === undefined ? {} : { subject: currentSubject }),
-      });
+      const { problems, usedHostPreheader } = await runChecks(
+        document,
+        exported,
+        renderOpts,
+        { brandConfig, compatConfig, rulesConfig, tags }
+      );
       if (current !== run) {
         return;
       }
@@ -2239,6 +2445,7 @@ export const createCheck = ({
         personaEval,
         tags,
         templateHtml,
+        usedHostPreheader,
       });
       previous = run.result;
     } catch (error) {
@@ -2713,6 +2920,7 @@ const renderEmailFrame = (emailHtml: string, title: string) => html`
     data-place=${place("inbox")}
     sandbox="allow-same-origin"
     srcdoc=${emailHtml}
+    tabindex="-1"
     title=${title}
     @load=${guardEmail}
   ></iframe>
@@ -2762,6 +2970,8 @@ interface CheckView {
   canEdit?: boolean;
   /** Whether Custom Plain Text editing is allowed (true even in Full HTML Mode when not read-only). */
   canEditPlainText?: boolean;
+  /** Specific Email Inspector fields hidden by the host (`hideEmailFields`). */
+  hideEmailFields?: readonly EmailField[] | undefined;
   /** Whether Email style settings are hidden by the host (`hideEmailStyle`). */
   hideEmailStyle?: boolean;
   /** Whether the Host app supplied `checkLinks`, so there's a "Check links" button. */
@@ -2772,6 +2982,8 @@ interface CheckView {
   mergeTags: MergeTags;
   mergeTagSyntax?: MergeTagSyntax | undefined;
   personas?: readonly TestPersona[] | undefined;
+  /** Host-owned fallback preheader displayed when the document's preheader is empty. */
+  preheader?: string | undefined;
   sender: string | undefined;
   /** Whether the Host app sends tests, so there's a button to. */
   sendsTests: boolean;
@@ -2796,14 +3008,27 @@ interface CheckView {
  * inbox shows the email's first words.
  */
 const renderInboxHeader = (
-  { email, mergeTags, sender, subject, text }: CheckView,
+  {
+    email,
+    mergeTags,
+    preheader: hostPreheader,
+    sender,
+    subject,
+    text,
+  }: CheckView,
   shownWords: string | undefined,
   samples: boolean
 ) => {
   const sample = (value: string) =>
     samples ? withSamples(value, mergeTags) : value;
-  const preheader = email.settings.preheader?.trim()
-    ? sample(email.settings.preheader)
+  let effectivePreheader: string | undefined;
+  if (email.settings.preheader?.trim()) {
+    effectivePreheader = email.settings.preheader;
+  } else if (hostPreheader?.trim()) {
+    effectivePreheader = hostPreheader;
+  }
+  const preheader = effectivePreheader
+    ? sample(effectivePreheader)
     : shownWords;
   const time = new Intl.DateTimeFormat(text("language"), {
     timeStyle: "short",
@@ -2964,7 +3189,7 @@ const valuesOf = (
   };
 };
 
-const resolveProblemWordIds = (
+export const resolveProblemWordIds = (
   problem: Problem,
   words: { title: StringId; why: StringId },
   values: TextValues,
@@ -2976,7 +3201,9 @@ const resolveProblemWordIds = (
   if (
     problem.code === "html-too-large" &&
     checked.maxHtmlKilobytes !== undefined &&
-    checked.size <= 102
+    Number.isFinite(checked.maxHtmlKilobytes) &&
+    checked.maxHtmlKilobytes > 0 &&
+    Math.floor(checked.maxHtmlKilobytes * 1024) < GMAIL_CLIP_BYTES
   ) {
     return { titleId: "problem.sizeBrand", whyId: "problem.sizeBrandWhy" };
   }
@@ -3045,12 +3272,20 @@ const dynamicProblemWords = (
 };
 
 /** A Problem's title and why, for the note beside the field its fix focuses. */
-const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
+export const problemWords = (
+  problem: Problem,
+  view: CheckView,
+  checked: Checked
+) => {
   const { text, email } = view;
   const where = whereOf(problem, email, text);
+  const isHostOwnedEnvelopeField =
+    (problem.field === "subject" ||
+      (problem.field === "preheader" && checked.usedHostPreheader)) &&
+    problem.blockId === undefined;
   const dynamic = dynamicProblemWords(problem, where.words, text);
   if (dynamic) {
-    return dynamic;
+    return isHostOwnedEnvelopeField ? { ...dynamic, fix: undefined } : dynamic;
   }
   const block =
     problem.blockId === undefined || isHtmlDocument(email)
@@ -3075,7 +3310,7 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
     checked
   );
   let fixId = words.fix;
-  if (problem.field === "subject" && problem.blockId === undefined) {
+  if (isHostOwnedEnvelopeField) {
     fixId = undefined;
   } else if (
     problem.code === "no-unsubscribe-link" &&
@@ -3171,6 +3406,38 @@ const isHiddenStyleProblem = (problem: Problem, view: CheckView): boolean => {
   );
 };
 
+export const isHiddenEmailFieldProblem = (
+  problem: Problem,
+  view: CheckView
+): boolean => {
+  const hidden = view.hideEmailFields;
+  if (!hidden || hidden.length === 0) {
+    return false;
+  }
+  const isEmailLevel =
+    problem.blockId === undefined &&
+    problem.rowId === undefined &&
+    problem.columnId === undefined;
+  if (
+    isEmailLevel &&
+    problem.field !== undefined &&
+    hidden.includes(problem.field as EmailField)
+  ) {
+    return true;
+  }
+  return Boolean(
+    problem.fix?.commands.some(
+      (cmd) =>
+        cmd.type === "updateEmailSettings" &&
+        hidden.some(
+          (field) =>
+            Object.hasOwn(cmd.settings, field) &&
+            cmd.settings[field] !== undefined
+        )
+    )
+  );
+};
+
 const renderApplyFixButton = (
   problem: Problem,
   id: string,
@@ -3181,7 +3448,8 @@ const renderApplyFixButton = (
     !fix ||
     view.canEdit === false ||
     !view.events.onApplyFix ||
-    isHiddenStyleProblem(problem, view)
+    isHiddenStyleProblem(problem, view) ||
+    isHiddenEmailFieldProblem(problem, view)
   ) {
     return nothing;
   }
@@ -3238,8 +3506,10 @@ const renderProblem = (
   const id = `${prefix}-${index}`;
   const isAdvisory = problem.severity === "advisory";
   const hiddenStyle = isHiddenStyleProblem(problem, view);
+  const hiddenEmailField = isHiddenEmailFieldProblem(problem, view);
   const hasOneClickFix =
     !hiddenStyle &&
+    !hiddenEmailField &&
     Boolean(problem.fix) &&
     view.canEdit !== false &&
     Boolean(view.events.onApplyFix);
@@ -3256,7 +3526,7 @@ const renderProblem = (
         <div class="problem-fix">
           ${renderApplyFixButton(problem, id, view)}
           ${
-            fix && view.canEdit !== false && !hiddenStyle
+            fix && view.canEdit !== false && !hiddenStyle && !hiddenEmailField
               ? html`<button
                   aria-describedby=${`${id} ${id}-where`}
                   class=${hasOneClickFix ? "problem-edit-link" : "text-button"}
@@ -3269,13 +3539,13 @@ const renderProblem = (
               : nothing
           }
           ${
-            hasOneClickFix || isAdvisory || hiddenStyle
+            hasOneClickFix || isAdvisory || hiddenStyle || hiddenEmailField
               ? nothing
               : renderCheckAiFixButton(problem, id, view.ai, view.text)
           }
         </div>
         ${
-          hasOneClickFix || isAdvisory || hiddenStyle
+          hasOneClickFix || isAdvisory || hiddenStyle || hiddenEmailField
             ? nothing
             : renderCheckAiFixBox(problem, view.ai, view.text)
         }
