@@ -9,6 +9,28 @@ import type { Text } from "./text.js";
 
 export { rewriteCommandsForLocale } from "@mailquilt/core";
 
+/** Normalizes a translation locale code (`""`, whitespace, `null`, or `undefined` → `undefined`). */
+export const normalizeLocale = (
+  value: string | null | undefined
+): string | undefined => {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed || undefined;
+};
+
+/**
+ * Resolves the locale forwarded to the renderer during export:
+ * `null` explicitly exports the primary/base document, `undefined` uses the
+ * active locale, and any string exports that specific locale.
+ */
+export const resolveExportLocale = (
+  requested: string | null | undefined,
+  activeLocale: string | undefined
+): string | undefined =>
+  requested === null ? undefined : (requested ?? activeLocale);
+
 export interface LocaleOption {
   readonly code: string | undefined;
   readonly label: string;

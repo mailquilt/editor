@@ -17,7 +17,7 @@ export const ElementTypesCheck = () => {
   return (
     <>
       <mailquilt-editor value={null} />
-      <mailquilt-editor value={emptyEmail} />
+      <mailquilt-editor locale={undefined} value={emptyEmail} />
       <mailquilt-editor
         createComment={(input) => {
           void input.body;
@@ -26,6 +26,7 @@ export const ElementTypesCheck = () => {
           void input.threadId;
         }}
         inert={undefined}
+        locale="fr"
         mergeTags={[
           {
             label: undefined,
@@ -61,11 +62,12 @@ export const ElementTypesCheck = () => {
         value={maybeEmail}
       />
       <mailquilt-shell value={null} />
-      <mailquilt-shell value={emptyEmail} />
+      <mailquilt-shell locale={undefined} value={emptyEmail} />
       <mailquilt-shell
         actions={undefined}
         heading={undefined}
         inert={undefined}
+        locale="fr"
         onmq-change={undefined}
         onmq-error={undefined}
         ref={shellRef}
@@ -82,6 +84,10 @@ export const ElementTypesCheck = () => {
       <mailquilt-editor onChange={() => null} />
       {/* @ts-expect-error saveRow receives a SavedRow, not a number. */}
       <mailquilt-editor saveRow={(bad: number) => bad} />
+      {/* @ts-expect-error locale must be a string or undefined. */}
+      <mailquilt-editor locale={42} />
+      {/* @ts-expect-error locale must be a string or undefined. */}
+      <mailquilt-shell locale={42} />
     </>
   );
 };

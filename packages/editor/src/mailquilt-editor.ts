@@ -145,9 +145,11 @@ import { leftRailStyles, renderLeftRail } from "./left-rail.js";
 import {
   buildLocaleOptions,
   localeSwitcherStyles,
+  normalizeLocale,
   renderLocaleContextStrip,
   renderLocaleSwitcher,
   renderPhoneLocaleSection,
+  resolveExportLocale,
   rewriteCommandsForLocale,
 } from "./locale-switcher.js";
 import type { createMediaLibrary } from "./media-library.js";
@@ -232,7 +234,10 @@ import {
   topBarStyles,
 } from "./top-bar.js";
 import type { Device, Mode, TopBarEvents } from "./top-bar.js";
-import { takeValueSetEarly } from "./value-set-early.js";
+import {
+  capturePropertiesSetEarly,
+  takeValueSetEarly,
+} from "./value-set-early.js";
 import { createVideos } from "./videos.js";
 import { createWebFonts, usableFonts } from "./web-fonts.js";
 import type { HostFont } from "./web-fonts.js";
@@ -713,6 +718,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       type: Boolean,
     },
     hideTopBar: { attribute: "hide-top-bar", reflect: true, type: Boolean },
+    locale: { noAccessor: true },
     importHtml: {
       attribute: false,
       hasChanged: (next: unknown, previous: unknown) =>
@@ -1139,6 +1145,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     view: () => this.#selection.selectedText,
   });
   #activeLocale: string | undefined;
+  #declaredLocale: string | undefined;
   #localeMenuOpen = false;
   #mergeTagFallback = "";
 
@@ -2662,6 +2669,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       },
       { capture: true }
     );
+    const earlyLocale = capturePropertiesSetEarly(this, ["locale"]);
+    if (earlyLocale.has("locale")) {
+      this.locale = earlyLocale.get("locale") as string | undefined;
+    }
     takeValueSetEarly(this);
   }
 
@@ -2704,7 +2715,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   /** Returns the final HTML. The email compiler loads the first time this is called. */
   async exportHtml(options?: {
-    locale?: string | undefined;
+    locale?: string | null | undefined;
     mergeTagSyntax?: MergeTagSyntax | undefined;
     persona?: TestPersona | undefined;
   }) {
@@ -2712,7 +2723,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!doc) {
       throw new Error("<mailquilt-editor> has no document to export");
     }
-    const locale = options?.locale ?? this.#activeLocale;
+    const locale = resolveExportLocale(options?.locale, this.#activeLocale);
     const mergeTagSyntax = options?.mergeTagSyntax ?? this.mergeTagSyntax;
     return await renderEmail(doc, {
       customBlocks: this.customBlocks,
@@ -2728,7 +2739,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
    * that show only text. It needs no HTML compilation, so it returns at once.
    */
   exportText(options?: {
-    locale?: string | undefined;
+    locale?: string | null | undefined;
     mergeTagSyntax?: MergeTagSyntax | undefined;
     persona?: TestPersona | undefined;
   }) {
@@ -2736,7 +2747,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (!doc) {
       throw new Error("<mailquilt-editor> has no document to export");
     }
-    const locale = options?.locale ?? this.#activeLocale;
+    const locale = resolveExportLocale(options?.locale, this.#activeLocale);
     const mergeTagSyntax = options?.mergeTagSyntax ?? this.mergeTagSyntax;
     return renderText(doc, {
       customBlocks: this.customBlocks,
@@ -2895,6 +2906,20 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#topBarEvents.selectDevice(device);
   }
 
+  /** Active translation locale code, or `undefined` for the primary email. */
+  get locale(): string | undefined {
+    return this.#activeLocale;
+  }
+
+  set locale(value: string | undefined) {
+    const normalized = normalizeLocale(value);
+    this.#declaredLocale = normalized;
+    if (normalized === this.#activeLocale) {
+      return;
+    }
+    this.#selectLocale(normalized);
+  }
+
   /** Returns the active translation locale code, or `undefined` for the primary email. */
   getLocale(): string | undefined {
     return this.#activeLocale;
@@ -2902,7 +2927,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
 
   /** Switches the active translation locale (or `undefined` for the primary email). */
   setLocale(locale: string | undefined): void {
-    this.#selectLocale(locale);
+    this.#selectLocale(normalizeLocale(locale));
   }
 
   /** Returns the active layout preset (`"studio"` or `"simple"`). */
@@ -4396,19 +4421,23 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   #selectLocale(nextLocale: string | undefined, returnFocus = false) {
+    const normalized = normalizeLocale(nextLocale);
+    const previous = this.#activeLocale;
     this.#localeMenuOpen = false;
     if (this.#phone && this.#phoneSheet.open === "menu") {
       this.#phoneSheet.forget();
     }
-    if (nextLocale !== this.#activeLocale) {
-      this.#activeLocale = nextLocale;
+    if (normalized === previous) {
+      this.requestUpdate();
+    } else {
+      this.#activeLocale = normalized;
       this.#check?.forget();
       const doc = this.#editor?.getDocument();
       if (doc) {
         this.#syncTextViewsForActiveLocale(doc);
       }
+      this.requestUpdate("locale", previous);
     }
-    this.requestUpdate();
     if (returnFocus) {
       void this.#focusLocaleTrigger();
     }
@@ -6836,7 +6865,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#replyDrafts.clear();
     this.#replyErrors.clear();
     this.#replySubmittingThreadId = undefined;
-    this.#activeLocale = undefined;
+    this.#activeLocale = this.#declaredLocale;
     this.#localeMenuOpen = false;
     this.#mergeTagFallback = "";
     this.#started = false;

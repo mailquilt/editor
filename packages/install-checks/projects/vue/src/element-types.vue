@@ -63,6 +63,7 @@ void useProgrammatic;
     :saveRow="() => undefined"
     :uploadImage="uploadImage"
     :value.prop="null"
+    locale="fr"
     theme="dark"
     @mq-change="keep($event.detail.document)"
     @mq-error="show($event.detail.reason)"
@@ -87,6 +88,7 @@ void useProgrammatic;
     :value.prop="null"
     actions="export-html"
     heading="Newsletter"
+    locale="fr"
     save-key="my-app:email"
     theme="auto"
     @mq-change="keep($event.detail.document)"
@@ -108,4 +110,8 @@ void useProgrammatic;
   <mailquilt-shell @mq-error="count($event.detail.reason)" />
   <!-- @vue-expect-error A tag needs the name that goes between its braces. -->
   <mailquilt-shell :mergeTags="[{ label: 'First name' }]" />
+  <!-- @vue-expect-error locale must be a string or undefined. -->
+  <mailquilt-editor :locale="42" />
+  <!-- @vue-expect-error locale must be a string or undefined. -->
+  <mailquilt-shell :locale="42" />
 </template>

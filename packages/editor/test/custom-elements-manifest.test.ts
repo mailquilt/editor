@@ -17,6 +17,7 @@ describe(buildEditorManifests, () => {
     const expectedShared = [
       ...HOST_APP_PROPERTIES,
       "chrome",
+      "locale",
       "preset",
       "theme",
       "value",

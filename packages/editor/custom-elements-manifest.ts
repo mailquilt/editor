@@ -245,6 +245,13 @@ const EDITOR_ATTRIBUTES: readonly CemAttribute[] = [
     type: { text: "boolean" },
   },
   {
+    description:
+      'Active translation locale code (for example "fr" or "ar"), or undefined for the primary email.',
+    fieldName: "locale",
+    name: "locale",
+    type: { text: "string | undefined" },
+  },
+  {
     default: '"studio"',
     description:
       'Layout preset: "studio" (full Studio layout) or "simple" (distraction-free writing sheet with inline slash commands).',
@@ -487,6 +494,14 @@ const SHARED_FIELDS: readonly CemField[] = [
     type: { text: "ImportHtmlHandler | undefined" },
   },
   {
+    attribute: "locale",
+    description:
+      "Active translation locale code, or undefined for the primary email.",
+    kind: "field",
+    name: "locale",
+    type: { text: "string | undefined" },
+  },
+  {
     description:
       "Media library provider powering the built-in image picker modal.",
     kind: "field",
@@ -721,7 +736,7 @@ const SHARED_METHODS: readonly CemMethod[] = [
         name: "options",
         optional: true,
         type: {
-          text: "{ locale?: string; mergeTagSyntax?: MergeTagSyntax; persona?: TestPersona }",
+          text: "{ locale?: string | null | undefined; mergeTagSyntax?: MergeTagSyntax; persona?: TestPersona }",
         },
       },
     ],
@@ -736,7 +751,7 @@ const SHARED_METHODS: readonly CemMethod[] = [
         name: "options",
         optional: true,
         type: {
-          text: "{ locale?: string; mergeTagSyntax?: MergeTagSyntax; persona?: TestPersona }",
+          text: "{ locale?: string | null | undefined; mergeTagSyntax?: MergeTagSyntax; persona?: TestPersona }",
         },
       },
     ],
