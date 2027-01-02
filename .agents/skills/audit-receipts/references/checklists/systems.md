@@ -1,0 +1,16 @@
+# Systems, memory, concurrency, Go/Rust/JVM/C++, and hot paths
+
+Use `Find` to trigger investigation and `Clear` to avoid false alarms. Respect version gates before flagging language-specific traps.
+
+- **Buffers, bounds & integer overflow:** *Find:* unchecked index/slice/copy lengths, missing NUL terminator or header space, signed/unsigned mismatch, or unchecked multiplication/addition in allocation size math. *Clear:* bounds-checked slice APIs or checked arithmetic (`checked_mul`/`size_t` overflow check).
+- **Lifetimes, ownership & `unsafe`:** *Find:* use-after-free, double-free, returning pointer/reference to stack local, missing cleanup on error paths, or `unsafe` blocks / raw pointers violating aliasing, alignment, or `Send`/`Sync` invariants assumed by safe callers. *Clear:* RAII/smart pointer/scoped lifetime with documented and upheld safety invariant.
+- **Data races, lock order & blocking under lock:** *Find:* shared mutable state accessed without mutex/atomic; inconsistent lock acquisition order (deadlock); holding a mutex across network/disk/channel/`.await` blocking I/O (including Rust `std::sync::Mutex` across `.await`). *Clear:* lock-free atomic/channel, consistent lock hierarchy, or lock dropped before blocking/awaiting.
+- **Version-gated language traps:**
+  - *Go (`go.mod < 1.22` only):* *Find:* goroutine/closure capturing a `for` loop variable without shadowing. *Clear:* `go.mod >= 1.22` (per-iteration loop vars) or explicit parameter pass.
+  - *Go (all versions):* *Find:* goroutine leak on unbuffered channel send without `ctx.Done()`, `defer` inside a loop delaying resource release until function return, or `http.Client{}` with zero timeout. *Clear:* context cancellation, inner helper function, or configured timeout.
+  - *JVM (`JDK 21–23` only):* *Find:* blocking I/O inside `synchronized` blocks on Virtual Threads causing carrier-thread pinning. *Clear:* `ReentrantLock`, non-virtual threads, or `JDK 24+` (JEP 491 unpinned `synchronized`).
+  - *Rust:* *Find:* `.unwrap()`/`.expect()` on untrusted runtime input in server/library paths (DoS panic), or silent `let _ = ...` discarding `Result` errors on I/O/auth writes. *Clear:* invariant proven by prior check, or test/CLI-fatal startup path.
+- **Interrupts, real-time & game/sim loops:** *Find:* heap allocation, locks, or unbounded work on deadline/ISR/per-frame hot paths; variable shared with ISR without atomic/`volatile`; physics/motion unscaled by `dt`. *Clear:* pre-allocated ring buffer/pool, atomic access, and `dt`-scaled step.
+- **Resource & error-code leaks:** *Find:* file descriptors, sockets, DB cursors, or temp files leaked on early error returns; ignored C/POSIX/syscall return values leaving half-initialized state. *Clear:* `defer`/`Drop`/RAII/checked cleanup on all exits.
+- **Portability & UB:** *Find:* signed integer overflow, uninitialized reads, strict-aliasing violations, unaligned casts, or hardcoded endianness/`usize` width on cross-target code. *Clear:* defined unsigned/explicit-width operations (`uint32_t`, `le32toh`).
+- **Performance proof:** *Find:* algorithmic blowup (O(N²) on user-controlled N, repeated allocations/regex compilation in inner loops). *Clear:* cold startup/config path or bounded tiny N — never speculate on micro-benchmark constants without evidence.

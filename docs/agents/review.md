@@ -6,17 +6,21 @@ Six broad reviews ran before `0.1.0` (#36). Each had the same open-ended brief a
 
 A review answers one question. If the request doesn't say which, ask.
 
-- **Is it ready to ship?** Report only findings at the release bar. Start with "ready" or "not ready".
+- **What's wrong with this change?** Review the diff and the code it touches, nothing else, using `review-receipts`. This is the review that runs on every pull request.
+- **Is it ready to ship?** Run `audit-receipts` against the release bar. Report only findings at the release bar. Start with "ready" or "not ready".
 - **How well is it written?** One reviewer reads the whole package as a design. Score each area out of 10, give the reason for every point lost, then the three to five changes that would raise the score most.
-- **What's wrong with this change?** Review the diff and the code it touches, nothing else.
 
 ## Review each change before it merges
 
-Four broad audits ran before `0.2.0`. Their scores never rose, because each looked harder than the last, and several of the bugs they found had come in with the fixes for the audit before. The one review that was cheap and found what mattered read only what had merged since the last one. So the review that runs every time is the third question, on each pull request, against the release bar below:
+Four broad audits ran before `0.2.0`. Their scores never rose, because each looked harder than the last, and several of the bugs they found had come in with the fixes for the audit before. The one review that was cheap and found what mattered read only what had merged since the last one. So the review that runs every time is the first question, on each pull request, against the release bar below:
 
 - Read the diff and the code it touches. For a refactor, compare what the old code did with what the new code does.
-- Check each sentence the pull request adds to the docs or a changeset against the code, by running it or by a test.
+- Check each sentence the pull request adds to the docs, READMEs, `skills/mailquilt/`, or a changeset against the code, by running it or by a test.
+- Check the change against `docs/agents/decisions.md` and `docs/adr/`. A change that goes against one of them says so and updates it.
+- For editor or site UI changes, also run `docs/agents/design.md` (with `frontend-receipts` and `editor-screens`) and sync `docs/agents/decisions.md` in the same PR.
+- For public copy, docs, comparison, or `skills/mailquilt/` changes, also run `writing-receipts` (plus `seo-receipts` on SEO-facing pages) and verify every technical claim against package source.
 - A change to a public type that already shipped in an earlier release, or to the saved format, is a breaking change, and its changeset says "Breaking". Additions to a type first introduced in the same unreleased release (such as `StringId` before `0.4.0`) aren't marked breaking until after that release ships.
+- Wait for every required check to pass before merging. Nobody merges around a failed or unfinished check.
 
 A broad review of the whole codebase is for before a major version, or when the maintainer asks for one.
 
@@ -56,7 +60,7 @@ Anything else goes in the backlog issue, unless the maintainer asks for it.
 
 ## Before the pull request
 
-Run a pre-PR code review against the release bar above once, when the work is finished (for example with the `review-receipts` skill, checking every finding against the code before reporting it). For a change to the editor's interface or the site, run the fresh design review (`docs/agents/design.md`, step 7) at the same time. Run either again only when the fixes changed more than the findings asked. On mailquilt, running the code review again after each round of fixes cost about 10 minutes a ticket.
+Run `review-receipts` against the release bar above once, when the work is finished (checking every finding against the code before reporting it, and ending with a **Not Verified / Blind Spots** receipt). For a change to the editor's interface or the site, run the fresh design review (`docs/agents/design.md`, step 7) at the same time. Run either again only when the fixes changed more than the findings asked. On mailquilt, running the code review again after each round of fixes cost about 10 minutes a ticket.
 
 ## On a pull request
 

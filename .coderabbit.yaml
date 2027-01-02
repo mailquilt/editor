@@ -153,7 +153,9 @@ knowledge_base:
       - files: "docs/agents/testing.md"
         applyTo: "**/test/**,**/browser-tests/**,**/tests/**"
       - files: "docs/agents/design.md"
-        applyTo: "packages/editor/**,apps/docs/**"
+        applyTo: "packages/editor/**"
+      - files: "docs/agents/design.md,apps/docs/README.md"
+        applyTo: "apps/docs/**"
 
 issue_enrichment:
   auto_enrich:

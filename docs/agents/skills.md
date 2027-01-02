@@ -1,10 +1,10 @@
 # Agent skills
 
-Skills are only for areas where they change how an agent works, not for every package. They're installed per project, in `.agents/skills/`, with links in `.claude/skills/`. Install each skill below when its work starts, and check first that it still exists.
+Skills are only for areas where they change how an agent works, not for every package. Third-party skills are installed per project in `.agents/skills/`, pinned in `skills-lock.json`, and symlinked into `.claude/skills/`. See the **Skill-First Dispatch** table in `AGENTS.md` for which skill runs first for each kind of task.
 
-The planning and build flow is `grill-with-docs` → `to-spec` → `to-tickets` → `implement` for each ticket.
+The manual planning and build flow is `/grill-with-docs` → `/to-spec` → `/to-tickets` → `/implement` for each ticket (with `/triage` for issue triage).
 
-UI work on the editor or the site uses `frontend-design` for visual direction and `emil-design-eng` for interaction polish, as `docs/agents/design.md` sets out.
+UI, copy, SEO, code review, and release audit work route through `frontend-receipts`, `writing-receipts`, `seo-receipts`, `review-receipts`, and `audit-receipts` respectively, alongside framework/tooling skills (`lit-best-practices`, `tsdown`, `vitest`, `playwright-best-practices`, `ultracite`). Mailquilt docs and decision ledgers always win when a generic skill default disagrees.
 
 ## Historical skill notes
 
