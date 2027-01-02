@@ -711,4 +711,263 @@ test.describe("programmatic API on <mailquilt-shell>", () => {
       unlockedOk: true,
     });
   });
+
+  test("exports base locale with { locale: null } and syncs declarative locale without redundant mq-view-change events", async ({
+    page,
+  }) => {
+    await page.goto("/shell.html");
+    await expect(textBlock(page)).toHaveText("Hello");
+
+    const result = await page.evaluate(async () => {
+      const multilingualDoc = {
+        kind: "blocks" as const,
+        rows: [
+          {
+            columns: [
+              {
+                blocks: [
+                  {
+                    id: "b1",
+                    props: {
+                      content: {
+                        content: [
+                          {
+                            content: [{ text: "Hello English", type: "text" }],
+                            type: "paragraph",
+                          },
+                        ],
+                        type: "doc",
+                      },
+                    },
+                    type: "text",
+                  },
+                ],
+                id: "c1",
+                props: {},
+                width: 100,
+              },
+            ],
+            id: "r1",
+            props: {},
+          },
+        ],
+        settings: {
+          backgroundColor: "#ffffff",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          language: "en",
+          width: 600,
+        },
+        translations: {
+          de: {
+            blocks: {
+              b1: {
+                content: {
+                  content: [
+                    {
+                      content: [{ text: "Hallo Deutsch", type: "text" }],
+                      type: "paragraph",
+                    },
+                  ],
+                  type: "doc",
+                },
+              },
+            },
+          },
+          fr: {
+            blocks: {
+              b1: {
+                content: {
+                  content: [
+                    {
+                      content: [{ text: "Bonjour Francais", type: "text" }],
+                      type: "paragraph",
+                    },
+                  ],
+                  type: "doc",
+                },
+              },
+            },
+          },
+        },
+        version: 7 as const,
+      };
+
+      // Editor: declarative locale set before value, export matrix, dedupe, and setLocale/getLocale interop.
+      const editor = document.createElement(
+        "mailquilt-editor"
+      ) as MailquiltEditor;
+      editor.availableLocales = [
+        { code: "fr", label: "Français" },
+        { code: "de", label: "Deutsch" },
+      ];
+      editor.locale = "fr";
+      editor.value = multilingualDoc;
+      document.body.append(editor);
+      await editor.updateComplete;
+
+      const viewLocales: (string | undefined)[] = [];
+      editor.addEventListener("mq-view-change", (event) => {
+        viewLocales.push(event.detail.locale);
+      });
+
+      const initialEditorLocale = {
+        getLocale: editor.getLocale(),
+        prop: editor.locale,
+      };
+
+      const editorExports = {
+        baseHtml: await editor.exportHtml({ locale: null }),
+        baseText: editor.exportText({ locale: null }),
+        defaultHtml: await editor.exportHtml(),
+        defaultText: editor.exportText(),
+        germanHtml: await editor.exportHtml({ locale: "de" }),
+        germanText: editor.exportText({ locale: "de" }),
+      };
+
+      // Setting the same normalized value should not emit mq-view-change.
+      editor.locale = "fr";
+      editor.locale = " fr ";
+      editor.setLocale("fr");
+      await editor.updateComplete;
+      const afterSameCount = viewLocales.length;
+
+      // Switching via setLocale keeps .locale in sync.
+      editor.setLocale("de");
+      await editor.updateComplete;
+      const afterImperativeDe = {
+        getLocale: editor.getLocale(),
+        prop: editor.locale,
+      };
+
+      // Setting declarative .locale back to "fr" after imperative switch works.
+      editor.locale = "fr";
+      await editor.updateComplete;
+      const afterBackToFr = {
+        getLocale: editor.getLocale(),
+        prop: editor.locale,
+      };
+
+      // Clearing via undefined and repeating with "" only emits once.
+      editor.locale = undefined;
+      await editor.updateComplete;
+      const afterClearCount = viewLocales.length;
+      editor.locale = "";
+      editor.locale = undefined;
+      await editor.updateComplete;
+      const afterRedundantClearCount = viewLocales.length;
+
+      // HTML attribute set and remove updates locale.
+      editor.setAttribute("locale", "de");
+      await editor.updateComplete;
+      const afterAttrSet = editor.locale;
+      editor.removeAttribute("locale");
+      await editor.updateComplete;
+      const afterAttrRemove = editor.locale;
+
+      editor.remove();
+
+      // Shell: declarative locale forwarding, export matrix, and interop.
+      const testShell = document.createElement(
+        "mailquilt-shell"
+      ) as MailquiltShell;
+      testShell.availableLocales = [
+        { code: "fr", label: "Français" },
+        { code: "de", label: "Deutsch" },
+      ];
+      testShell.locale = "fr";
+      testShell.value = multilingualDoc;
+      document.body.append(testShell);
+      await testShell.updateComplete;
+
+      const shellViewLocales: (string | undefined)[] = [];
+      testShell.addEventListener("mq-view-change", (event) => {
+        shellViewLocales.push(event.detail.locale);
+      });
+
+      const shellInitial = {
+        getLocale: testShell.getLocale(),
+        prop: testShell.locale,
+      };
+      const shellExports = {
+        baseHtml: await testShell.exportHtml({ locale: null }),
+        baseText: testShell.exportText({ locale: null }),
+        defaultHtml: await testShell.exportHtml(),
+        defaultText: testShell.exportText(),
+        germanHtml: await testShell.exportHtml({ locale: "de" }),
+        germanText: testShell.exportText({ locale: "de" }),
+      };
+
+      testShell.locale = "fr";
+      await testShell.updateComplete;
+      const shellAfterSameCount = shellViewLocales.length;
+
+      testShell.locale = undefined;
+      await testShell.updateComplete;
+      const shellAfterClear = {
+        events: shellViewLocales.length,
+        getLocale: testShell.getLocale(),
+        prop: testShell.locale,
+      };
+
+      testShell.remove();
+
+      return {
+        afterAttrRemove,
+        afterAttrSet,
+        afterBackToFr,
+        afterClearCount,
+        afterImperativeDe,
+        afterRedundantClearCount,
+        afterSameCount,
+        editorBaseHasEnglish:
+          editorExports.baseHtml.includes("Hello English") &&
+          !editorExports.baseHtml.includes("Bonjour Francais") &&
+          editorExports.baseText.includes("Hello English") &&
+          !editorExports.baseText.includes("Bonjour Francais"),
+        editorDefaultHasFrench:
+          editorExports.defaultHtml.includes("Bonjour Francais") &&
+          editorExports.defaultText.includes("Bonjour Francais"),
+        editorGermanHasGerman:
+          editorExports.germanHtml.includes("Hallo Deutsch") &&
+          editorExports.germanText.includes("Hallo Deutsch"),
+        initialEditorLocale,
+        shellAfterClear,
+        shellAfterSameCount,
+        shellBaseHasEnglish:
+          shellExports.baseHtml.includes("Hello English") &&
+          !shellExports.baseHtml.includes("Bonjour Francais") &&
+          shellExports.baseText.includes("Hello English") &&
+          !shellExports.baseText.includes("Bonjour Francais"),
+        shellDefaultHasFrench:
+          shellExports.defaultHtml.includes("Bonjour Francais") &&
+          shellExports.defaultText.includes("Bonjour Francais"),
+        shellGermanHasGerman:
+          shellExports.germanHtml.includes("Hallo Deutsch") &&
+          shellExports.germanText.includes("Hallo Deutsch"),
+        shellInitial,
+        viewLocales,
+      };
+    });
+
+    expect(result).toStrictEqual({
+      afterAttrRemove: undefined,
+      afterAttrSet: "de",
+      afterBackToFr: { getLocale: "fr", prop: "fr" },
+      afterClearCount: 3,
+      afterImperativeDe: { getLocale: "de", prop: "de" },
+      afterRedundantClearCount: 3,
+      afterSameCount: 0,
+      editorBaseHasEnglish: true,
+      editorDefaultHasFrench: true,
+      editorGermanHasGerman: true,
+      initialEditorLocale: { getLocale: "fr", prop: "fr" },
+      shellAfterClear: { events: 1, getLocale: undefined, prop: undefined },
+      shellAfterSameCount: 0,
+      shellBaseHasEnglish: true,
+      shellDefaultHasFrench: true,
+      shellGermanHasGerman: true,
+      shellInitial: { getLocale: "fr", prop: "fr" },
+      viewLocales: ["de", "fr", undefined, "de", undefined],
+    });
+  });
 });

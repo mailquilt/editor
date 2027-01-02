@@ -17,6 +17,7 @@ const trackPresence = (state: LocalPresenceState) => state;
 
 export const editor: SvelteHTMLElements["mailquilt-editor"] = {
   comments: [],
+  locale: "fr",
   mergeTags: [{ label: "First name", name: "first_name" }],
   "onmq-change": (event) => keep(event.detail.document),
   "onmq-error": (event) => show(event.detail.reason),
@@ -30,6 +31,7 @@ export const shell: SvelteHTMLElements["mailquilt-shell"] = {
   actions: "export-html",
   comments: [],
   heading: "Newsletter",
+  locale: "fr",
   "onmq-change": (event) => keep(event.detail.document),
   "onmq-error": (event) => show(event.detail.reason),
   "onmq-presence": (event) => trackPresence(event.detail),
@@ -57,6 +59,7 @@ export const emptyEditor: SvelteHTMLElements["mailquilt-editor"] = {
 };
 
 export const undefinedEditor: SvelteHTMLElements["mailquilt-editor"] = {
+  locale: undefined,
   value: undefined,
 };
 
@@ -65,12 +68,23 @@ export const emptyShell: SvelteHTMLElements["mailquilt-shell"] = {
 };
 
 export const undefinedShell: SvelteHTMLElements["mailquilt-shell"] = {
+  locale: undefined,
   value: undefined,
 };
 
 export const unknownTheme: SvelteHTMLElements["mailquilt-editor"] = {
   // @ts-expect-error The theme is light, dark or auto.
   theme: "blue",
+};
+
+export const invalidLocale: SvelteHTMLElements["mailquilt-editor"] = {
+  // @ts-expect-error locale must be a string or undefined.
+  locale: 42,
+};
+
+export const invalidShellLocale: SvelteHTMLElements["mailquilt-shell"] = {
+  // @ts-expect-error locale must be a string or undefined.
+  locale: 42,
 };
 
 // @ts-expect-error An email isn't a number.

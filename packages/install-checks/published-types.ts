@@ -890,6 +890,10 @@ export const v6EditorAndRenderer = (
   shell.availableLocales = [v6Locale];
   shell.canLock = true;
   shell.canUnlock = false;
+  editor.locale = "fr";
+  editor.locale = undefined;
+  shell.locale = "ar";
+  shell.locale = undefined;
   shell.mergeTagSyntax = v6CustomSyntax;
   shell.updateSyncedRow = v6SyncedRowHandler;
   shell.personas = [v6Persona];
@@ -902,6 +906,10 @@ export const v6EditorAndRenderer = (
   const resolvedDoc = resolveDocumentLocale(doc, "ar");
 
   return {
+    baseHtml: editor.exportHtml({ locale: null }),
+    baseShellHtml: shell.exportHtml({ locale: null }),
+    baseShellText: shell.exportText({ locale: null }),
+    baseText: editor.exportText({ locale: null }),
     checked: checkEmail(doc, {
       locale: "ar",
       mergeTagSyntax: v6Syntax,

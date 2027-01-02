@@ -85,6 +85,7 @@ import { capturePropertiesSetEarly } from "./value-set-early.js";
 /** Manual getter/setter properties on `<mailquilt-shell>` rescued lazily on upgrade (SSR-safe). */
 const SHELL_EARLY_PROPERTIES = [
   "value",
+  "locale",
   "ai",
   "checkLinks",
   "createComment",
@@ -220,6 +221,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     actions: {},
     chrome: { reflect: true },
     heading: {},
+    locale: { noAccessor: true },
     preset: { reflect: true },
     saveKey: { attribute: "save-key" },
     // Reflected, as the theme is drawn from the attribute.
@@ -877,6 +879,18 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare chrome: MailquiltChrome | undefined;
   /** The Shell's own heading, `shell.email` in `strings`, when unset or empty. */
   declare heading: string | null | undefined;
+  /** As on `<mailquilt-editor>`: active translation locale code, or `undefined` for the primary email. */
+  get locale(): string | undefined {
+    return this.#editor.locale;
+  }
+
+  set locale(value: string | undefined) {
+    const previous = this.#editor.locale;
+    this.#editor.locale = value;
+    if (this.#editor.locale !== previous) {
+      this.requestUpdate("locale", previous);
+    }
+  }
   /** As on `<mailquilt-editor>`: `"studio"` (default) or `"simple"`. */
   declare preset: MailquiltPreset | undefined;
   /** Where the email is kept in the browser. Without it, nothing is stored. */

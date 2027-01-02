@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  normalizeLocale,
+  resolveExportLocale,
+} from "../src/locale-switcher.js";
+import {
   ar,
   de,
   en,
@@ -198,5 +202,37 @@ describe("@mailquilt/editor/locales", () => {
     expect(createText(() => he)("check.toFixMany", { count: 2 })).toBe(
       he["check.toFixMany.two"]?.replace("{count}", "2")
     );
+  });
+
+  it("normalizes locale values and resolves export locales including explicit null for the base email", () => {
+    expect({
+      empty: normalizeLocale(""),
+      nullValue: normalizeLocale(null),
+      padded: normalizeLocale(" fr "),
+      undefinedValue: normalizeLocale(undefined),
+      whitespace: normalizeLocale("   "),
+    }).toStrictEqual({
+      empty: undefined,
+      nullValue: undefined,
+      padded: "fr",
+      undefinedValue: undefined,
+      whitespace: undefined,
+    });
+
+    expect({
+      activeFallback: resolveExportLocale(undefined, "fr"),
+      baseWhenUnset: resolveExportLocale(undefined, undefined),
+      emptyStringPreserved: resolveExportLocale("", "fr"),
+      explicitBaseNull: resolveExportLocale(null, "fr"),
+      explicitBaseNullWhenUnset: resolveExportLocale(null, undefined),
+      explicitLocale: resolveExportLocale("de", "fr"),
+    }).toStrictEqual({
+      activeFallback: "fr",
+      baseWhenUnset: undefined,
+      emptyStringPreserved: "",
+      explicitBaseNull: undefined,
+      explicitBaseNullWhenUnset: undefined,
+      explicitLocale: "de",
+    });
   });
 });
