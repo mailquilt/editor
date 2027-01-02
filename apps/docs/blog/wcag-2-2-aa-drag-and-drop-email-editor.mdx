@@ -1,0 +1,72 @@
+---
+title: Making a Drag-and-Drop Email Editor WCAG 2.2 AA
+type: blog
+date: 2027-01-02
+description: "How Mailquilt makes drag-and-drop email editing keyboard-operable: single-Tab-stop canvas, centralized focus recovery, 320 px Reflow, and axe-core CI."
+---
+
+Most drag-and-drop email editors treat keyboard support as a couple of shortcuts bolted onto pointer code. A screen-reader user or keyboard-only marketer hits a wall as soon as they try to move a Block across Columns, reach the Inspector without tabbing through 70 controls, or edit at 400% zoom.
+
+Mailquilt 1.0 meets WCAG 2.2 at level AA across `<mailquilt-editor>` and `<mailquilt-shell>`.
+
+## Single-Tab-stop Canvas navigation (ADR 0020)
+
+Early builds put every Block and every Block's ProseMirror text editor in the Tab order. Because focusing a Block selects it, pressing `Tab` to reach the settings panel selected every Block on the way down. In an 8-Row email, reaching the settings panel took 71 `Tab` presses, and by the time focus arrived, the panel showed the last Block in the email instead of the one the person wanted to edit.
+
+[ADR 0020](https://github.com/mailquilt/editor/blob/main/docs/adr/0020-make-the-email-one-tab-stop.md) fixed this by making the entire email one Tab stop:
+
+- Only the selected Block (or the first Block when nothing is selected) has `tabindex="0"`; every other Block gets `tabindex="-1"`.
+- Only the selected Block's text editor participates in the Tab sequence.
+- `Up` and `Down` move across every Block in reading order; `Left` and `Right` move between Columns.
+- While a Row or Column is selected, every Block gets `tabindex="-1"` so no Block is a Tab stop, while empty Column Add-a-Block buttons (`data-place="addBlocks"`) remain Tab stops so an empty Row stays reachable from the keyboard; `Tab` then moves on to the action toolbar and Inspector without losing the Row or Column selection.
+
+With that rule in place, `Tab` from a Block lands in its text, then moves straight past the remaining Blocks to its controls and Inspector settings.
+
+## One declarative key map for every Key scope
+
+Core canvas, selection, toolbar, and navigation shortcuts in `<mailquilt-editor>` live in `packages/editor/src/key-map.ts` and route through `packages/editor/src/key-dispatch.ts`. Those handlers ask `keyFor()` with the active `KeyScope` (the innermost Place around the event, or a state inside one such as text with the Merge Tag picker open) instead of branching on `event.key` ad hoc. Self-contained widgets (`color-picker.ts`, `media-library.ts`, `html-code-editor.ts`, `tableCell`, and `commentsPanel`, marked `keys: []` in `key-map.ts`) own their local widget keys directly.
+
+The key map enforces four behaviors consistently across the editor:
+
+- **Full keyboard parity for dragging.** `Alt` + arrow keys move the selected Block up, down, or across Columns (creating a new Row past the top or bottom), and `Alt` + `Up`/`Down` move a selected Row in the Rows list or action toolbar. On Windows and Linux, `Alt` + `Left`/`Right` are stopped everywhere in the editor so they never trigger browser back/forward navigation.
+- **Layered `Escape` handling.** Pressing `Escape` closes exactly one layer and stops: first a tooltip or refusal notice, then an open picker or popover, then text editing back to the Block, and only when nothing inside the editor handles it does `Escape` bubble to the Host app (for example to close a host modal).
+- **Safe character shortcuts (WCAG 2.1.4).** `/` (and `Shift` + `/` on layouts like German) opens the Add panel only when focus is on a structural Place such as a Block, toolbar, or workspace — never while typing in a settings field or standard text (except the opt-in Simple preset's inline slash menu at the start of a paragraph or after whitespace).
+- **Host-page courtesy.** `Ctrl`/`⌘` + `Z` and `Ctrl`/`⌘` + `K` bubble out to the Host app when the editor has no undo step or no selected text to link.
+
+A unit test checks `apps/docs/docs/keyboard.mdx` against `key-map.ts` so the documented keys never drift from the code.
+
+## Centralized focus restoration after updates (ADR 0011)
+
+Deleting a Block, running out of Undo steps, closing a popover, or applying a fix in Check (the built-in preview and lint Mode) removes or disables the focused DOM node. If an editor leaves focus recovery to individual click handlers awaiting Lit's `updateComplete`, two updates race and focus drops to `document.body`.
+
+[ADR 0011](https://github.com/mailquilt/editor/blob/main/docs/adr/0011-move-focus-after-an-update-in-one-place.md) moved all focus and scroll restoration into a single post-render step:
+
+1. Every editing Command stays synchronous. It records a named focus target (or scroll target) and requests an update.
+2. After Lit renders, the selection module focuses the named target. If the previously focused control was removed or became `:disabled`, it falls back predictably: the next or previous Block after a delete, Undo to Redo (and vice versa), a closed popover back to its trigger button, or the workspace/Mode tab when nothing else remains.
+3. Every move, duplicate, delete, copy, cut, paste, and Check result announces what happened in a live region with the Block's Position in words (such as `"Text Block added, Row 3, Column 1, position 2 of 3."`).
+
+## 320 px phone Reflow (WCAG 1.4.10)
+
+Version 0.3 showed a "screen too narrow" notice below desktop width, which failed WCAG 1.4.10 Reflow at 400% zoom on a 1280 px monitor (320 CSS pixels wide).
+
+Below 640 px wide, `<mailquilt-editor>` now switches into its phone layout without dropping features or causing horizontal scroll:
+
+- The email renders at full width above a compact bottom dock with **+** (Add) and a target **Edit** pill.
+- Add, the Inspector (with clickable `Email / Row / Column` breadcrumbs and Move/Duplicate/Delete tiles), the Rows list, the link field, and the top bar's More menu all open as native `<dialog>` modal bottom sheets via `showModal()`.
+- Native modal dialogs keep Tab inside the sheet, make the workspace behind it inert, and return focus to the button that opened the sheet on `Escape`, Done, or a backdrop tap.
+
+## Automated Playwright and axe-core checks in CI
+
+Accessibility regressions happen quietly when someone adds a new popover or dark-theme color token. Mailquilt verifies accessibility in Playwright across two layers:
+
+- **Cross-browser keyboard and behavior tests** run in Chromium 158, Firefox 159, and WebKit 27.2, pressing the real keys from `keyboard.mdx`, checking focus order after deletes/pastes/Check fixes, and testing 320 px phone sheets.
+- **Automated `axe-core` 4.14 WCAG 2.2 AA scans** run in Chromium across light and dark themes (`theme="dark"`), desktop and phone widths, covering every Mode, Studio and Simple presets, Inspector popovers, Merge Tag pickers, Table and HTML Blocks, Check Studio, Full HTML mode, and Collaboration panels.
+
+## Known accessibility gaps
+
+- **The Host app owns page-level criteria.** WCAG 2.4.1 (Bypass blocks), 2.4.2 (Page titled), and 2.4.5 (Multiple ways) belong to the page embedding `<mailquilt-editor>` or `<mailquilt-shell>`.
+- **Accessible editor chrome does not make emails accessible automatically.** Authors still have to write meaningful alt text on Images and clear labels on Buttons; Check warns about missing alt text and low contrast, but never blocks export.
+- **Manual assistive-tech gaps.** Keyboard paths and VoiceOver on macOS Safari were checked by hand on versions 0.2 and 0.3, while releases 0.4 through 1.0 rely on automated browser and `axe-core` checks. NVDA, real browser zoom, and Windows High Contrast have not yet been audited by hand.
+- **Chromium-only `axe-core` execution.** Full `axe-core` rule scans run in Chromium; Firefox and WebKit run Playwright keyboard, focus, and security/engine-quirk suites rather than duplicating every `axe-core` pass.
+
+For the full criterion-by-criterion audit, see the [Accessibility statement](/docs/accessibility). Every shortcut is listed in [Keyboard and screen readers](/docs/keyboard), and you can test the Tab and arrow-key flow directly in the [Playground](/playground) or read other posts on the [Engineering Blog](/blog).

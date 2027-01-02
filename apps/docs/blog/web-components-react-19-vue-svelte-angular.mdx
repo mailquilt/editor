@@ -1,0 +1,112 @@
+---
+title: Shipping One Web Component Across 4 Frameworks
+type: blog
+date: 2027-01-02
+description: "Lessons shipping <mailquilt-editor> in React 19, Vue 3, Svelte 5, and Angular: renaming on* props, type-only bindings, all: initial, and CI tarballs."
+---
+
+Shipping separate React, Vue, Svelte, and Angular wrappers for an email editor usually means maintaining four runtime adapters that drift apart every time a new property or event lands. Mailquilt took a different path: `<mailquilt-editor>` and `<mailquilt-shell>` are Lit Web Components in Shadow DOM, and before 1.0 we deleted `@mailquilt/react` completely.
+
+Four real engineering bugs across React 19, Vue 3, Svelte 5, and Angular shaped the final API.
+
+## Why `on*` callback props broke across frameworks
+
+Web Components have two distinct channels from a Host app into the element: **DOM events** (dispatched outward by the element) and **JavaScript callback properties** (functions the host passes in, such as an image uploader or a comment handler that returns a Promise).
+
+Before 1.0, several callback properties started with `on` — names like `onSaveRow`, `onSyncedRowChange`, and `onCreateComment`. That collided head-on with how modern frameworks bind custom elements:
+
+- **React 19** treats any prop starting with `on` on a custom element as a DOM event listener (`addEventListener`), not a property assignment. Passing `onSaveRow={fn}` quietly registered a listener for a `"SaveRow"` event that never fires instead of setting `el.onSaveRow`.
+- **Svelte 5** follows the same `on<event>` convention for custom-element events (`onmq-change`, `onmq-error`).
+- **Vue 3** uses `@event` for listeners, while `:on*` bindings still collide with `vnode` listener normalization when mixed with JSX or `h()`.
+
+The clean fix was renaming all six host callback properties before 1.0 so no callback property starts with `on` (`onReplyComment` first became `replyComment`, then settled on `replyToComment`):
+
+| Pre-1.0 `on*` name  | 1.0 property name |
+| ------------------- | ----------------- |
+| `onSaveRow`         | `saveRow`         |
+| `onSyncedRowChange` | `updateSyncedRow` |
+| `onCreateComment`   | `createComment`   |
+| `onReplyComment`    | `replyToComment`  |
+| `onResolveComment`  | `resolveComment`  |
+| `onDeleteComment`   | `deleteComment`   |
+
+Now every callback (`uploadImage`, `pickImage`, `sendTest`, `saveRow`, `updateSyncedRow`, `checkLinks`, `importHtml`, and all four comment handlers) assigns directly as a DOM property in React 19 JSX, Vue templates, Svelte 5 markup, and Angular bindings with zero `useRef` workarounds.
+
+## Dropping `@mailquilt/react` for type-only subpaths
+
+React 19 assigns non-`on*` props that exist on a custom element's prototype directly as DOM properties and binds `onmq-change` / `onmq-error` as native DOM listeners. Once our callback names no longer collided with `on*`, a runtime React wrapper package had no job left to justify a separate npm package and bundle layer.
+
+Instead, `packages/editor/package.json` ships three type-only subpath exports (`@mailquilt/editor/react`, `@mailquilt/editor/vue`, and `@mailquilt/editor/svelte`), with `react`, `vue`, and `svelte` declared as optional `peerDependencies` of `"*"`:
+
+- **`packages/editor/src/react.ts`** augments `declare module "react" { namespace JSX { interface IntrinsicElements } }` and deliberately omits `onChange` and `onError` from `HTMLAttributes` so TypeScript nudges React hosts toward `onmq-change`, `onmq-error`, and `onmq-presence`.
+- **`packages/editor/src/vue.ts`** augments `GlobalComponents` with `$props` and `$emit` using types present across Vue 3 (avoiding Vue 3.4+/3.5+ only helper types) so `vue-tsc` checks properties and `$event`.
+- **`packages/editor/src/svelte.ts`** augments `SvelteHTMLElements` with both camelCase properties and `onmq-*` event handlers.
+- **Angular** needs no subpath at all: `CUSTOM_ELEMENTS_SCHEMA` reads `HTMLElementTagNameMap` and `HTMLElementEventMap` straight from `@mailquilt/editor`.
+
+Why `"*"` for optional peer dependencies? Under pnpm's strict virtual store, omitting the optional peer prevents TypeScript from resolving `import type ... from "vue"` inside the package's `.d.ts` file, while a narrow range would make npm reject installs alongside older framework versions.
+
+```tsx
+/// <reference types="@mailquilt/editor/react" />
+import "@mailquilt/editor";
+import type { EmailDocument, MailquiltEditor } from "@mailquilt/editor";
+
+export function EmailEditor({
+  email,
+  onSave,
+  uploadImage,
+}: {
+  email: EmailDocument;
+  onSave: (doc: EmailDocument) => void;
+  uploadImage?: MailquiltEditor["uploadImage"];
+}) {
+  return (
+    <mailquilt-editor
+      onmq-change={(event) => onSave(event.detail.document)}
+      uploadImage={uploadImage}
+      value={email}
+    />
+  );
+}
+```
+
+## Shadow DOM style isolation with `all: initial`
+
+Shadow DOM stops a Host app's CSS selectors from reaching inside `<mailquilt-editor>`, but **inherited CSS properties** (`color`, `font-family`, `font-size`, `line-height`, `direction`, `color-scheme`) still cross the shadow boundary. Embed an unguarded Shadow DOM component inside a dark Tailwind app or an RTL marketing site, and the host's inherited text color or line height leaks straight onto toolbar buttons and inputs.
+
+`packages/editor/src/theme.ts` cuts that inheritance cleanly on `.ui`:
+
+```css
+.ui {
+  all: initial;
+  direction: var(--_mq-ui-dir, ltr);
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+  color: var(--mq-color-text);
+  color-scheme: var(--mq-color-scheme);
+  font-family: var(--mq-font-family);
+  font-size: var(--mq-font-size);
+  line-height: 1.5;
+}
+```
+
+Two exceptions make `all: initial` work cleanly:
+
+1. CSS custom properties (`--mq-*`) are **not** reset by `all: initial`, so any host theme token set on `<mailquilt-editor>` still reaches inside the shadow root and wins over `:host` defaults (including `theme="dark"`).
+2. `direction` is also not reset by `all: initial`, so `.ui` explicitly sets `direction: var(--_mq-ui-dir, ltr)` — keeping editor chrome LTR by default and switching to RTL only when an Arabic or Hebrew editor locale sets `[dir="rtl"]` on `.app` or `.shell`, regardless of the host page's `dir`.
+
+## Verifying packed tarballs in real framework builds
+
+Workspace `workspace:*` links hide packaging mistakes: missing `"files"` entries, broken `exports` conditions, unresolvable peer types, or dependency regressions that only show up on a fresh install.
+
+`packages/install-checks/prepare.ts` packs four packages (`@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/editor`, and `@mailquilt/importers`) into `.tgz` tarballs, installs them with no lockfile into six standalone browser fixtures (`projects/react-vite`, `projects/vue`, `projects/svelte`, `projects/angular`, `projects/plain-js`, `projects/cdn`), fails if any Mailquilt package resolves from npm instead of its local tarball, runs strict type-checking without `skipLibCheck`, builds each app, and exercises the built apps in Playwright. In parallel, `packages/install-checks/node-checks.test.ts` packs all seven published packages into a clean Node fixture to verify exports, JSON Schemas, and `skipLibCheck: false` declaration checks.
+
+That lockfile-free install check caught a real regression the day `prosemirror-view@1.43.0` shipped (mouse clicks back into a Text Block placed the caret at the start in WebKit), which is why `packages/editor/package.json` pins `prosemirror-view` to `~1.42.9`.
+
+## Where Web Components still cost you
+
+- **React 18 still needs a `ref` wrapper.** React 18 does not assign custom-element properties or bind custom events from JSX props. React 18 hosts must attach `mq-change`/`mq-error` listeners and set `el.value` inside `useLayoutEffect` (documented in [React email editor](/docs/react#react-18)).
+- **SSR requires client-only registration.** `@mailquilt/editor` calls `customElements.define()` and references `HTMLElement`, so Next.js, Nuxt, SvelteKit, and Angular SSR must render an empty `<mailquilt-editor>` placeholder on the server and import `@mailquilt/editor` on the client — waiting until `customElements.get("mailquilt-editor")` is defined before passing object props in React 19.
+- **Angular does not type-check custom-element property bindings.** Angular's `CUSTOM_ELEMENTS_SCHEMA` types `(mq-change)` events and `#editor` template refs, but never validates `[value]` or other bound properties at compile time.
+- **Framework compiler toolchains lag TypeScript 7.** While the monorepo runs TypeScript 7, the Vue (`vue-tsc`), Svelte (`svelte-check`), and Angular 22 install-check projects run TypeScript 6 because those compilers call TypeScript's JS API.
+
+Full integration examples live in [React](/docs/react) and [Vue, Angular and Svelte](/docs/other-frameworks), the package map is in [Packages](/docs/packages), and the rest of the series is on the [Engineering Blog](/blog).

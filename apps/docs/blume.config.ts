@@ -209,12 +209,16 @@ export default defineConfig({
     title: "Mailquilt Editor Changelog",
   },
   content: {
-    // Share the app root so Blume's docs collection resolves both /docs and
-    // /changelog under one base without entry-id mismatches, leaving / for the
+    // Share the app root so Blume's docs collection resolves /docs, /changelog,
+    // and /blog under one base without entry-id mismatches, leaving / for the
     // custom landing page.
     sources: [
       filesystem({
-        include: ["docs/**/*.{md,mdx}", "changelog/**/*.{md,mdx}"],
+        include: [
+          "docs/**/*.{md,mdx}",
+          "changelog/**/*.{md,mdx}",
+          "blog/**/*.{md,mdx}",
+        ],
         root: ".",
       }),
     ],
@@ -328,6 +332,7 @@ export default defineConfig({
               "/docs/accessibility",
               "/docs/email-clients",
               { href: "/changelog", label: "Changelog" },
+              { href: "/blog", label: "Engineering blog" },
             ],
             label: "Reference",
           },
@@ -349,6 +354,17 @@ export default defineConfig({
         ],
         label: "Changelog",
         root: "/changelog",
+      },
+      {
+        items: [
+          "/blog",
+          "/blog/direct-email-html-compiler-no-mjml",
+          "/blog/wcag-2-2-aa-drag-and-drop-email-editor",
+          "/blog/web-components-react-19-vue-svelte-angular",
+          "/blog/migrating-from-unlayer-and-beefree-json",
+        ],
+        label: "Blog",
+        root: "/blog",
       },
     ],
     tabs: [
@@ -417,7 +433,7 @@ export default defineConfig({
     rss: {
       enabled: true,
       limit: 50,
-      types: ["changelog"],
+      types: ["blog", "changelog"],
     },
     // What Mailquilt Editor is, on the home page: a free, MIT-licensed library.
     software: {
