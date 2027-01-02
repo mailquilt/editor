@@ -112,6 +112,8 @@ const TOKEN_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "--mq-space-3": "Spacing scale step 3 (12px default).",
   "--mq-space-4": "Spacing scale step 4 (16px default).",
   "--mq-space-5": "Spacing scale step 5 (24px default).",
+  "--mq-min-height":
+    "Minimum height of the editor frame when not stretched by a parent container.",
   "--mq-sticky-top":
     "Top offset for sticky editor chrome when embedded under a sticky page header.",
 };
@@ -260,6 +262,13 @@ const EDITOR_ATTRIBUTES: readonly CemAttribute[] = [
     type: { text: "string | undefined" },
   },
   {
+    description:
+      "Host-owned fallback preheader shown in Check mode's inbox preview when the document's resolved preheader is empty.",
+    fieldName: "preheader",
+    name: "preheader",
+    type: { text: "string | undefined" },
+  },
+  {
     default: '"studio"',
     description:
       'Layout preset: "studio" (full Studio layout) or "simple" (distraction-free writing sheet with inline slash commands).',
@@ -357,6 +366,13 @@ const SHARED_FIELDS: readonly CemField[] = [
     name: "canRedo",
     readonly: true,
     type: { text: "boolean" },
+  },
+  {
+    description:
+      "Hides specific Email Inspector and HTML settings fields ('preheader' | 'language' | 'direction' | 'width').",
+    kind: "field",
+    name: "hideEmailFields",
+    type: { text: "readonly EmailField[] | undefined" },
   },
   {
     attribute: "hide-email-style",
@@ -559,6 +575,14 @@ const SHARED_FIELDS: readonly CemField[] = [
     type: {
       text: "((context: ImagePickerContext) => Promise<ImagePickerResult | null | undefined>) | undefined",
     },
+  },
+  {
+    attribute: "preheader",
+    description:
+      "Host-owned fallback preheader shown in Check mode's inbox preview when the document's resolved preheader is empty.",
+    kind: "field",
+    name: "preheader",
+    type: { text: "string | undefined" },
   },
   {
     description: "Remote collaborators currently viewing or editing the email.",
@@ -965,6 +989,20 @@ const SHARED_METHODS: readonly CemMethod[] = [
     kind: "method",
     name: "exitTextEditing",
     return: { type: { text: "void" } },
+  },
+  {
+    description:
+      "Focuses the first visible, enabled, tabbable control inside the Shadow DOM. Returns false if none exists.",
+    kind: "method",
+    name: "focusFirst",
+    return: { type: { text: "boolean" } },
+  },
+  {
+    description:
+      "Focuses the last visible, enabled, tabbable control inside the Shadow DOM. Returns false if none exists.",
+    kind: "method",
+    name: "focusLast",
+    return: { type: { text: "boolean" } },
   },
   {
     description:

@@ -87,6 +87,7 @@ import {
   BUILTIN_CUSTOM_BLOCKS as EDITOR_BUILTIN_CUSTOM_BLOCKS,
   countdownBlock as editorCountdownBlock,
   defineCustomBlock as editorDefineCustomBlock,
+  isEventInsideEditor,
 } from "@mailquilt/editor";
 import type {
   ApplyRemoteResult as EditorApplyRemoteResult,
@@ -125,6 +126,7 @@ import type {
   EditorAiDiffPlan,
   EditorAiRewriteAction,
   EditorAiTextDiffSegment,
+  EmailField,
   HostAppProperties,
   ImagePickerContext,
   ImagePickerResult,
@@ -1173,4 +1175,37 @@ export const badV11Types = [
   { columnId: "c1", type: "column" } satisfies CommentTarget,
   // @ts-expect-error presence expects CollaboratorPresence[].
   { presence: "maya" } satisfies HostAppProperties,
+];
+
+/** Host-owned envelope & Shadow DOM embedding helpers (#661). */
+export const hostEnvelopeAndEmbeddingTypes = (
+  editor: MailquiltEditor,
+  shell: MailquiltShell,
+  event: Event
+) => {
+  const fields: readonly EmailField[] = [
+    "preheader",
+    "language",
+    "direction",
+    "width",
+  ];
+  editor.preheader = "Spring launch preview";
+  shell.preheader = "Spring launch preview";
+  editor.hideEmailFields = fields;
+  shell.hideEmailFields = fields;
+  const inside: boolean = isEventInsideEditor(event);
+  const first: boolean = editor.focusFirst();
+  const last: boolean = editor.focusLast();
+  const shellFirst: boolean = shell.focusFirst();
+  const shellLast: boolean = shell.focusLast();
+  return { first, inside, last, shellFirst, shellLast };
+};
+
+export const badHostEnvelopeTypes = [
+  // @ts-expect-error EmailField only allows preheader, language, direction, or width.
+  "subject" satisfies EmailField,
+  // @ts-expect-error preheader must be a string or undefined.
+  { preheader: 123 } satisfies HostAppProperties,
+  // @ts-expect-error hideEmailFields only accepts EmailField names.
+  { hideEmailFields: ["subject"] } satisfies HostAppProperties,
 ];

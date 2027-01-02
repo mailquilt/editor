@@ -40,6 +40,9 @@ import type { HostFont } from "./web-fonts.js";
 /** Entry accepted by `blocks`: any built-in `BlockType` or `"custom:<customType>"`. */
 export type AllowedBlockEntry = BlockType | `custom:${string}`;
 
+/** Email Inspector or HTML settings field that a Host app can hide via `hideEmailFields`. */
+export type EmailField = "direction" | "language" | "preheader" | "width";
+
 /** One translation locale offered by the Host app's locale switcher. */
 export interface AvailableLocale {
   /** BCP-47 locale code stored in `document.translations` (e.g. `"ar"`, `"fr"`). */
@@ -183,6 +186,14 @@ export interface HostAppProperties {
    */
   fonts?: readonly HostFont[] | undefined;
   /**
+   * Hides specific Email Inspector fields (`"preheader"`, `"language"`,
+   * `"direction"`, `"width"`) so a Host app that owns those envelope or layout
+   * inputs outside the editor avoids duplicate controls. Also hides matching
+   * fields in Full HTML mode's settings popover/sheet and suppresses Check Mode
+   * jump-to-field buttons targeting hidden email-level fields.
+   */
+  hideEmailFields?: readonly EmailField[] | undefined;
+  /**
    * Hides the Email style sections (`Colors`, `Text`, and `Button corners`) in
    * the Email Inspector while keeping `Layout & Inbox` (`Width`, `Direction`,
    * `Language`, `Preheader`) when the Host app locks brand styling externally.
@@ -305,6 +316,15 @@ export interface HostAppProperties {
    */
   presence?: readonly CollaboratorPresence[] | undefined;
   /**
+   * Host-owned fallback preheader shown in Check Mode's inbox preview when the
+   * document's own preheader (including the active locale's resolved preheader
+   * when editing a translation) is empty or missing. When non-empty after
+   * trimming, also suppresses Check Mode's `empty-preheader` problem and runs
+   * brand disallowed-word and Merge Tag checks against it. A non-empty
+   * document preheader always takes precedence.
+   */
+  preheader?: string | undefined;
+  /**
    * Presets offered in the top bar and phone menu (`"studio"`, `"simple"`).
    * Without it, both presets are offered. Pass a single preset (such as
    * `["simple"]`) to lock the layout and hide the preset switcher.
@@ -425,6 +445,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   customBlocks: true,
   deleteComment: true,
   fonts: true,
+  hideEmailFields: true,
   hideEmailStyle: true,
   hideLocaleSwitcher: true,
   hideTopBar: true,
@@ -435,6 +456,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   modes: true,
   personas: true,
   pickImage: true,
+  preheader: true,
   presence: true,
   presets: true,
   readOnly: true,

@@ -20,6 +20,7 @@ import { repeat } from "lit/directives/repeat.js";
 
 import type { NotOnDevice } from "./canvas.js";
 import { place, placeOf } from "./editor-places.js";
+import { focusBoundaryElement } from "./focus.js";
 import {
   hasCheckRulesChanged,
   hasCustomBlocksChanged,
@@ -202,6 +203,7 @@ const downloadFile = (name: string, type: string, text: string) => {
  * `getLocale()`/`setLocale()`, `openInspector()`, `openRows()`/`closeRows()`,
  * `openAddPanel()`/`closeAddPanel()`, `openAi()`/`closeAi()`,
  * `openComments()`/`closeComments()`, `openHtmlSwitch()`, `exitTextEditing()`,
+ * `focusFirst()`, `focusLast()`,
  * `select()`, `getSelection()`, `setPresence()`, `clearPresence()`,
  * `subscribeOperations()`, and `subscribeHtmlOperations()`.
  *
@@ -245,6 +247,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
     deleteComment: { attribute: false, noAccessor: true },
     fonts: { attribute: false, hasChanged: hasHostListChanged },
+    hideEmailFields: { attribute: false, hasChanged: hasHostListChanged },
     hideEmailStyle: {
       attribute: "hide-email-style",
       reflect: true,
@@ -263,6 +266,7 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
     modes: { attribute: false, hasChanged: hasHostListChanged },
     personas: { attribute: false, hasChanged: hasHostListChanged },
     pickImage: { attribute: false, noAccessor: true },
+    preheader: { attribute: "preheader" },
     presence: { attribute: false, hasChanged: hasHostListChanged },
     presets: { attribute: false, hasChanged: hasHostListChanged },
     readOnly: { attribute: "read-only", reflect: true, type: Boolean },
@@ -940,6 +944,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare customBlocks: HostAppProperties["customBlocks"];
   /** Host web fonts offered under "Your fonts" in Email style. */
   declare fonts: HostAppProperties["fonts"];
+  /** Hides specific Email Inspector and HTML settings fields (`"preheader" | "language" | "direction" | "width"`). */
+  declare hideEmailFields: HostAppProperties["hideEmailFields"];
   /** Hides the Email style sections in the Email Inspector when `true`. */
   declare hideEmailStyle: HostAppProperties["hideEmailStyle"];
   /** Hides the locale switcher in the top bar and phone menu when `true`. */
@@ -1030,6 +1036,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   set pickImage(value: HostAppProperties["pickImage"]) {
     this.#editor.pickImage = value;
   }
+  /** Host-owned fallback preheader used in Check Mode when the document's resolved preheader is empty. */
+  declare preheader: HostAppProperties["preheader"];
   /** Live remote collaborators currently viewing or editing this email. */
   declare presence: HostAppProperties["presence"];
   /** Allowed editor layout presets (`"studio"`, `"simple"`). */
@@ -1382,6 +1390,28 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   /** As on `<mailquilt-editor>`: exits inline text editing. */
   exitTextEditing(): void {
     this.#editor.exitTextEditing();
+  }
+
+  /**
+   * Focuses the first visible, enabled, tabbable control inside the Shell or
+   * its inner `<mailquilt-editor>` Shadow DOM. Returns `false` if none exists.
+   */
+  focusFirst(): boolean {
+    if (!(this.isConnected && this.shadowRoot)) {
+      return false;
+    }
+    return focusBoundaryElement(this.shadowRoot, "first");
+  }
+
+  /**
+   * Focuses the last visible, enabled, tabbable control inside the Shell or
+   * its inner `<mailquilt-editor>` Shadow DOM. Returns `false` if none exists.
+   */
+  focusLast(): boolean {
+    if (!(this.isConnected && this.shadowRoot)) {
+      return false;
+    }
+    return focusBoundaryElement(this.shadowRoot, "last");
   }
 
   /** As on `<mailquilt-editor>`: applies remote Operations without touching local undo history. */

@@ -4,9 +4,13 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import "../../src/index.js";
+import { isEventInsideEditor } from "../../src/index.js";
 import type { MailquiltEditor } from "../../src/index.js";
 import { emailWith } from "./email.js";
+
+(window as unknown as Record<string, unknown>).__mailquiltTest = {
+  isEventInsideEditor,
+};
 
 (window as unknown as Record<string, unknown>).__prosemirrorTest = {
   Decoration,

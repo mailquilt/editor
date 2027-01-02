@@ -42,9 +42,11 @@ export type {
   EditorAiSelectionTarget,
   EditorAiTextDiffSegment,
 } from "./ai-types.js";
+export { isEventInsideEditor } from "./focus.js";
 export type {
   AllowedBlockEntry,
   AvailableLocale,
+  EmailField,
   HostAppProperties,
   ImportHtmlHandler,
   ImportHtmlResult,

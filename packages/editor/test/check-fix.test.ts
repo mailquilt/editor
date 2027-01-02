@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { emailDraftKey, blockDraftKey } from "../src/bar-sections.js";
 import { createCheckFix } from "../src/check-fix.js";
+import type { EmailField } from "../src/host-app.js";
 
 const documentWith = (rows: BlocksDocument["rows"]): BlocksDocument => ({
   ...createEmail(),
@@ -15,6 +16,7 @@ const makeHost = (
   email: BlocksDocument,
   options: {
     focusStyleSetting?: (field: string) => void;
+    hideEmailFields?: readonly EmailField[];
     hideEmailStyle?: boolean;
   } = {}
 ) => {
@@ -55,6 +57,7 @@ const makeHost = (
     fixNote: { close, open },
     focus: { focusWhenRendered, revealBlock: () => {}, revealRow },
     focusStyleSetting: options.focusStyleSetting,
+    hideEmailFields: () => options.hideEmailFields,
     hideEmailStyle: () => Boolean(options.hideEmailStyle),
     notOnDevice: () => "hide",
     phone: () => false,
@@ -480,5 +483,45 @@ describe(createCheckFix, () => {
       title: "Direction",
       why: "Set RTL",
     });
+  });
+
+  it("closes fixNote without focusing when hideEmailFields hides preheader", () => {
+    const email = documentWith([]);
+    const harness = makeHost(email, {
+      hideEmailFields: ["preheader"],
+    });
+
+    harness.host.fix(
+      {
+        code: "empty-preheader",
+        field: "preheader",
+        message: "No preheader",
+      },
+      { title: "No preheader", why: "Add one" }
+    );
+    expect(harness.focusWhenRendered).not.toHaveBeenCalled();
+    expect(harness.open).not.toHaveBeenCalled();
+    expect(harness.close).toHaveBeenCalledOnce();
+  });
+
+  it("closes fixNote without focusing when hideEmailFields hides direction", () => {
+    const email = documentWith([]);
+    const focusStyleSetting = vi.fn<(field: string) => void>();
+    const harness = makeHost(email, {
+      focusStyleSetting,
+      hideEmailFields: ["direction"],
+    });
+
+    harness.host.fix(
+      {
+        code: "custom-rule",
+        field: "direction",
+        message: "Direction mismatch",
+      },
+      { title: "Direction", why: "Set RTL" }
+    );
+    expect(focusStyleSetting).not.toHaveBeenCalled();
+    expect(harness.open).not.toHaveBeenCalled();
+    expect(harness.close).toHaveBeenCalledOnce();
   });
 });

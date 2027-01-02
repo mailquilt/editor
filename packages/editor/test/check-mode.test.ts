@@ -9,6 +9,7 @@ import {
   createCheck,
   firstWords,
   kilobytes,
+  resolveProblemWordIds,
   withSamples,
 } from "../src/check-mode.js";
 
@@ -904,5 +905,157 @@ describe(createCheck, () => {
       { interval: 1 }
     );
     expect(check.personaId).toBeUndefined();
+  });
+
+  it("uses host preheader as fallback to suppress empty-preheader and check brand words", async () => {
+    const email = createEmail();
+    email.settings.language = "en";
+    email.settings.preheader = "";
+
+    const check = createCheck({
+      brand: () => ({ disallowedWords: ["guaranteed"] }),
+      email: () => email,
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => [],
+      preheader: () => "Guaranteed savings inside",
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => "Spring update",
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(
+      () => {
+        expect(check.run?.result && "html" in check.run.result).toBe(true);
+      },
+      { interval: 1 }
+    );
+    const checked = check.run?.result;
+    if (!checked || !("problems" in checked)) {
+      throw new Error("Expected checked result with problems");
+    }
+    expect(checked.usedHostPreheader).toBe(true);
+    expect(
+      checked.problems.some((problem) => problem.code === "empty-preheader")
+    ).toBe(false);
+    expect(
+      checked.problems.some(
+        (problem) =>
+          problem.code === "brand-word" && problem.field === "preheader"
+      )
+    ).toBe(true);
+  });
+
+  it("lets document and active-locale preheader take precedence over host preheader", async () => {
+    const email = createEmail();
+    email.settings.language = "en";
+    email.settings.preheader = "";
+    email.translations = {
+      fr: {
+        preheader: "Aperçu localisé",
+      },
+    };
+
+    const check = createCheck({
+      activeLocale: () => "fr",
+      brand: () => ({ disallowedWords: ["forbidden"] }),
+      email: () => email,
+      exportHtml: () => Promise.resolve("<html><body><p>Hi</p></body></html>"),
+      exportText: () => "Hi",
+      isShown: () => true,
+      mergeTags: () => [],
+      preheader: () => "Forbidden host preheader",
+      requestUpdate: () => {},
+      say: () => {},
+      sendTest: () => {},
+      subject: () => "Bonjour",
+      text: (id) => id,
+    });
+
+    check.ensure();
+    await vi.waitFor(
+      () => {
+        expect(check.run?.result && "html" in check.run.result).toBe(true);
+      },
+      { interval: 1 }
+    );
+    const checked = check.run?.result;
+    if (!checked || !("problems" in checked)) {
+      throw new Error("Expected checked result with problems");
+    }
+    expect(checked.usedHostPreheader).toBeUndefined();
+    expect(
+      checked.problems.some((problem) => problem.code === "brand-word")
+    ).toBe(false);
+    expect(
+      checked.problems.some((problem) => problem.code === "empty-preheader")
+    ).toBe(false);
+  });
+});
+
+describe(resolveProblemWordIds, () => {
+  const baseWords = {
+    title: "problem.size" as const,
+    why: "problem.sizeWhy" as const,
+  };
+
+  it("keeps brand size copy when maxHtmlKilobytes is stricter than Gmail's limit even above 102 KB", () => {
+    expect(
+      resolveProblemWordIds(
+        { code: "html-too-large", message: "too large" },
+        baseWords,
+        {},
+        {
+          checkableUrlCount: 0,
+          html: "",
+          maxHtmlKilobytes: 80,
+          problems: [],
+          ran: {
+            brand: true,
+            compatibility: true,
+            mergeTags: false,
+            unsubscribe: false,
+          },
+          size: 120,
+          templateHtml: "",
+          templateSize: 120,
+          words: "",
+        }
+      )
+    ).toStrictEqual({
+      titleId: "problem.sizeBrand",
+      whyId: "problem.sizeBrandWhy",
+    });
+
+    expect(
+      resolveProblemWordIds(
+        { code: "html-too-large", message: "too large" },
+        baseWords,
+        {},
+        {
+          checkableUrlCount: 0,
+          html: "",
+          maxHtmlKilobytes: 150,
+          problems: [],
+          ran: {
+            brand: true,
+            compatibility: true,
+            mergeTags: false,
+            unsubscribe: false,
+          },
+          size: 120,
+          templateHtml: "",
+          templateSize: 120,
+          words: "",
+        }
+      )
+    ).toStrictEqual({
+      titleId: "problem.size",
+      whyId: "problem.sizeWhy",
+    });
   });
 });

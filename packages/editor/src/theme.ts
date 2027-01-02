@@ -178,6 +178,8 @@ export const themeTokens = css`
     --mq-space-3: 12px;
     --mq-space-4: 16px;
     --mq-space-5: 24px;
+    /* Minimum height of the editor frame when not stretched by a parent container. */
+    --mq-min-height: 600px;
     /* Offset for sticky chrome when embedded on a page with a sticky header. */
     --mq-sticky-top: 0px;
 

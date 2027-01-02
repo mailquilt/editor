@@ -1,0 +1,312 @@
+import { expect } from "@playwright/test";
+
+import {
+  canvas,
+  checkPanel,
+  openCheck,
+  openTestPage,
+  test,
+} from "./helpers.js";
+
+test.describe("host-owned envelope and embedding helpers", () => {
+  test("preheader falls back in Check Mode inbox preview, suppresses empty-preheader, and lets document preheader win", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    await page.evaluate(() => {
+      const editor = document.querySelector(
+        "mailquilt-editor"
+      ) as HTMLElement & {
+        preheader?: string;
+        subject?: string;
+        value: unknown;
+      };
+      const doc = editor.value as {
+        settings: { preheader?: string };
+      };
+      editor.subject = "Spring update";
+      editor.preheader = "Host fallback preheader";
+      editor.value = {
+        ...doc,
+        settings: { ...doc.settings, preheader: "" },
+      };
+    });
+
+    await openCheck(page);
+    await expect(canvas(page).locator(".inbox-snippet")).toContainText(
+      "Host fallback preheader"
+    );
+    await expect(
+      checkPanel(page).locator('[data-problem-code="empty-preheader"]')
+    ).toHaveCount(0);
+
+    await page.evaluate(() => {
+      const editor = document.querySelector(
+        "mailquilt-editor"
+      ) as HTMLElement & {
+        value: unknown;
+      };
+      const doc = editor.value as {
+        settings: { preheader?: string };
+      };
+      editor.value = {
+        ...doc,
+        settings: { ...doc.settings, preheader: "Document wins" },
+      };
+    });
+
+    await expect(canvas(page).locator(".inbox-snippet")).toContainText(
+      "Document wins"
+    );
+    await expect(canvas(page).locator(".inbox-snippet")).not.toContainText(
+      "Host fallback preheader"
+    );
+  });
+
+  test("hideEmailFields hides requested Email Inspector fields without empty wrappers", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const inspector = canvas(page).getByTestId("more-panel");
+    await expect(
+      inspector.getByRole("textbox", { name: "Preheader" })
+    ).toBeVisible();
+    await expect(
+      inspector.getByRole("textbox", { name: "Language" })
+    ).toBeVisible();
+    await expect(inspector.getByText("Layout & Inbox")).toBeVisible();
+
+    await page.evaluate(() => {
+      const editor = document.querySelector(
+        "mailquilt-editor"
+      ) as HTMLElement & {
+        hideEmailFields?: readonly string[];
+      };
+      editor.hideEmailFields = ["preheader", "language"];
+    });
+
+    await expect(
+      inspector.getByRole("textbox", { name: "Preheader" })
+    ).toHaveCount(0);
+    await expect(
+      inspector.getByRole("textbox", { name: "Language" })
+    ).toHaveCount(0);
+    // Direction stays visible even when language is hidden.
+    await expect(inspector.getByRole("button", { name: "LTR" })).toBeVisible();
+    await expect(inspector.getByLabel("Width")).toBeVisible();
+
+    await page.evaluate(() => {
+      const editor = document.querySelector(
+        "mailquilt-editor"
+      ) as HTMLElement & {
+        hideEmailFields?: readonly string[];
+      };
+      editor.hideEmailFields = ["preheader", "language", "direction", "width"];
+    });
+
+    await expect(inspector.getByText("Layout & Inbox")).toHaveCount(0);
+  });
+
+  test("isEventInsideEditor distinguishes editor Shadow DOM events from outside clicks and keys", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const result = await page.evaluate(() => {
+      const { isEventInsideEditor } = (
+        window as unknown as {
+          __mailquiltTest: { isEventInsideEditor: (event: Event) => boolean };
+        }
+      ).__mailquiltTest;
+      const editor = document.querySelector("mailquilt-editor");
+      const insideButton = editor?.shadowRoot?.querySelector("button");
+      if (!(editor && insideButton)) {
+        throw new Error("Expected editor and inside button");
+      }
+      const outsideButton = document.createElement("button");
+      outsideButton.textContent = "Outside";
+      document.body.append(outsideButton);
+
+      const seen: boolean[] = [];
+      const listener = (event: Event) => {
+        seen.push(isEventInsideEditor(event));
+      };
+      window.addEventListener("keydown", listener, true);
+      window.addEventListener("click", listener, true);
+
+      insideButton.focus();
+      insideButton.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          composed: true,
+          key: "a",
+        })
+      );
+      // Clicking outside while focus was previously inside must return false.
+      outsideButton.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true })
+      );
+      outsideButton.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          composed: true,
+          key: "b",
+        })
+      );
+
+      window.removeEventListener("keydown", listener, true);
+      window.removeEventListener("click", listener, true);
+      outsideButton.remove();
+      return seen;
+    });
+
+    expect(result).toStrictEqual([true, false, false]);
+  });
+
+  test("focusFirst and focusLast move focus inside mailquilt-editor and mailquilt-shell", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const editorFocus = await page.evaluate(() => {
+      const editor = document.querySelector(
+        "mailquilt-editor"
+      ) as HTMLElement & {
+        focusFirst: () => boolean;
+        focusLast: () => boolean;
+      };
+      const firstOk = editor.focusFirst();
+      const firstTag = editor.shadowRoot?.activeElement?.tagName ?? "";
+      const lastOk = editor.focusLast();
+      const lastTag = editor.shadowRoot?.activeElement?.tagName ?? "";
+      const detached = document.createElement(
+        "mailquilt-editor"
+      ) as HTMLElement & {
+        focusFirst: () => boolean;
+      };
+      return {
+        detachedOk: detached.focusFirst(),
+        firstOk,
+        firstTag,
+        lastOk,
+        lastTag,
+      };
+    });
+
+    expect(editorFocus.firstOk).toBe(true);
+    expect(editorFocus.firstTag).not.toBe("");
+    expect(editorFocus.lastOk).toBe(true);
+    expect(editorFocus.lastTag).not.toBe("");
+    expect(editorFocus.detachedOk).toBe(false);
+
+    // Also verify focusFirst/focusLast work when hosted inside a modal <dialog>.
+    const dialogFocus = await page.evaluate(async () => {
+      const dialog = document.createElement("dialog");
+      const editor = document.createElement(
+        "mailquilt-editor"
+      ) as HTMLElement & {
+        focusFirst: () => boolean;
+        focusLast: () => boolean;
+        updateComplete: Promise<boolean>;
+        value: unknown;
+      };
+      const existing = document.querySelector("mailquilt-editor") as
+        | (HTMLElement & { value: unknown })
+        | null;
+      if (!existing) {
+        throw new Error("Expected existing mailquilt-editor");
+      }
+      editor.value = existing.value;
+      dialog.append(editor);
+      document.body.append(dialog);
+      dialog.showModal();
+      await editor.updateComplete;
+      const firstOk = editor.focusFirst();
+      const firstInEditor = Boolean(editor.shadowRoot?.activeElement);
+      const lastOk = editor.focusLast();
+      const lastInEditor = Boolean(editor.shadowRoot?.activeElement);
+      dialog.close();
+      dialog.remove();
+      return { firstInEditor, firstOk, lastInEditor, lastOk };
+    });
+
+    expect(dialogFocus).toStrictEqual({
+      firstInEditor: true,
+      firstOk: true,
+      lastInEditor: true,
+      lastOk: true,
+    });
+
+    await page.goto("/shell.html");
+    const shellFocus = await page.evaluate(async () => {
+      const shell = document.querySelector("mailquilt-shell") as HTMLElement & {
+        focusFirst: () => boolean;
+        focusLast: () => boolean;
+        updateComplete: Promise<boolean>;
+      };
+      await shell.updateComplete;
+      const firstOk = shell.focusFirst();
+      const firstActive = Boolean(
+        shell.shadowRoot?.activeElement ||
+        shell.shadowRoot?.querySelector("mailquilt-editor")?.shadowRoot
+          ?.activeElement
+      );
+      const lastOk = shell.focusLast();
+      const lastActive = Boolean(
+        shell.shadowRoot?.activeElement ||
+        shell.shadowRoot?.querySelector("mailquilt-editor")?.shadowRoot
+          ?.activeElement
+      );
+      return { firstActive, firstOk, lastActive, lastOk };
+    });
+
+    expect(shellFocus).toStrictEqual({
+      firstActive: true,
+      firstOk: true,
+      lastActive: true,
+      lastOk: true,
+    });
+  });
+
+  test("--mq-min-height overrides default 600px on editor and shell without ::part(frame)", async ({
+    page,
+  }) => {
+    await openTestPage(page);
+    const heights = await page.evaluate(() => {
+      const editor = document.querySelector("mailquilt-editor");
+      const app = editor?.shadowRoot?.querySelector(".app");
+      if (!(editor && app)) {
+        throw new Error("Expected editor and .app");
+      }
+      const defaultMinHeight = getComputedStyle(app).minHeight;
+      editor.style.setProperty("--mq-min-height", "420px");
+      const customMinHeight = getComputedStyle(app).minHeight;
+      return { customMinHeight, defaultMinHeight };
+    });
+    expect(heights).toStrictEqual({
+      customMinHeight: "420px",
+      defaultMinHeight: "600px",
+    });
+
+    await page.goto("/shell.html");
+    const shellHeights = await page.evaluate(async () => {
+      const shell = document.querySelector("mailquilt-shell") as HTMLElement & {
+        updateComplete: Promise<boolean>;
+        value: unknown;
+      };
+      await shell.updateComplete;
+      const app = shell.shadowRoot
+        ?.querySelector("mailquilt-editor")
+        ?.shadowRoot?.querySelector(".app");
+      if (!app) {
+        throw new Error("Expected inner editor .app inside shell");
+      }
+      const defaultMinHeight = getComputedStyle(app).minHeight;
+      shell.style.setProperty("--mq-min-height", "420px");
+      const customMinHeight = getComputedStyle(app).minHeight;
+      return { customMinHeight, defaultMinHeight };
+    });
+    expect(shellHeights).toStrictEqual({
+      customMinHeight: "420px",
+      defaultMinHeight: "600px",
+    });
+  });
+});
