@@ -1,7 +1,7 @@
 import { createHtmlEmail } from "@mailquilt/core";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { renderEmail, renderText } from "../src/index.js";
+import { htmlToPlainText, renderEmail, renderText } from "../src/index.js";
 import { emailWith } from "./email-with.js";
 
 const paragraph = (...content: Record<string, unknown>[]) => ({
@@ -517,5 +517,62 @@ describe("the plain text", () => {
 
   it("throws with the reason for an email it can't accept", () => {
     expect(() => renderText({ kind: "blocks" })).toThrow(/version/u);
+  });
+});
+
+describe(htmlToPlainText, () => {
+  it("converts links according to includeLinks and skips hidden preheaders across attribute variants", () => {
+    const html = [
+      "<head><title>Ignored Title</title></head>",
+      "<style>.hidden { color: red; }</style>",
+      "<script>alert(1)</script>",
+      '<div data-mq-preheader="true">Skip mq</div>',
+      "<div data-mailquilt-preheader>Skip bool</div>",
+      '<div data-mailquilt-preheader="true">Skip explicit</div>',
+      '<div data-mailquilt-preheader="false">Keep false</div>',
+      '<span style="color:#fff; display : none !important ; max-height:0">Skip span</span>',
+      '<div style="display:none;font-size:1px">Skip div <div>nested</div></div>',
+      '<div style="display:inline-block">Keep inline</div>',
+      "<div style=\"font-family:'display:none'\">Keep font</div>",
+      '<p>Read <a href="https://example.com/guide">our guide</a>.</p>',
+    ].join("");
+
+    expect(htmlToPlainText(html)).toBe(
+      "Keep false\nKeep inline\nKeep font\nRead our guide (https://example.com/guide)."
+    );
+    expect(htmlToPlainText(html, { includeLinks: false })).toBe(
+      "Keep false\nKeep inline\nKeep font\nRead our guide."
+    );
+  });
+
+  it("handles deeply nested HTML and pathological repeated tags in linear time without stack overflow", () => {
+    const deepVisible = `${"<div>".repeat(600)}<p>Deep visible copy</p>${"</div>".repeat(600)}`;
+    const deepHidden = `<div style="display:none">${"<div>".repeat(600)}secret${"</div>".repeat(600)}</div><p>After</p>`;
+    const unclosedStyles = `${"<style>".repeat(4000)}<p>Tail</p>`;
+    const unclosedHidden = `${'<div data-mq-preheader="true">'.repeat(4000)}<p>Tail</p>`;
+
+    const started = performance.now();
+    expect({
+      deepHidden: htmlToPlainText(deepHidden, { maxDepth: 10 }),
+      deepVisible: htmlToPlainText(deepVisible),
+      deepVisibleBounded: htmlToPlainText(deepVisible, { maxDepth: 10 }),
+      unclosedHiddenType: typeof htmlToPlainText(unclosedHidden),
+      unclosedStylesType: typeof htmlToPlainText(unclosedStyles),
+    }).toStrictEqual({
+      deepHidden: "",
+      deepVisible: "Deep visible copy",
+      deepVisibleBounded: "Deep visible copy",
+      unclosedHiddenType: "string",
+      unclosedStylesType: "string",
+    });
+    expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  it("falls back to the default maxDepth when given non-positive or non-finite values", () => {
+    const nested =
+      '<div data-mailquilt-preheader="true"><div><div>hidden</div></div></div><p>Visible</p>';
+    expect(htmlToPlainText(nested, { maxDepth: 0 })).toBe("Visible");
+    expect(htmlToPlainText(nested, { maxDepth: -3 })).toBe("Visible");
+    expect(htmlToPlainText(nested, { maxDepth: Number.NaN })).toBe("Visible");
   });
 });

@@ -53,6 +53,11 @@ import type {
   CompatibilityDetail,
 } from "./check-compatibility.js";
 import {
+  collectDeliverabilityProblems,
+  collectHtmlDeliverabilityProblems,
+} from "./check-deliverability.js";
+import type { DeliverabilityCheckOptions } from "./check-deliverability.js";
+import {
   collectBrokenLinkProblems,
   collectCheckableLinks,
   collectHtmlCheckableLinks,
@@ -82,6 +87,7 @@ export type {
   CompatibilityDetail,
   CompatibilityFeature,
 } from "./check-compatibility.js";
+export type { DeliverabilityCheckOptions } from "./check-deliverability.js";
 export { checkableLinkUrls } from "./check-links.js";
 export type {
   BrokenLinkDetail,
@@ -253,6 +259,26 @@ export interface CheckMergeTag {
   readonly unsubscribe?: boolean | undefined;
 }
 
+/**
+ * Estimated bytes an ESP adds to exported HTML after rendering (click-tracking
+ * redirect rewrites, open-tracking pixel, and footer). Non-finite or negative
+ * values are ignored.
+ *
+ * Tracked links are counted from `<a href>` tags with `http://` or `https://`
+ * URLs in the rendered HTML (excluding non-rendered elements, `mailto:`,
+ * `tel:`, and unresolved Merge Tag URLs), falling back to checkable
+ * `http://`/`https://` links in the document when the supplied `html` string
+ * contains none.
+ */
+export interface CheckTrackingOverhead {
+  /** Estimated extra bytes added per tracked clickable `http://` or `https://` link. */
+  readonly bytesPerTrackedLink?: number | undefined;
+  /** Estimated bytes added for an open-tracking pixel element. */
+  readonly openPixelBytes?: number | undefined;
+  /** Estimated bytes added for an ESP-appended footer or legal block. */
+  readonly footerBytes?: number | undefined;
+}
+
 /** What the Host app tells the check, and how the email is rendered. */
 export interface CheckEmailOptions extends RenderEmailOptions {
   /**
@@ -272,6 +298,17 @@ export interface CheckEmailOptions extends RenderEmailOptions {
    */
   compatibility?: boolean | CompatibilityCheckOptions | undefined;
   /**
+   * Enables opt-in ESP-agnostic deliverability advisories (`true` or options).
+   * Advisories use `code: "custom-rule"` and `severity: "advisory"`. Defaults
+   * to `false` so existing `checkEmail()` callers see no change.
+   */
+  deliverability?: boolean | DeliverabilityCheckOptions | undefined;
+  /**
+   * Built-in `ProblemCode`s to omit from results. Findings returned by
+   * host-supplied `rules` are never suppressed.
+   */
+  disabledChecks?: readonly ProblemCode[] | undefined;
+  /**
    * The email's HTML, if it has been rendered already, which is measured
    * instead of rendering it again.
    */
@@ -290,6 +327,12 @@ export interface CheckEmailOptions extends RenderEmailOptions {
   signal?: CheckAbortSignal | undefined;
   /** Optional email subject line checked for unknown/malformed Merge Tags and Brand disallowed words. */
   subject?: string | undefined;
+  /**
+   * Optional estimated ESP tracking overhead added to the effective HTML byte
+   * size evaluated by the Gmail 102 KB (and brand `maxHtmlKilobytes`) check.
+   * When omitted, raw rendered HTML bytes are evaluated unchanged.
+   */
+  trackingOverhead?: CheckTrackingOverhead | undefined;
 }
 
 type BlockProblem = Pick<
@@ -1775,11 +1818,36 @@ const collectPersonaTemplateChecks = (
   return out;
 };
 
+const nonNegativeFinite = (value: number | undefined): number =>
+  value !== undefined && Number.isFinite(value) && value > 0 ? value : 0;
+
+const estimateTrackingOverheadBytes = (
+  overhead: CheckTrackingOverhead | undefined,
+  renderedHtml: string,
+  documentLinks: readonly { readonly url: string }[]
+): number => {
+  if (overhead === undefined) {
+    return 0;
+  }
+  const perLink = nonNegativeFinite(overhead.bytesPerTrackedLink);
+  const openPixel = nonNegativeFinite(overhead.openPixelBytes);
+  const footer = nonNegativeFinite(overhead.footerBytes);
+  let linkCount = 0;
+  if (perLink > 0) {
+    const htmlLinks = collectHtmlCheckableLinks(renderedHtml);
+    linkCount = htmlLinks.length > 0 ? htmlLinks.length : documentLinks.length;
+  }
+  return linkCount * perLink + openPixel + footer;
+};
+
 const checkHtmlSizeProblem = (
   renderedHtml: string,
-  maxHtmlKilobytes: number | undefined
+  maxHtmlKilobytes: number | undefined,
+  extraBytes = 0
 ): Problem[] => {
-  const bytes = utf8Bytes(renderedHtml);
+  const bytes = utf8Bytes(renderedHtml) + extraBytes;
+  const overheadNote =
+    extraBytes > 0 ? " (including estimated ESP tracking overhead)" : "";
   const brandLimitBytes =
     maxHtmlKilobytes !== undefined &&
     Number.isFinite(maxHtmlKilobytes) &&
@@ -1794,7 +1862,7 @@ const checkHtmlSizeProblem = (
     return [
       {
         code: "html-too-large",
-        message: `The email's HTML is over your brand limit of ${maxHtmlKilobytes} KB.`,
+        message: `The email's HTML is over your brand limit of ${maxHtmlKilobytes} KB${overheadNote}.`,
       },
     ];
   }
@@ -1802,12 +1870,22 @@ const checkHtmlSizeProblem = (
     return [
       {
         code: "html-too-large",
-        message:
-          "The email's HTML is over 102 KB, so Gmail cuts it off and hides the rest behind a link.",
+        message: `The email's HTML is over 102 KB${overheadNote}, so Gmail cuts it off and hides the rest behind a link.`,
       },
     ];
   }
   return [];
+};
+
+const filterDisabledProblems = (
+  problems: Problem[],
+  disabledChecks: readonly ProblemCode[] | undefined
+): Problem[] => {
+  if (!disabledChecks || disabledChecks.length === 0) {
+    return problems;
+  }
+  const disabled = new Set<ProblemCode>(disabledChecks);
+  return problems.filter((problem) => !disabled.has(problem.code));
 };
 
 const mapCustomRuleFinding = (finding: CustomRuleFinding): Problem => {
@@ -1878,6 +1956,15 @@ const runCustomRules = async (
   return ruleResults.flatMap((findings) => findings.map(mapCustomRuleFinding));
 };
 
+const resolveDeliverabilityOptions = (
+  deliverability: boolean | DeliverabilityCheckOptions | undefined
+): DeliverabilityCheckOptions | undefined => {
+  if (deliverability === true) {
+    return {};
+  }
+  return typeof deliverability === "object" ? deliverability : undefined;
+};
+
 const collectExtendedProblems = async (
   sourceDocument: BlocksDocument,
   document: BlocksDocument,
@@ -1885,30 +1972,34 @@ const collectExtendedProblems = async (
   customBlockMap: ReadonlyMap<string, CustomBlockDefinition>,
   options: Pick<
     CheckEmailOptions,
-    "brand" | "checkLinks" | "compatibility" | "rules" | "signal" | "subject"
-  > & { readonly renderOptions: RenderEmailOptions }
-): Promise<Problem[]> => {
-  const problems: Problem[] = [];
+    | "brand"
+    | "checkLinks"
+    | "compatibility"
+    | "deliverability"
+    | "rules"
+    | "signal"
+    | "subject"
+  > & {
+    readonly checkableLinks: ReturnType<typeof collectCheckableLinks>;
+    readonly renderOptions: RenderEmailOptions;
+  }
+): Promise<{ builtInProblems: Problem[]; customRuleProblems: Problem[] }> => {
+  const builtInProblems: Problem[] = [];
   const {
     brand,
+    checkableLinks,
     checkLinks,
     compatibility,
+    deliverability,
     renderOptions,
     rules,
     signal,
     subject,
   } = options;
-  const needsLinks =
-    checkLinks !== undefined ||
-    Boolean(brand?.allowedLinkDomains?.length) ||
-    compatibility === true ||
-    typeof compatibility === "object";
-  const checkableLinks = needsLinks
-    ? collectCheckableLinks(document, writtenLinksIn, linksIn)
-    : [];
+  const deliverabilityOptions = resolveDeliverabilityOptions(deliverability);
 
   if (brand !== undefined) {
-    problems.push(
+    builtInProblems.push(
       ...collectBrandProblems(
         document,
         brand,
@@ -1920,7 +2011,7 @@ const collectExtendedProblems = async (
     );
   }
   if (compatibility === true || typeof compatibility === "object") {
-    problems.push(
+    builtInProblems.push(
       ...collectCompatibilityProblems(
         document,
         compatibility === true ? {} : compatibility,
@@ -1928,24 +2019,49 @@ const collectExtendedProblems = async (
       )
     );
   }
+  if (deliverabilityOptions !== undefined) {
+    const plainText = renderText(sourceDocument, {
+      ...(renderOptions.customBlocks === undefined
+        ? {}
+        : { customBlocks: renderOptions.customBlocks }),
+      ...(renderOptions.locale === undefined
+        ? {}
+        : { locale: renderOptions.locale }),
+      ...(renderOptions.mergeTagSyntax === undefined
+        ? {}
+        : { mergeTagSyntax: renderOptions.mergeTagSyntax }),
+      ...(renderOptions.persona === undefined
+        ? {}
+        : { persona: renderOptions.persona }),
+      ...(renderOptions.sampleValues === undefined
+        ? {}
+        : { sampleValues: renderOptions.sampleValues }),
+    });
+    builtInProblems.push(
+      ...collectDeliverabilityProblems(document, deliverabilityOptions, {
+        links: checkableLinks,
+        plainText,
+        subject,
+      })
+    );
+  }
   if (checkLinks !== undefined) {
-    problems.push(
+    builtInProblems.push(
       ...(await collectBrokenLinkProblems(checkableLinks, checkLinks, signal))
     );
   }
-  if (rules !== undefined && rules.length > 0) {
-    problems.push(
-      ...(await runCustomRules(
-        sourceDocument,
-        document,
-        renderedHtml,
-        rules,
-        renderOptions,
-        signal
-      ))
-    );
-  }
-  return problems;
+  const customRuleProblems =
+    rules !== undefined && rules.length > 0
+      ? await runCustomRules(
+          sourceDocument,
+          document,
+          renderedHtml,
+          rules,
+          renderOptions,
+          signal
+        )
+      : [];
+  return { builtInProblems, customRuleProblems };
 };
 
 const translatableBlockField = (block: Block): string => {
@@ -2289,30 +2405,50 @@ const collectHtmlSettingsProblems = (
   return problems;
 };
 
+const shouldCollectLinks = (options: {
+  readonly brand?: BrandCheckOptions | undefined;
+  readonly checkLinks?: LinkChecker | undefined;
+  readonly compatibility?: boolean | CompatibilityCheckOptions | undefined;
+  readonly deliverability?: boolean | DeliverabilityCheckOptions | undefined;
+  readonly trackingOverhead?: CheckTrackingOverhead | undefined;
+}): boolean =>
+  options.checkLinks !== undefined ||
+  Boolean(options.brand?.allowedLinkDomains?.length) ||
+  options.compatibility === true ||
+  typeof options.compatibility === "object" ||
+  resolveDeliverabilityOptions(options.deliverability) !== undefined ||
+  nonNegativeFinite(options.trackingOverhead?.bytesPerTrackedLink) > 0;
+
 const checkHtmlDocument = async (
   document: HtmlDocument,
   options: {
     brand?: BrandCheckOptions | undefined;
     checkLinks?: LinkChecker | undefined;
     compatibility?: boolean | CompatibilityCheckOptions | undefined;
+    deliverability?: boolean | DeliverabilityCheckOptions | undefined;
+    disabledChecks?: readonly ProblemCode[] | undefined;
     html?: string | undefined;
     mergeTags?: CheckEmailOptions["mergeTags"];
     renderOptions: RenderEmailOptions;
     rules?: readonly CheckRule[] | undefined;
     signal?: CheckAbortSignal | undefined;
     subject?: string | undefined;
+    trackingOverhead?: CheckTrackingOverhead | undefined;
   }
 ): Promise<Problem[]> => {
   const {
     brand,
     checkLinks,
     compatibility,
+    deliverability,
+    disabledChecks,
     html,
     mergeTags,
     renderOptions,
     rules,
     signal,
     subject,
+    trackingOverhead,
   } = options;
   const renderedHtml =
     html ?? (await renderLoadedDocument(document, renderOptions));
@@ -2324,8 +2460,23 @@ const checkHtmlDocument = async (
   const knownTags = mergeTags
     ? new Set(mergeTags.map(({ name }) => name))
     : undefined;
+  const deliverabilityOptions = resolveDeliverabilityOptions(deliverability);
+  const checkableLinks = shouldCollectLinks({
+    brand,
+    checkLinks,
+    compatibility,
+    deliverability,
+    trackingOverhead,
+  })
+    ? collectHtmlCheckableLinks(renderedHtml)
+    : [];
+  const extraBytes = estimateTrackingOverheadBytes(
+    trackingOverhead,
+    renderedHtml,
+    checkableLinks
+  );
   const anchors = collectHtmlAnchorInfo(inspectionHtml);
-  const problems: Problem[] = [
+  const builtInProblems: Problem[] = [
     ...collectHtmlSettingsProblems(document, renderedHtml, knownTags, subject),
     ...collectHtmlImageProblems(renderedHtml),
     ...anchors.problems,
@@ -2336,7 +2487,7 @@ const checkHtmlDocument = async (
       HTML_RAW_FIELDS
     ),
     ...malformedMergeTags({ html: inspectionHtml }, HTML_RAW_FIELDS),
-    ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
+    ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes, extraBytes),
     ...checkStyleSizeProblem(renderedHtml, true),
     ...missingUnsubscribeProblem(
       mergeTags,
@@ -2346,22 +2497,13 @@ const checkHtmlDocument = async (
     ),
   ];
 
-  const needsLinks =
-    checkLinks !== undefined ||
-    Boolean(brand?.allowedLinkDomains?.length) ||
-    compatibility === true ||
-    typeof compatibility === "object";
-  const checkableLinks = needsLinks
-    ? collectHtmlCheckableLinks(renderedHtml)
-    : [];
-
   if (brand !== undefined) {
     const htmlBodyText = htmlToPlainText(renderedHtml, { includeLinks: false });
     const combinedText =
       document.settings.plainText === undefined
         ? htmlBodyText
         : `${htmlBodyText}\n${renderText(document, renderOptions)}`;
-    problems.push(
+    builtInProblems.push(
       ...collectHtmlBrandProblems(
         document.settings.preheader,
         combinedText,
@@ -2372,7 +2514,7 @@ const checkHtmlDocument = async (
     );
   }
   if (compatibility === true || typeof compatibility === "object") {
-    problems.push(
+    builtInProblems.push(
       ...collectHtmlCompatibilityProblems(
         renderedHtml,
         compatibility === true ? {} : compatibility,
@@ -2380,24 +2522,35 @@ const checkHtmlDocument = async (
       )
     );
   }
+  if (deliverabilityOptions !== undefined) {
+    builtInProblems.push(
+      ...collectHtmlDeliverabilityProblems(
+        renderedHtml,
+        deliverabilityOptions,
+        { links: checkableLinks, subject }
+      )
+    );
+  }
   if (checkLinks !== undefined) {
-    problems.push(
+    builtInProblems.push(
       ...(await collectBrokenLinkProblems(checkableLinks, checkLinks, signal))
     );
   }
-  if (rules !== undefined && rules.length > 0) {
-    problems.push(
-      ...(await runCustomRules(
-        document,
-        document,
-        renderedHtml,
-        rules,
-        renderOptions,
-        signal
-      ))
-    );
-  }
-  return problems;
+  const customRuleProblems =
+    rules !== undefined && rules.length > 0
+      ? await runCustomRules(
+          document,
+          document,
+          renderedHtml,
+          rules,
+          renderOptions,
+          signal
+        )
+      : [];
+  return [
+    ...filterDisabledProblems(builtInProblems, disabledChecks),
+    ...customRuleProblems,
+  ];
 };
 
 const remapProblemFix = (
@@ -2475,61 +2628,24 @@ const remapExpandedLoopProblems = (
  * const blocking = findings.filter((p) => p.severity !== "advisory");
  * ```
  */
-export const checkEmail = async (
-  document: unknown,
-  options: CheckEmailOptions = {}
-): Promise<Problem[]> => {
-  const {
-    brand,
-    checkLinks,
-    compatibility,
-    html,
-    mergeTags,
-    requireMergeTagFallbacks,
-    rules,
-    signal,
-    subject,
-    ...renderOptions
-  } = options;
-  const loaded = loadDocument(document);
-  if (!loaded.ok) {
-    throw new MailquiltError(loaded.code, loaded.reason);
+const collectBlocksProblems = (
+  localizedDocument: BlocksDocument,
+  targetDocument: BlocksDocument,
+  options: {
+    readonly customBlocks: ReadonlyMap<string, CustomBlockDefinition>;
+    readonly knownTags: ReadonlySet<string> | undefined;
+    readonly persona: RenderEmailOptions["persona"];
+    readonly subject: string | undefined;
   }
-  if (isHtmlDocument(loaded.document)) {
-    return await checkHtmlDocument(loaded.document, {
-      brand,
-      checkLinks,
-      compatibility,
-      html,
-      mergeTags,
-      renderOptions,
-      rules,
-      signal,
-      subject,
-    });
-  }
-  const { document: localizedDocument } = prepareDynamicDocument(
-    loaded.document,
-    { locale: renderOptions.locale }
-  );
-  const { persona } = renderOptions;
-  const preparedPersona = persona
-    ? prepareDynamicDocument(loaded.document, {
-        locale: renderOptions.locale,
-        persona,
-      })
-    : undefined;
-  const targetDocument = preparedPersona?.document ?? localizedDocument;
-  const expandedRowSourceIds = preparedPersona?.expandedRowSourceIds;
+): {
+  desktopLinks: string[];
+  personaTemplate: ReturnType<typeof collectPersonaTemplateChecks> | undefined;
+  phoneLinks: string[];
+  problems: Problem[];
+} => {
+  const { customBlocks, knownTags, persona, subject } = options;
   const { rows, settings } = targetDocument;
   const style = settings.style ?? {};
-  const knownTags = mergeTags
-    ? new Set(mergeTags.map(({ name }) => name))
-    : undefined;
-  const customBlocks = resolveCustomBlockMap(
-    renderOptions.customBlocks,
-    BUILTIN_CUSTOM_BLOCKS
-  );
   const problems = settingsProblems(
     persona ? localizedDocument.settings : settings,
     knownTags,
@@ -2556,16 +2672,99 @@ export const checkEmail = async (
   if (personaTemplate) {
     problems.push(...personaTemplate.tagProblems);
   }
+  return { desktopLinks, personaTemplate, phoneLinks, problems };
+};
+
+export const checkEmail = async (
+  document: unknown,
+  options: CheckEmailOptions = {}
+): Promise<Problem[]> => {
+  const {
+    brand,
+    checkLinks,
+    compatibility,
+    deliverability,
+    disabledChecks,
+    html,
+    mergeTags,
+    requireMergeTagFallbacks,
+    rules,
+    signal,
+    subject,
+    trackingOverhead,
+    ...renderOptions
+  } = options;
+  const loaded = loadDocument(document);
+  if (!loaded.ok) {
+    throw new MailquiltError(loaded.code, loaded.reason);
+  }
+  if (isHtmlDocument(loaded.document)) {
+    return await checkHtmlDocument(loaded.document, {
+      brand,
+      checkLinks,
+      compatibility,
+      deliverability,
+      disabledChecks,
+      html,
+      mergeTags,
+      renderOptions,
+      rules,
+      signal,
+      subject,
+      trackingOverhead,
+    });
+  }
+  const { document: localizedDocument } = prepareDynamicDocument(
+    loaded.document,
+    { locale: renderOptions.locale }
+  );
+  const { persona } = renderOptions;
+  const preparedPersona = persona
+    ? prepareDynamicDocument(loaded.document, {
+        locale: renderOptions.locale,
+        persona,
+      })
+    : undefined;
+  const targetDocument = preparedPersona?.document ?? localizedDocument;
+  const expandedRowSourceIds = preparedPersona?.expandedRowSourceIds;
+  const knownTags = mergeTags
+    ? new Set(mergeTags.map(({ name }) => name))
+    : undefined;
+  const customBlocks = resolveCustomBlockMap(
+    renderOptions.customBlocks,
+    BUILTIN_CUSTOM_BLOCKS
+  );
+  const { desktopLinks, personaTemplate, phoneLinks, problems } =
+    collectBlocksProblems(localizedDocument, targetDocument, {
+      customBlocks,
+      knownTags,
+      persona,
+      subject,
+    });
   const renderedHtml =
     html ?? (await renderLoadedDocument(loaded.document, renderOptions));
   const effectiveSyntax =
     renderOptions.mergeTagSyntax ?? localizedDocument.settings.mergeTagSyntax;
+  const checkableLinks = shouldCollectLinks({
+    brand,
+    checkLinks,
+    compatibility,
+    deliverability,
+    trackingOverhead,
+  })
+    ? collectCheckableLinks(targetDocument, writtenLinksIn, linksIn)
+    : [];
+  const extraBytes = estimateTrackingOverheadBytes(
+    trackingOverhead,
+    renderedHtml,
+    checkableLinks
+  );
   problems.push(
     ...collectUnsupportedDynamicSyntaxProblems(
       localizedDocument,
       effectiveSyntax
     ),
-    ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes),
+    ...checkHtmlSizeProblem(renderedHtml, brand?.maxHtmlKilobytes, extraBytes),
     ...checkStyleSizeProblem(renderedHtml),
     ...missingUnsubscribeProblem(
       mergeTags,
@@ -2576,22 +2775,31 @@ export const checkEmail = async (
     ...collectV6GovernanceProblems(loaded.document, localizedDocument, {
       locale: renderOptions.locale,
       requireMergeTagFallbacks,
-    }),
-    ...(await collectExtendedProblems(
-      loaded.document,
-      targetDocument,
-      renderedHtml,
-      customBlocks,
-      {
-        brand,
-        checkLinks,
-        compatibility,
-        renderOptions,
-        rules,
-        signal,
-        subject,
-      }
-    ))
+    })
   );
-  return remapExpandedLoopProblems(problems, expandedRowSourceIds);
+  const { builtInProblems, customRuleProblems } = await collectExtendedProblems(
+    loaded.document,
+    targetDocument,
+    renderedHtml,
+    customBlocks,
+    {
+      brand,
+      checkableLinks,
+      checkLinks,
+      compatibility,
+      deliverability,
+      renderOptions,
+      rules,
+      signal,
+      subject,
+    }
+  );
+  const filteredBuiltIn = filterDisabledProblems(
+    [...problems, ...builtInProblems],
+    disabledChecks
+  );
+  return remapExpandedLoopProblems(
+    [...filteredBuiltIn, ...customRuleProblems],
+    expandedRowSourceIds
+  );
 };

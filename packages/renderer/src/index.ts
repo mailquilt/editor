@@ -37,11 +37,13 @@ export type {
   CheckMergeTag,
   CheckRule,
   CheckRuleContext,
+  CheckTrackingOverhead,
   CompatibilityCheckOptions,
   CompatibilityDetail,
   CompatibilityFeature,
   Contrast,
   CustomRuleFinding,
+  DeliverabilityCheckOptions,
   LinkChecker,
   LinkCheckResult,
   Problem,
@@ -51,8 +53,11 @@ export type {
 export { GMAIL_CLIP_BYTES, gmailKilobytes } from "./gmail-size.js";
 export { createRenderer, renderEmail, renderPreview } from "./render-email.js";
 export type { SyncRenderer } from "./render-email.js";
-export { renderText } from "./render-text.js";
-export type { RenderTextOptions } from "./render-text.js";
+export { htmlToPlainText, renderText } from "./render-text.js";
+export type {
+  HtmlToPlainTextOptions,
+  RenderTextOptions,
+} from "./render-text.js";
 export type {
   RenderEmailOptions,
   RenderPreviewOptions,

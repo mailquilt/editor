@@ -256,11 +256,48 @@ const isHtmlWhitespace = (ch: string | undefined): boolean =>
 const isTagNameBoundary = (ch: string | undefined): boolean =>
   ch === undefined || isHtmlWhitespace(ch) || ch === ">" || ch === "/";
 
-interface ParsedDivOpenTag {
-  readonly end: number;
-  readonly isPreheader: boolean;
-  readonly selfClosing: boolean;
+/** Options for `htmlToPlainText`. */
+export interface HtmlToPlainTextOptions {
+  /** When `false`, drops anchor `href` URLs and keeps only visible link text. Defaults to `true`. */
+  readonly includeLinks?: boolean | undefined;
+  /**
+   * Maximum HTML nesting depth tracked while stripping hidden preheader
+   * elements (`div` and `span`). Defaults to `64`.
+   */
+  readonly maxDepth?: number | undefined;
 }
+
+const DEFAULT_HTML_MAX_DEPTH = 64;
+
+const resolveMaxDepth = (maxDepth: number | undefined): number =>
+  maxDepth !== undefined && Number.isFinite(maxDepth) && maxDepth > 0
+    ? Math.floor(maxDepth)
+    : DEFAULT_HTML_MAX_DEPTH;
+
+const hasStyleDisplayNone = (styleValue: string): boolean => {
+  let start = 0;
+  while (start < styleValue.length) {
+    const semi = styleValue.indexOf(";", start);
+    const end = semi === -1 ? styleValue.length : semi;
+    const decl = styleValue.slice(start, end);
+    const colon = decl.indexOf(":");
+    if (colon !== -1) {
+      const prop = decl.slice(0, colon).trim();
+      if (prop === "display") {
+        let val = decl.slice(colon + 1).trim();
+        const bang = val.indexOf("!");
+        if (bang !== -1 && val.slice(bang + 1).trim() === "important") {
+          val = val.slice(0, bang).trim();
+        }
+        if (val === "none") {
+          return true;
+        }
+      }
+    }
+    start = end + 1;
+  }
+  return false;
+};
 
 const skipHtmlWhitespace = (input: string, start: number): number => {
   let index = start;
@@ -297,12 +334,44 @@ const readHtmlAttributeValue = (
   return { nextIndex: index, value: lower.slice(start, index) };
 };
 
-const parseDivOpeningTag = (
+interface ParsedHiddenOpenTag {
+  readonly end: number;
+  readonly isHidden: boolean;
+  readonly selfClosing: boolean;
+}
+
+const matchHiddenTagName = (
   lower: string,
   tagStart: number
-): ParsedDivOpenTag | null => {
-  let index = tagStart + 4;
-  let isPreheader = false;
+): "div" | "span" | null => {
+  if (
+    lower.startsWith("<div", tagStart) &&
+    isTagNameBoundary(lower[tagStart + 4])
+  ) {
+    return "div";
+  }
+  if (
+    lower.startsWith("<span", tagStart) &&
+    isTagNameBoundary(lower[tagStart + 5])
+  ) {
+    return "span";
+  }
+  return null;
+};
+
+const isHiddenAttribute = (attrName: string, value: string): boolean =>
+  (attrName === "data-mq-preheader" && value === "true") ||
+  (attrName === "data-mailquilt-preheader" &&
+    (value === "true" || value === "")) ||
+  (attrName === "style" && hasStyleDisplayNone(value));
+
+const parseHiddenOpeningTag = (
+  lower: string,
+  tagStart: number,
+  tagName: "div" | "span"
+): ParsedHiddenOpenTag | null => {
+  let index = tagStart + 1 + tagName.length;
+  let isHidden = false;
 
   while (index < lower.length) {
     index = skipHtmlWhitespace(lower, index);
@@ -311,11 +380,11 @@ const parseDivOpeningTag = (
     }
     const ch = lower[index];
     if (ch === ">") {
-      return { end: index + 1, isPreheader, selfClosing: false };
+      return { end: index + 1, isHidden, selfClosing: false };
     }
     if (ch === "/") {
       if (lower[index + 1] === ">") {
-        return { end: index + 2, isPreheader, selfClosing: true };
+        return { end: index + 2, isHidden, selfClosing: true };
       }
       index += 1;
       continue;
@@ -342,16 +411,25 @@ const parseDivOpeningTag = (
       if (!parsedValue) {
         return null;
       }
-      if (attrName === "data-mq-preheader" && parsedValue.value === "true") {
-        isPreheader = true;
+      if (isHiddenAttribute(attrName, parsedValue.value)) {
+        isHidden = true;
       }
       index = parsedValue.nextIndex;
+    } else if (attrName === "data-mailquilt-preheader") {
+      isHidden = true;
     }
   }
   return null;
 };
 
-const findMatchingDivClose = (lower: string, contentStart: number): number => {
+const findMatchingHiddenClose = (
+  lower: string,
+  contentStart: number,
+  tagName: "div" | "span",
+  maxDepth: number
+): number => {
+  const openPrefix = `<${tagName}`;
+  const closePrefix = `</${tagName}`;
   let depth = 1;
   let index = contentStart;
 
@@ -361,24 +439,27 @@ const findMatchingDivClose = (lower: string, contentStart: number): number => {
       return lower.length;
     }
     if (
-      lower.startsWith("<div", nextLt) &&
-      isTagNameBoundary(lower[nextLt + 4])
+      lower.startsWith(openPrefix, nextLt) &&
+      isTagNameBoundary(lower[nextLt + openPrefix.length])
     ) {
-      const nested = parseDivOpeningTag(lower, nextLt);
+      const nested = parseHiddenOpeningTag(lower, nextLt, tagName);
       if (!nested) {
         return lower.length;
       }
       if (!nested.selfClosing) {
         depth += 1;
+        if (depth > maxDepth) {
+          return lower.length;
+        }
       }
       index = nested.end;
       continue;
     }
     if (
-      lower.startsWith("</div", nextLt) &&
-      isTagNameBoundary(lower[nextLt + 5])
+      lower.startsWith(closePrefix, nextLt) &&
+      isTagNameBoundary(lower[nextLt + closePrefix.length])
     ) {
-      const closeGt = lower.indexOf(">", nextLt + 5);
+      const closeGt = lower.indexOf(">", nextLt + closePrefix.length);
       if (closeGt === -1) {
         return lower.length;
       }
@@ -394,39 +475,109 @@ const findMatchingDivClose = (lower: string, contentStart: number): number => {
   return lower.length;
 };
 
-const stripPreheaderDivs = (rawHtml: string): string => {
+const stripPreheaderDivs = (rawHtml: string, maxDepth: number): string => {
   const lower = rawHtml.toLowerCase();
-  if (!lower.includes("data-mq-preheader")) {
+  if (
+    !lower.includes("data-mq-preheader") &&
+    !lower.includes("data-mailquilt-preheader") &&
+    !lower.includes("display")
+  ) {
     return rawHtml;
   }
   const chunks: string[] = [];
   let cursor = 0;
 
   while (cursor < rawHtml.length) {
-    const tagStart = lower.indexOf("<div", cursor);
-    if (tagStart === -1) {
+    const nextLt = lower.indexOf("<", cursor);
+    if (nextLt === -1) {
       chunks.push(rawHtml.slice(cursor));
       break;
     }
-    if (!isTagNameBoundary(lower[tagStart + 4])) {
-      chunks.push(rawHtml.slice(cursor, tagStart + 4));
-      cursor = tagStart + 4;
+    const tagName = matchHiddenTagName(lower, nextLt);
+    if (tagName === null) {
+      chunks.push(rawHtml.slice(cursor, nextLt + 1));
+      cursor = nextLt + 1;
       continue;
     }
-    const open = parseDivOpeningTag(lower, tagStart);
+    const open = parseHiddenOpeningTag(lower, nextLt, tagName);
     if (!open) {
       chunks.push(rawHtml.slice(cursor));
       break;
     }
-    if (!open.isPreheader) {
+    if (!open.isHidden) {
       chunks.push(rawHtml.slice(cursor, open.end));
       cursor = open.end;
       continue;
     }
-    chunks.push(rawHtml.slice(cursor, tagStart));
+    chunks.push(rawHtml.slice(cursor, nextLt));
     cursor = open.selfClosing
       ? open.end
-      : findMatchingDivClose(lower, open.end);
+      : findMatchingHiddenClose(lower, open.end, tagName, maxDepth);
+  }
+  return chunks.join("");
+};
+
+const stripRawTextElements = (
+  rawHtml: string,
+  tagName: "head" | "script" | "style"
+): string => {
+  const lower = rawHtml.toLowerCase();
+  const openPrefix = `<${tagName}`;
+  if (!lower.includes(openPrefix)) {
+    return rawHtml;
+  }
+  const closePrefix = `</${tagName}`;
+  const chunks: string[] = [];
+  let cursor = 0;
+
+  while (cursor < rawHtml.length) {
+    const start = lower.indexOf(openPrefix, cursor);
+    if (start === -1) {
+      chunks.push(rawHtml.slice(cursor));
+      break;
+    }
+    if (!isTagNameBoundary(lower[start + openPrefix.length])) {
+      chunks.push(rawHtml.slice(cursor, start + openPrefix.length));
+      cursor = start + openPrefix.length;
+      continue;
+    }
+    const openGt = lower.indexOf(">", start + openPrefix.length);
+    if (openGt === -1) {
+      chunks.push(rawHtml.slice(cursor));
+      break;
+    }
+    let closeSearch = openGt + 1;
+    let closeEnd = -1;
+    let noMoreCloseTags = false;
+    while (closeSearch < lower.length) {
+      const closeStart = lower.indexOf(closePrefix, closeSearch);
+      if (closeStart === -1) {
+        noMoreCloseTags = true;
+        break;
+      }
+      if (!isTagNameBoundary(lower[closeStart + closePrefix.length])) {
+        closeSearch = closeStart + closePrefix.length;
+        continue;
+      }
+      const closeGt = lower.indexOf(">", closeStart + closePrefix.length);
+      if (closeGt === -1) {
+        noMoreCloseTags = true;
+        break;
+      }
+      closeEnd = closeGt + 1;
+      break;
+    }
+    if (noMoreCloseTags) {
+      chunks.push(rawHtml.slice(cursor));
+      break;
+    }
+    if (closeEnd === -1) {
+      chunks.push(rawHtml.slice(cursor, openGt + 1));
+      cursor = openGt + 1;
+      continue;
+    }
+    chunks.push(rawHtml.slice(cursor, start));
+    cursor = closeEnd;
   }
   return chunks.join("");
 };
@@ -434,18 +585,27 @@ const stripPreheaderDivs = (rawHtml: string): string => {
 /**
  * Sanitizes email HTML and converts it into readable plain text, preserving
  * link URLs (unless `includeLinks: false`) and Merge Tags.
+ *
+ * Uses a strictly linear-time scanner to strip `<head>`, `<style>`, `<script>`,
+ * and hidden preheader `<div>`/`<span>` elements (`data-mq-preheader="true"`,
+ * `data-mailquilt-preheader`, and inline `display:none`), with bounded nesting
+ * depth via `maxDepth` (default `64`).
+ *
+ * @param rawHtml - Raw HTML string to convert.
+ * @param options - Optional conversion settings (`includeLinks`, `maxDepth`).
+ * @returns Readable plain-text string.
  */
 export const htmlToPlainText = (
   rawHtml: string,
-  options: { readonly includeLinks?: boolean } = {}
+  options: HtmlToPlainTextOptions = {}
 ): string => {
   const { includeLinks = true } = options;
-  const withoutHead = stripPreheaderDivs(
-    rawHtml
-      .replaceAll(/<head\b[^>]*>[\s\S]*?<\/head>/giu, "")
-      .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, "")
-      .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, "")
+  const maxDepth = resolveMaxDepth(options.maxDepth);
+  const withoutRaw = stripRawTextElements(
+    stripRawTextElements(stripRawTextElements(rawHtml, "head"), "style"),
+    "script"
   );
+  const withoutHead = stripPreheaderDivs(withoutRaw, maxDepth);
   const sanitized = sanitizeEmailHtml(withoutHead, {
     allowMsoConditionals: false,
   });
