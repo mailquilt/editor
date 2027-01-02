@@ -4,7 +4,7 @@ Skills are only for areas where they change how an agent works, not for every pa
 
 The manual planning and build flow is `/grill-with-docs` → `/to-spec` → `/to-tickets` → `/implement` for each ticket (with `/triage` for issue triage).
 
-UI, copy, SEO, code review, and release audit work route through `frontend-receipts`, `writing-receipts`, `seo-receipts`, `review-receipts`, and `audit-receipts` respectively, alongside framework/tooling skills (`lit-best-practices`, `tsdown`, `vitest`, `playwright-best-practices`, `ultracite`). Mailquilt docs and decision ledgers always win when a generic skill default disagrees.
+UI, copy, positioning, SEO, code review, and release audit work route through `frontend-receipts`, `writing-receipts`, `positioning-receipts`, `seo-receipts`, `review-receipts`, and `audit-receipts` respectively, alongside framework/tooling skills (`lit-best-practices`, `tsdown`, `vitest`, `playwright-best-practices`, `ultracite`). Mailquilt docs and decision ledgers always win when a generic skill default disagrees.
 
 ## Historical skill notes
 

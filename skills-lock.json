@@ -1,8 +1,8 @@
 {
   "skills": {
     "audit-receipts": {
-      "commit": "10128b3ac9c2c5e25911b7e0a74665ede912326e",
-      "computedHash": "144e6c051b7d5aeff2da63a859f7e2d4d003e25349c4e831f6f461d63d1e90a1",
+      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
+      "computedHash": "d0bb20f41397b1b84bc4ed40705e1546e2b51e1fac2ffddd3e2f2ecf9c21194a",
       "skillPath": "skills/audit-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
@@ -15,8 +15,8 @@
       "sourceType": "github"
     },
     "frontend-receipts": {
-      "commit": "10128b3ac9c2c5e25911b7e0a74665ede912326e",
-      "computedHash": "f0bcd77619f70625861b7b6150400c6b97d17b3afeb4a386d27c0c2317c6eca5",
+      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
+      "computedHash": "5be6f64261b8dd8f1b77c125fc451b8924bb8b4401f44a12cbab3f0b6ab2c072",
       "skillPath": "skills/frontend-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"
@@ -56,9 +56,16 @@
       "source": "currents-dev/playwright-best-practices-skill",
       "sourceType": "github"
     },
+    "positioning-receipts": {
+      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
+      "computedHash": "6afe5cd3924d520a5d71038849dcd76071e427c793037a0aa2e84cbb83d23fab",
+      "skillPath": "skills/positioning-receipts/SKILL.md",
+      "source": "yourcodebuddy-in/skills",
+      "sourceType": "github"
+    },
     "review-receipts": {
-      "commit": "10128b3ac9c2c5e25911b7e0a74665ede912326e",
-      "computedHash": "0487a131e8d1f941ab8184b9b3ef2b774ed3dd46875fb4ec88b604ce0b838c53",
+      "commit": "84792cceadcdc535ec3ac2edf4753fa2c7138cda",
+      "computedHash": "bf27998aa3be668d245f70f0012504c308e2627e7d28659156811774e7204f09",
       "skillPath": "skills/review-receipts/SKILL.md",
       "source": "yourcodebuddy-in/skills",
       "sourceType": "github"

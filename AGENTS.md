@@ -16,6 +16,7 @@ Invoke the matching skill **first** (both when creating/editing and when reviewi
 | Task | Invoke skill(s) first | Read these Mailquilt docs |
 | --- | --- | --- |
 | **Any new or edited copy** (landing, Templates, Convert, Compare, Why, docs, READMEs, changesets, UI strings, `skills/mailquilt/`) | `writing-receipts` (draft, edit, `scan`, `fidelity`, `drift`) | `GLOSSARY.md`, `docs/agents/design.md`, `docs/agents/skills.md` |
+| **Brand/product positioning, messaging, naming, CRO, launch, & Compare strategy** (`apps/docs/pages/`, launches, battlecards) | `positioning-receipts` (`inspect`, `scan`, `map`, `voc`, `ai-vis`, `check`) + `writing-receipts` | `GLOSSARY.md`, `apps/docs/README.md`, `docs/agents/design.md` |
 | **Any SEO-facing page** (writing **or** reviewing: `apps/docs/pages/`, `apps/docs/docs/`, `apps/docs/blume.config.ts`) | `seo-receipts` (`repo`, `crawl`, `fetch`, `robots`, `diff`) + `writing-receipts` | `apps/docs/README.md`, `docs/agents/design.md` |
 | **Any UI, UX, frontend, or animation work** (`packages/editor` or `apps/docs`) | `frontend-receipts` (`inspect`, `lint`, `verify`, UX/a11y/motion) + `editor-screens` (editor & Playground captures/filmstrips) | `docs/agents/design.md`, `docs/agents/decisions.md`, `apps/docs/README.md` |
 | **Lit Web Component implementation or refactoring** (`packages/editor`) | `lit-best-practices` | `docs/agents/design.md`, `docs/agents/decisions.md`, `docs/adr/` |
@@ -54,7 +55,7 @@ Three mandatory gates apply to every UI/UX ticket (`ready-for-agent` included):
 
 ### Editorial, copy, docs, and SEO
 
-- Use `writing-receipts` **first** to write or edit any copy (site pages, docs, READMEs, changesets, `packages/editor` UI strings, `skills/mailquilt/`) and `seo-receipts` **first** to write or review any SEO-facing page (`apps/docs/pages/`, `apps/docs/docs/`, `apps/docs/blume.config.ts`).
+- Use `writing-receipts` **first** to write or edit any copy (site pages, docs, READMEs, changesets, `packages/editor` UI strings, `skills/mailquilt/`), `positioning-receipts` **first** for brand/product positioning, messaging, naming, CRO, launch, and competitive Compare strategy, and `seo-receipts` **first** to write or review any SEO-facing page (`apps/docs/pages/`, `apps/docs/docs/`, `apps/docs/blume.config.ts`).
 - Ground every claim in package source, `apps/docs/site/package-facts.ts`, and `apps/docs/site/editor-facts.ts`. Keep `skills/mailquilt/` updated in the same PR when docs paths, APIs, or theme token pairings change (`docs/agents/skills.md`).
 
 ### Running commands & merging

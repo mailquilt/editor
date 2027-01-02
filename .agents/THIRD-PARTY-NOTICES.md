@@ -4,7 +4,7 @@ The agent skills in `.agents/skills/` are copied from other repositories, as lis
 
 | Skills | Source | Copyright |
 | --- | --- | --- |
-| audit-receipts, frontend-receipts, review-receipts, seo-receipts, writing-receipts | [yourcodebuddy-in/skills](https://github.com/yourcodebuddy-in/skills) | Copyright (c) 2026 Vishal Lohar |
+| audit-receipts, frontend-receipts, positioning-receipts, review-receipts, seo-receipts, writing-receipts | [yourcodebuddy-in/skills](https://github.com/yourcodebuddy-in/skills) | Copyright (c) 2026 Vishal Lohar |
 | domain-modeling, grill-with-docs, grilling, implement, tdd, to-spec, to-tickets, triage | [mattpocock/skills](https://github.com/mattpocock/skills) | Copyright (c) 2026 Matt Pocock |
 | lit-best-practices | [artmsilva/lit-best-practices](https://github.com/artmsilva/lit-best-practices) | Copyright (c) artmsilva. The repository has no license file; the skill declares `license: MIT`. |
 | playwright-best-practices | [currents-dev/playwright-best-practices-skill](https://github.com/currents-dev/playwright-best-practices-skill) | Copyright © 2026 Currents Software Inc. |
