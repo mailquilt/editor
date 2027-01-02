@@ -14,7 +14,7 @@ export const ISSUES = `${REPO}/issues`;
 /** Who builds Mailquilt, and the page their name links to. */
 export const AUTHOR = {
   name: "Vishal Lohar",
-  url: "https://x.com/yourcodebuddy",
+  url: "https://mailquilt.com/authors/vishal-lohar",
 };
 
 export const NPM = "https://www.npmjs.com/org/mailquilt";

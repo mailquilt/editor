@@ -90,7 +90,7 @@ Run one package's task with a filter, such as `pnpm --filter @mailquilt/core tes
 
 Questions and bug reports live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
-Mailquilt Editor is built by [Vishal Lohar](https://x.com/yourcodebuddy) under the MIT license and is also embedded inside the separate AGPL-3.0 [Mailquilt](https://github.com/mailquilt/mailquilt) newsletter app (these editor packages carry zero AGPL dependency).
+Mailquilt Editor is built by [Vishal Lohar](https://mailquilt.com/authors/vishal-lohar) under the MIT license and is also embedded inside the separate AGPL-3.0 [Mailquilt](https://github.com/mailquilt/mailquilt) newsletter app (these editor packages carry zero AGPL dependency).
 
 ## License
 
