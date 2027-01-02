@@ -193,6 +193,7 @@ export {
   applySyncedRowUpdate,
   BUILTIN_MERGE_TAG_SYNTAXES,
   CONDITION_OPERATORS,
+  CONTENT_PROP_KEYS,
   effectiveLock,
   evaluateCondition,
   evaluateLoopItems,
@@ -212,6 +213,18 @@ export type {
   RowLoop,
   TestPersona,
 } from "./dynamic.js";
+export {
+  listLockedRegions,
+  restoreLockedRegions,
+  validateLockedRegions,
+} from "./locked-regions.js";
+export type {
+  LockedRegionMode,
+  LockedRegionSummary,
+  LockedRegionViolation,
+  LockedRegionViolationCode,
+  ValidateLockedRegionsResult,
+} from "./locked-regions.js";
 export {
   countTranslationProgress,
   isRtlLanguage,
