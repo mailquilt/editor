@@ -73,7 +73,7 @@ export const BLOG_POSTS: readonly BlogPost[] = [
     featuredStats: [
       { detail: "lazy compiler", value: `${compilerKb} gz` },
       { detail: "MJML deps", value: "0" },
-      { detail: "& browser", value: "Node 22+" },
+      { detail: "Node 22+ & browser", value: "0 DOM" },
     ],
     leadBlocks: [
       {
@@ -82,7 +82,7 @@ export const BLOG_POSTS: readonly BlogPost[] = [
       },
     ],
     nextSteps:
-      "Next steps: inspect the full client matrix in [Tested email clients](/docs/email-clients), wire Node rendering via [Render on a server](/docs/render-on-a-server), compare trade-offs on [Mailquilt vs MJML](/compare/mjml), or test compiled HTML live in the [Playground](/playground).",
+      "Every rendered client matrix and caveat from the December 2026 run lives in [Tested email clients](/docs/email-clients).",
     readTime: "8 min read",
     sections: [
       {
@@ -126,21 +126,15 @@ export const BLOG_POSTS: readonly BlogPost[] = [
       {
         blocks: [
           {
-            text: "Email HTML is still two renderers wearing one coat: browser-like engines (WebKit in Apple Mail and iOS Mail, Blink and Gecko in webmail) and Microsoft Word in Classic Outlook for Windows (2016 through Microsoft 365). `compile-html.ts` emits both layouts in a single pass:",
+            text: "Email HTML is still two renderers wearing one coat: browser-like engines (WebKit in Apple Mail and iOS Mail, Blink and Gecko in webmail) and Microsoft Word in Classic Outlook for Windows (2016 through Microsoft 365). `compile-html.ts` emits both layouts in a single pass. Every Row writes a `<!--[if mso | IE]>` ghost table wrapper for Word alongside fluid `max-width` divs for modern clients, and `joinRowSections()` merges adjacent `endif` / `if mso | IE` comment pairs between sibling Rows to trim bytes. Each Column carries its percentage class (`mj-column-per-*`) plus `.mq-column` when sharing a Row (ADR 0005), governed by responsive `<style>` rules at `min-width:480px`, `.moz-text-html` fixes for Thunderbird, and `max-width:100% !important` stacking under `479px`.",
             type: "p",
           },
           {
-            items: [
-              "**Ghost tables and merged boundaries.** Every Row writes a `<!--[if mso | IE]>` table wrapper for Word alongside fluid `max-width` divs for modern clients. `joinRowSections()` merges adjacent `endif` / `if mso | IE` comment pairs between sibling Rows so output stays compact.",
-              "**Inline shared Column widths (ADR 0005).** Each Column receives its percentage class (`mj-column-per-*`) plus `.mq-column` when sharing a Row. Responsive `<style>` blocks govern desktop widths at `min-width:480px`, `.moz-text-html` rules for Thunderbird, and `max-width:100% !important` stacking under `479px`.",
-              "**VML for Row and Column background images.** Modern clients read CSS `background:` shorthand; Classic Outlook receives `<v:rect>` and `<v:fill>` blocks (`renderColumnVml` and Row VML helpers) with `mso-fit-shape-to-text:true` and a solid fallback color.",
-              "**Web font isolation for Outlook.** `buildFontTags()` matches declared web fonts by whole family name against `settings.fontFamily` and `headingFontFamily`, deduplicates stylesheet URLs, and wraps `<link>` and `@import` in `<!--[if !mso]><!-->` so Outlook 2016 never falls back to Times New Roman.",
-              "**Compact output for Gmail's 102 KB clip threshold.** `compileDocument()` emits unindented HTML with expanded 6-digit hex colors (`expandShortHex`), `mso-line-height-rule:exactly` pixel line heights, and invisible break opportunities inside words of 20+ characters so long URLs wrap cleanly.",
-            ],
-            type: "ul",
+            text: "For Row and Column background images, modern clients read CSS `background:` shorthand while Classic Outlook gets `<v:rect>` and `<v:fill>` VML blocks (`renderColumnVml` and Row VML helpers) with `mso-fit-shape-to-text:true` and a solid fallback color. `buildFontTags()` matches declared web fonts by whole family name against `settings.fontFamily` and `headingFontFamily`, deduplicates stylesheet URLs, and wraps `<link>` and `@import` inside `<!--[if !mso]><!-->` so Outlook 2016 never falls back to Times New Roman. To stay below Gmail's 102 KB clip limit, `compileDocument()` emits unindented HTML with expanded 6-digit hex colors (`expandShortHex`), `mso-line-height-rule:exactly` pixel line heights, and invisible break points inside words of 20+ characters so long URLs wrap cleanly.",
+            type: "p",
           },
           {
-            text: "Here is the exact HTML `renderEmail()` emits for a single Row with a `#111113` fallback color and a cover background image (indented here for reading; production output is unindented to save bytes):",
+            text: "Here is the emitted HTML structure for a single Row with a `#111113` fallback color and a cover background image (indented for reading, with the inner fluid table abbreviated; production output is unindented to save bytes):",
             type: "p",
           },
           {
@@ -197,7 +191,7 @@ const text = renderer.renderText(savedDocument);`,
       {
         blocks: [
           {
-            text: "In December 2026 for version 1.0, Mailquilt re-ran the full Email on Acid client matrix across desktop, webmail, and mobile clients in light and dark modes (documented in [Tested email clients](/docs/email-clients)):",
+            text: "In December 2026 for version 1.0, Mailquilt Editor re-ran the full Email on Acid client matrix across desktop, webmail, and mobile clients in light and dark modes (documented in [Tested email clients](/docs/email-clients)):",
             type: "p",
           },
           {
@@ -244,20 +238,19 @@ const text = renderer.renderText(savedDocument);`,
       {
         blocks: [
           {
-            items: [
-              "**Classic Outlook still uses Word's renderer.** Rounded corners (`border-radius`) on Blocks and Buttons draw square. Emoji render in black and white, and flag emoji display as two-letter codes. List bullets sit against the paragraph margin in Outlook 2016 and 2019, and in retired Outlook 2016 on Windows 10, RTL text inside a Button `<a>` reverses character order (fixed in Outlook 2019+).",
-              "**Dark mode cannot be disabled in forcing clients.** Classic Outlook for Windows and Gmail on iOS invert colors regardless of `color-scheme` or `prefers-color-scheme` meta tags. Mid-tone buttons (orange or green) can lose contrast after inversion, and Gmail on Android can recolor light images. You can preview both transforms in [HTML Email Checker](/tools/email-checker).",
-              "**No `rgba()` backgrounds in Classic Outlook.** Semi-transparent `rgba()` fills drop in Word; use solid hex colors wherever Outlook readers must see a background.",
-              "**You own the compiler surface.** Unlike MJML, where upstream maintainers chase quirks across arbitrary markup tags, Mailquilt targets Format `v7` Blocks (plus sanitized Custom Blocks). If you need interactive components like `<mj-carousel>` or `<mj-accordion>`, a direct MJML pipeline still covers tags Mailquilt intentionally omits.",
-            ],
-            type: "ul",
+            text: "Classic Outlook still uses Word's renderer, so rounded corners (`border-radius`) on Blocks and Buttons draw square, semi-transparent `rgba()` backgrounds drop, emoji render in black and white, and flag emoji display as two-letter codes. List bullets sit against the paragraph margin in Outlook 2016 and 2019, and in retired Outlook 2016 on Windows 10, RTL text inside a Button `<a>` reverses character order (fixed in Outlook 2019+).",
+            type: "p",
+          },
+          {
+            text: "Dark mode cannot be disabled in forcing clients either. Classic Outlook for Windows and Gmail on iOS invert colors regardless of `color-scheme` or `prefers-color-scheme` meta tags, mid-tone buttons (orange or green) can lose contrast after inversion, and Gmail on Android can recolor light images. You can preview both transforms in [HTML Email Checker](/tools/email-checker). Finally, choosing a direct compiler means owning the surface yourself: unlike MJML, where upstream maintainers chase quirks across arbitrary markup tags, Mailquilt Editor targets Format `v7` Blocks (plus sanitized Custom Blocks). If you need interactive components like `<mj-carousel>` or `<mj-accordion>`, a direct MJML pipeline still covers tags omitted here.",
+            type: "p",
           },
         ],
         heading: "What a direct compiler cannot fix",
         id: "compiler-limits",
       },
     ],
-    seoTitle: "Compiling Email HTML Directly Without MJML — Mailquilt",
+    seoTitle: "Direct Email HTML Without MJML — Mailquilt Editor",
     slug: "direct-email-html-compiler-no-mjml",
     standfirst: `How \`@mailquilt/renderer\` compiles Format \`v7\` JSON directly into Outlook MSO tables, VML backgrounds, and responsive CSS in a ${compilerKb} gzipped lazy chunk.`,
     summary:
@@ -277,12 +270,12 @@ const text = renderer.renderText(savedDocument);`,
         type: "p",
       },
       {
-        text: "Mailquilt 1.0 meets WCAG 2.2 at level AA across `<mailquilt-editor>` and `<mailquilt-shell>`. Four architectural decisions made that enforceable in CI instead of brittle by hand.",
+        text: "Mailquilt Editor 1.0 meets WCAG 2.2 at level AA across `<mailquilt-editor>` and `<mailquilt-shell>`. Four architectural decisions made that enforceable in CI instead of brittle by hand.",
         type: "p",
       },
     ],
     nextSteps:
-      "Next steps: inspect every audited criterion in the [Accessibility statement](/docs/accessibility), review the full shortcut map in [Keyboard and screen readers](/docs/keyboard), or test single-Tab-stop navigation directly in the [Playground](/playground).",
+      "The criterion-by-criterion audit and manual test gaps are tracked in the [Accessibility statement](/docs/accessibility).",
     readTime: "9 min read",
     sections: [
       {
@@ -411,25 +404,24 @@ const text = renderer.renderText(savedDocument);`,
       {
         blocks: [
           {
-            items: [
-              "**The Host app owns page-level criteria.** WCAG 2.4.1 (Bypass blocks), 2.4.2 (Page titled), and 2.4.5 (Multiple ways) belong to the host page embedding `<mailquilt-editor>` or `<mailquilt-shell>`.",
-              "**Accessible editor chrome does not guarantee accessible emails.** Authors still need meaningful alt text on Images and descriptive labels on Buttons; Check warns on missing alt text and low contrast without blocking export.",
-              "**Manual assistive-tech gaps.** Keyboard paths and VoiceOver on macOS Safari were tested by hand on 0.2 and 0.3, while 0.4 through 1.0 rely on automated browser and `axe-core` suites. NVDA, real browser zoom, and Windows High Contrast have not yet been audited by hand.",
-              "**Chromium-only `axe-core` execution.** Full `axe-core` scans run in Chromium; Firefox and WebKit execute Playwright keyboard, focus, and engine-quirk suites rather than duplicating every `axe-core` pass.",
-            ],
-            type: "ul",
+            text: "Page-level criteria belong to the Host app: WCAG 2.4.1 (Bypass blocks), 2.4.2 (Page titled), and 2.4.5 (Multiple ways) live outside `<mailquilt-editor>` and `<mailquilt-shell>`. Accessible editor chrome also does not guarantee accessible emails — authors still need meaningful alt text on Images and descriptive labels on Buttons, which Check warns on without blocking export.",
+            type: "p",
+          },
+          {
+            text: "Manual assistive-tech coverage still has honest gaps. Keyboard paths and VoiceOver on macOS Safari were checked by hand on 0.2 and 0.3, while 0.4 through 1.0 rely on automated browser and `axe-core` suites. NVDA, real browser zoom, and Windows High Contrast have not yet been audited by hand, and full `axe-core` scans run in Chromium only (Firefox and WebKit run Playwright keyboard, focus, and engine-quirk suites instead).",
+            type: "p",
           },
         ],
         heading: "Known accessibility gaps",
         id: "known-gaps",
       },
     ],
-    seoTitle: "Making a Drag-and-Drop Email Editor WCAG 2.2 AA — Mailquilt",
+    seoTitle: "WCAG 2.2 AA Email Editor — Mailquilt Editor",
     slug: "wcag-2-2-aa-drag-and-drop-email-editor",
     standfirst:
-      "Single-Tab-stop Canvas navigation (ADR 0020), centralized focus recovery after Lit updates (ADR 0011), 320 px phone Reflow sheets, and automated axe-core CI.",
+      "How roving tabindex (ADR 0020), centralized focus recovery (ADR 0011), 320 px phone Reflow sheets, and axe-core CI turned drag-and-drop email editing into keyboard-first code.",
     summary:
-      "Single-Tab-stop Canvas navigation (ADR 0020), centralized focus recovery after Lit updates (ADR 0011), 320 px phone Reflow sheets, and automated axe-core checks across browsers.",
+      "An 8-Row email once took 71 Tab presses just to reach the Inspector. Four architectural changes made WCAG 2.2 AA enforceable in CI.",
     title: "Making a Drag-and-Drop Email Editor WCAG 2.2 AA",
     topics: ["Accessibility", "Keyboard", "Focus"],
   },
@@ -441,7 +433,7 @@ const text = renderer.renderText(savedDocument);`,
       "Lessons shipping <mailquilt-editor> in React 19, Vue 3, Svelte 5, and Angular: renaming on* props, type-only bindings, all: initial, and CI tarballs.",
     leadBlocks: [
       {
-        text: "Shipping separate React, Vue, Svelte, and Angular wrappers for an email editor usually means maintaining four runtime adapters that drift apart every time a new property or event lands. Mailquilt took a different path: `<mailquilt-editor>` and `<mailquilt-shell>` are Lit Web Components in Shadow DOM, and before 1.0 we deleted `@mailquilt/react` completely.",
+        text: "Shipping separate React, Vue, Svelte, and Angular wrappers for an email editor usually means maintaining four runtime adapters that drift apart every time a new property or event lands. Mailquilt Editor took a different path: `<mailquilt-editor>` and `<mailquilt-shell>` are Lit Web Components in Shadow DOM, and version 1.0 deleted `@mailquilt/react` completely.",
         type: "p",
       },
       {
@@ -450,7 +442,7 @@ const text = renderer.renderText(savedDocument);`,
       },
     ],
     nextSteps:
-      "Next steps: copy tested setup code from [React](/docs/react), [Next.js](/docs/nextjs), [Vue & Nuxt](/docs/vue), [Svelte & SvelteKit](/docs/svelte), or [Angular](/docs/angular), or inspect every exported package in [Packages](/docs/packages).",
+      "Framework-specific setup snippets tested in CI live under [React](/docs/react) (plus Next.js, Vue, Svelte, and Angular in the docs sidebar).",
     readTime: "8 min read",
     sections: [
       {
@@ -593,25 +585,24 @@ export function EmailEditor({
       {
         blocks: [
           {
-            items: [
-              "**React 18 still needs a `ref` wrapper.** React 18 does not assign custom-element properties or bind custom events from JSX props. React 18 hosts attach `mq-change`/`mq-error` listeners and set `el.value` in `useLayoutEffect` (documented in [React email editor](/docs/react#react-18)).",
-              "**SSR requires client-only registration.** `@mailquilt/editor` references `HTMLElement` and calls `customElements.define()`, so Next.js, Nuxt, SvelteKit, and Angular SSR render a plain placeholder on the server and import `@mailquilt/editor` in the browser.",
-              "**Angular does not type-check custom-element property bindings.** `CUSTOM_ELEMENTS_SCHEMA` types `(mq-change)` events and `#editor` template refs, but never validates `[value]` at compile time.",
-              "**Framework compiler toolchains lag TypeScript 7.** While the monorepo runs TypeScript 7, the Vue (`vue-tsc`), Svelte (`svelte-check`), and Angular 22 install-check projects run TypeScript 6 because those compilers depend on TypeScript's JS API.",
-            ],
-            type: "ul",
+            text: "Web Components still carry real framework trade-offs. React 18 does not assign custom-element properties or bind custom events from JSX props, so React 18 hosts need a small `useLayoutEffect` ref wrapper ([React guide](/docs/react#react-18)). Because `@mailquilt/editor` references `HTMLElement` and calls `customElements.define()`, SSR frameworks (Next.js, Nuxt, SvelteKit, Angular SSR) must render a placeholder on the server and import it only in the browser.",
+            type: "p",
+          },
+          {
+            text: "Static checking has rough edges too. Angular's `CUSTOM_ELEMENTS_SCHEMA` types `(mq-change)` events and `#editor` template refs, but never validates `[value]` bindings at compile time. And while this monorepo runs TypeScript 7, the Vue (`vue-tsc`), Svelte (`svelte-check`), and Angular 22 install-check projects stay on TypeScript 6 because those compilers still depend on TypeScript's JS API.",
+            type: "p",
           },
         ],
         heading: "Where Web Components still cost you",
         id: "web-component-costs",
       },
     ],
-    seoTitle: "Shipping One Web Component Across 4 Frameworks — Mailquilt",
+    seoTitle: "One Web Component, 4 Frameworks — Mailquilt Editor",
     slug: "web-components-react-19-vue-svelte-angular",
     standfirst:
-      "Why `on*` callback props broke in React 19, Vue 3, and Svelte 5, dropping `@mailquilt/react` for type-only JSX subpaths, resetting Shadow DOM inheritance, and testing packed tarballs in CI.",
+      "The four bugs that shaped Mailquilt Editor 1.0: `on*` callback collisions, dropping `@mailquilt/react`, Shadow DOM inheritance leaks, and lockfile-free tarball tests.",
     summary:
-      "Why `on*` callback props broke in React 19, Vue 3, and Svelte 5, dropping `@mailquilt/react` for type-only JSX subpaths, resetting Shadow DOM inheritance, and testing packed tarballs in CI.",
+      "Why `on*` callback props silently broke in React 19, how type-only subpaths replaced `@mailquilt/react`, and what lockfile-free CI install checks caught before 1.0.",
     title: "Shipping One Web Component Across 4 Frameworks",
     topics: ["Web Components", "Lit", "TypeScript"],
   },
@@ -632,7 +623,7 @@ export function EmailEditor({
       },
     ],
     nextSteps:
-      "Next steps: test a real template locally in [Unlayer JSON to HTML](/convert/unlayer-to-html), [Beefree JSON to HTML](/convert/beefree-to-html), or [MJML to HTML](/convert/mjml-to-html), check the full API in [Import emails](/docs/importers) and [Editor CLI](/docs/cli), or compare options on [Mailquilt vs Unlayer](/compare/unlayer) and [Mailquilt vs Beefree](/compare/beefree).",
+      "Drop a real export into the browser-local [converter](/convert) to inspect its exact warnings and compiled output before writing a migration script.",
     readTime: "7 min read",
     sections: [
       {
@@ -794,25 +785,24 @@ npx @mailquilt/editor-cli import legacy.html --no-html-fallback -o legacy.json`,
       {
         blocks: [
           {
-            items: [
-              "**Unsupported vendor widgets need review.** Unlayer add-on blocks (such as timers without fallback HTML, forms, or custom vendor tools) and Beefree modules outside the 13 mapped handlers in `BEEFREE_MODULE_HANDLERS` emit `unknown-block` and skip when no safe HTML fallback exists.",
-              "**Rows with more than 4 columns change geometry.** Merging columns 5+ into column 4 preserves every Block's content, but wide multi-column grids should be split into two Rows or moved to a Table Block.",
-              "**Complex hand-coded HTML belongs in Full HTML mode.** Emails built on deeply nested MSO hacks flatten poorly into Blocks. When exact legacy markup matters more than drag-and-drop editing, load it as an `HtmlDocument` instead of forcing a block conversion.",
-              "**Always proof converted emails before sending.** Run `checkEmail()`, `@mailquilt/editor-cli check`, or the browser-local [HTML Email Checker](/tools/email-checker) on converted templates to verify alt text, link protocols, contrast, and Gmail's 102 KB limit.",
-            ],
-            type: "ul",
+            text: "Automated conversion stops where vendor schemas diverge from standard email Blocks. Unlayer add-on blocks (such as timers without fallback HTML, forms, or custom vendor tools) and Beefree modules outside the 13 mapped handlers in `BEEFREE_MODULE_HANDLERS` emit `unknown-block` and skip when no safe HTML fallback exists. Rows wider than 4 columns keep every Block by merging columns 5+ into column 4, though splitting them into two Rows or a Table Block usually gives cleaner geometry.",
+            type: "p",
+          },
+          {
+            text: "Deeply nested MSO-hack HTML flattens poorly into Blocks — when preserving legacy markup verbatim matters more than drag-and-drop editing, load it as an `HtmlDocument` in Full HTML mode instead. Either way, proof converted templates with `checkEmail()`, `@mailquilt/editor-cli check`, or the browser-local [HTML Email Checker](/tools/email-checker) before sending to catch missing alt text, broken links, contrast issues, or Gmail's 102 KB ceiling.",
+            type: "p",
           },
         ],
         heading: "What automated import cannot preserve",
         id: "migration-limits",
       },
     ],
-    seoTitle: "Migrating From Unlayer and Beefree JSON Safely — Mailquilt",
+    seoTitle: "Unlayer & Beefree JSON Migration — Mailquilt Editor",
     slug: "migrating-from-unlayer-and-beefree-json",
     standfirst:
-      "Mapping Unlayer and Beefree row-and-column trees into validated Format `v7` documents with seven structured `ImportWarning` codes, safe HTML fallbacks, CLI batch pipelines, and `/convert`.",
+      "Mapping Unlayer and Beefree row-and-column trees into validated Format `v7` documents without silently dropping custom widgets or extra columns.",
     summary:
-      "Mapping Unlayer and Beefree row-and-column trees into validated Format `v7` documents with seven structured `ImportWarning` codes, safe HTML fallbacks, CLI batch pipelines, and `/convert`.",
+      "How `@mailquilt/importers` surfaces every layout change, stripped script, and unsupported vendor block as a structured `ImportWarning` with a source path.",
     title: "Migrating From Unlayer and Beefree JSON Safely",
     topics: ["Importers", "Format v7", "Migration"],
   },

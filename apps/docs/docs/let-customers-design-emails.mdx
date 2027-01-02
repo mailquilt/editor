@@ -59,6 +59,13 @@ Customers add an image by its URL (`https:`, `http:`, or a Merge Tag). To let th
 
 Keep the JSON as the email, and make the HTML when you send, with `renderEmail()` from `@mailquilt/renderer` on your server. It runs in Node 22 or later and loads no editor code. Rendering at send time means each email is rendered by the renderer you have installed that day, and your server never trusts HTML that came from a browser. [Render on a server](./render-on-a-server) has the code, and what happens when the renderer refuses an email.
 
+```ts
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+const html = await renderEmail(savedDocument, { mergeTagSyntax: "handlebars" });
+const text = renderText(savedDocument);
+```
+
 ## Before you offer it to customers
 
 - **The editor has {{block-count}} Blocks:** {{block-names}}, in Rows of one to {{most-columns}} Columns.

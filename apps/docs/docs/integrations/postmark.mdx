@@ -2,7 +2,7 @@
 title: Send with Postmark
 description: Render Mailquilt JSON to HTML and plain text with @mailquilt/renderer, handle Mustachio Merge Tags safely, run checkEmail(), and send through Postmark.
 seo:
-  title: "Send Mailquilt email HTML with Postmark"
+  title: "Send Mailquilt Editor HTML with Postmark"
 ---
 
 Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text on Node 22+, fill Merge Tags on your server (or export for Postmark Mustachio templates), and send through the official `postmark` SDK.
@@ -88,7 +88,7 @@ When `compatibility: true` is passed, offline Can I email advisories have `sever
 
 ## Postmark templates (Mustachio) and `mergeTagSyntax`
 
-[Postmark templates](https://postmarkapp.com/support/article/1077-template-syntax) use Mustachio, which reads `{{name}}` tags (matching Mailquilt's default `"handlebars"` output) and HTML-encodes double-brace values automatically ("Mustachio automatically HTML encodes the values that it interpolates"):
+Hosted template syntax in Postmark ([template docs](https://postmarkapp.com/support/article/1077-template-syntax)) reads `{{name}}` tags (matching Mailquilt's default `"handlebars"` output) and HTML-encodes double-brace values automatically ("Mustachio automatically HTML encodes the values that it interpolates"):
 
 ```ts title="export-postmark-template.ts"
 import { renderEmail, renderText } from "@mailquilt/renderer";

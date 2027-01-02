@@ -101,7 +101,7 @@ const wireLayouts = () => {
   }
 };
 
-/** Starts the HTML where the email's own content is, past MJML's preamble. */
+/** Starts the HTML where the email's own content is, past the preamble and styles. */
 const showFirstMergeTag = (output: HTMLElement) => {
   const tag = output.querySelector<HTMLElement>(".t");
   if (tag) {

@@ -1,8 +1,8 @@
 # @mailquilt/templates
 
-24 production-ready Starter emails, 20 composable Saved Rows, a lightweight metadata catalog, and pure brand-hydration helpers for the Mailquilt email editor — in Format `v7` with zero runtime dependencies and full tree-shaking.
+24 production-ready Starter emails, 20 composable Saved Rows, a lightweight metadata catalog, and pure brand-hydration helpers for Mailquilt Editor, in Format `v7` with zero runtime dependencies and full tree-shaking.
 
-Every entry is verified in CI against `loadDocument()`, `renderEmail()`, `renderText()`, and stream-aware `checkEmail()` with zero blocking Problems — including WCAG AA contrast, Merge Tags, descriptive link text, Gmail clipping ceilings (≤30 KB transactional, ≤80 KB marketing), and proper transactional vs. marketing footer compliance.
+Every entry is verified in CI against `loadDocument()`, `renderEmail()`, `renderText()`, and stream-aware `checkEmail()` with zero blocking Problems. Checks cover WCAG AA contrast, Merge Tags, descriptive link text, Gmail clipping ceilings (≤30 KB transactional, ≤80 KB marketing), and proper transactional vs. marketing footer compliance.
 
 Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app. [Preview all 24 Starter emails and 20 Saved Rows live](https://editor.mailquilt.com/templates).
 
@@ -78,12 +78,12 @@ const transactional = filterStarters(STARTER_EMAIL_CATALOG, {
 
 ### Subpath exports (tree-shakeable)
 
-- `@mailquilt/templates` — Full package (tree-shakeable individual exports)
-- `@mailquilt/templates/starters` — All 24 Starter emails and `STARTER_EMAIL_CATEGORIES`
-- `@mailquilt/templates/rows` — All 20 Saved Rows and `SAVED_ROW_CATEGORIES`
-- `@mailquilt/templates/merge-tags` — `TEMPLATE_MERGE_TAGS`, `TRANSACTIONAL_MERGE_TAGS`, `SUBSCRIPTION_MERGE_TAGS`, `mergeTagsForStream()`
-- `@mailquilt/templates/brand` — `applyBrand()`, `applyBrandToDocument()`, `applyBrandToRow()`, `contrastTextColor()`
-- `@mailquilt/templates/catalog` — Metadata-only `STARTER_EMAIL_CATALOG`, `SAVED_ROW_CATALOG`, `filterStarters()`, `filterSavedRows()`
+- `@mailquilt/templates`: Full package (tree-shakeable individual exports)
+- `@mailquilt/templates/starters`: All 24 Starter emails and `STARTER_EMAIL_CATEGORIES`
+- `@mailquilt/templates/rows`: All 20 Saved Rows and `SAVED_ROW_CATEGORIES`
+- `@mailquilt/templates/merge-tags`: `TEMPLATE_MERGE_TAGS`, `TRANSACTIONAL_MERGE_TAGS`, `SUBSCRIPTION_MERGE_TAGS`, `mergeTagsForStream()`
+- `@mailquilt/templates/brand`: `applyBrand()`, `applyBrandToDocument()`, `applyBrandToRow()`, `contrastTextColor()`
+- `@mailquilt/templates/catalog`: Metadata-only `STARTER_EMAIL_CATALOG`, `SAVED_ROW_CATALOG`, `filterStarters()`, `filterSavedRows()`
 
 ```ts
 import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
@@ -164,8 +164,8 @@ Neutral Saved Rows omit hardcoded button fills and radii so they automatically i
 
 ## Related packages
 
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
-- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) — `createEmail()`, `loadDocument()`, and Commands.
-- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render templates to HTML/plain text and run `checkEmail()`.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor): `<mailquilt-editor>` and `<mailquilt-shell>` Web Components.
+- [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core): `createEmail()`, `loadDocument()`, and Commands.
+- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer): Render templates to HTML/plain text and run `checkEmail()`.
 
 [Docs](https://editor.mailquilt.com/docs/templates) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

@@ -2,7 +2,7 @@
 title: Send with Amazon SES
 description: Compile Mailquilt JSON to UTF-8 HTML and plain text with @mailquilt/renderer, escape Merge Tags safely, run checkEmail(), and send via Amazon SES v2.
 seo:
-  title: "Send Mailquilt email HTML with Amazon SES"
+  title: "Send Mailquilt Editor HTML with Amazon SES"
 ---
 
 Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into UTF-8 HTML and plain text on Node 22+, fill Merge Tags safely, and send through `@aws-sdk/client-sesv2`.
@@ -105,7 +105,7 @@ When `compatibility: true` is passed, offline Can I email advisories have `sever
 
 ## Amazon SES stored templates and HTML escaping
 
-[Amazon SES templates](https://docs.aws.amazon.com/ses/latest/dg/send-personalized-email-advanced.html) read Handlebars `{{name}}` tags, which match Mailquilt's default `mergeTagSyntax: "handlebars"`. However, **SES does not HTML-escape template values when rendering the HTML body**:
+SES reads Handlebars `{{name}}` tags ([template docs](https://docs.aws.amazon.com/ses/latest/dg/send-personalized-email-advanced.html)), which match Mailquilt's default `mergeTagSyntax: "handlebars"`. However, **SES does not HTML-escape template values when rendering the HTML body**:
 
 > "SES doesn't escape HTML content when rendering the HTML template for a message."
 

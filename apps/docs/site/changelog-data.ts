@@ -68,13 +68,13 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
         items: [
           {
             detail:
-              "`@mailquilt/renderer` replaced `mjml-browser` and `cheerio` with a direct email HTML compiler (`compile-html.ts`, lazy-loaded chunk), leaving `@mailquilt/core` as its only runtime dependency.",
-            lead: "Zero-dependency direct HTML compiler",
+              "`@mailquilt/renderer` replaced `mjml-browser` and `cheerio` with a direct email HTML compiler (`compile-html.ts`, lazy-loaded chunk), leaving `@mailquilt/core` (which uses `valibot`) as its only runtime dependency.",
+            lead: "Direct HTML compiler (no MJML)",
           },
           {
             detail:
-              "`@mailquilt/editor` replaced CodeMirror 6 with a zero-dependency strict-CSP code editor (`html-code-editor.ts`) and replaced `postcss-selector-parser` with a native CSS Selectors L4 parser.",
-            lead: "Zero-dependency strict-CSP code editor",
+              "`@mailquilt/editor` replaced CodeMirror 6 with a strict-CSP code editor (`html-code-editor.ts`) and replaced `postcss-selector-parser` with a native CSS Selectors L4 parser.",
+            lead: "No CodeMirror or postcss dependencies",
           },
           {
             detail:
@@ -93,7 +93,7 @@ export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
         items: [
           {
             detail:
-              "Added `createEditorController()` in `@mailquilt/core/controller`, `createRichTextSession()` in `@mailquilt/editor/prosemirror`, synchronous `createRenderer()` / `renderPreview()` in `@mailquilt/renderer`, `htmlToRichText()` / `htmlToHeadingText()` in `@mailquilt/importers`, 13 `::part(...)` targets, 4 new slots, and Custom Blocks v2 `group`, `when`, and async `actions`.",
+              "Added `createEditorController()` in `@mailquilt/core/controller`, `createRichTextSession()` in `@mailquilt/editor/prosemirror`, synchronous `createRenderer()` / `renderPreview()` in `@mailquilt/renderer`, `htmlToRichText()` / `htmlToHeadingText()` in `@mailquilt/importers`, 12 `::part(...)` targets, 4 new slots, and Custom Blocks v2 `group`, `when`, and async `actions`.",
             lead: "Headless editor controller & ProseMirror kit",
           },
           {

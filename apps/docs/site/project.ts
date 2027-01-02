@@ -36,7 +36,7 @@ export const SOCIAL_IMAGE = {
  */
 export const MAILQUILT = {
   account: "None.",
-  blocks: `${capitalized(COUNTS.blocks)} built-in Blocks plus 1-file Custom Blocks, Studio & Simple (/) presets, opt-in Full HTML mode, 24 MIT Starter emails and 20 Saved Rows (@mailquilt/templates), Check Studio, pluggable Media Library, and opt-in collaboration primitives.`,
+  blocks: `${capitalized(COUNTS.blocks)} built-in Blocks, 1-file Custom Blocks, Studio & Simple (/) presets, and 24 MIT Starter emails (@mailquilt/templates).`,
   browsers:
     "Playwright tests run in Chromium, Firefox and WebKit (Safari's engine), with automated axe-core WCAG 2.2 AA scans in Chromium and 320 px phone Reflow.",
   build: `Nothing: <mailquilt-editor> and <mailquilt-shell> come ready with Studio and Simple presets, top bar, left rail, Rows list, Inspector, Check Studio and ${COUNTS.blocks} Blocks.`,
@@ -67,7 +67,7 @@ export const REASONS = {
   importers:
     "You have existing Unlayer, Beefree, MJML, or HTML templates and want to convert and proof them locally in /convert or with @mailquilt/importers.",
   keyboard:
-    "You need verified WCAG 2.2 AA accessibility — including 320 px phone Reflow and full keyboard + screen-reader parity for every drag action.",
+    "You need verified WCAG 2.2 AA accessibility, including 320 px phone Reflow and full keyboard and screen-reader parity for every drag action.",
   noFee:
     "You want a white-label email editor inside your product with pure MIT licensing, zero monthly SDK fees, and zero external vendor servers.",
   saved:

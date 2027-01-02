@@ -1,6 +1,6 @@
 # @mailquilt/core
 
-The Mailquilt email as data: Format `v7` document schemas (`BlocksDocument` and `HtmlDocument`), validated Commands, Operations, undo/redo, migrations, Custom Blocks, and collaboration primitives. Runs without a DOM in Node and browsers.
+The Mailquilt Editor email as data: Format `v7` document schemas (`BlocksDocument` and `HtmlDocument`), validated Commands, Operations, undo/redo, migrations, Custom Blocks, and collaboration primitives. Runs without a DOM in Node and browsers.
 
 Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
 
@@ -40,7 +40,7 @@ if (loaded && !loaded.ok) {
 const editor = createEditor({
   document:
     loaded?.document ??
-    createEmail({ settings: { language: "en", preheader: "Welcome to Acme" } }),
+    createEmail({ settings: { language: "en", preheader: "Welcome to Loomis Labs" } }),
 });
 
 // Every change goes through a strongly typed, validated Command and records one undo step.
@@ -77,14 +77,14 @@ if (!result.ok) {
 ## Important defaults and gotchas
 
 - **Narrow `loadDocument()` before `createEditor()`:** `loadDocument()` returns `EmailDocument` (`BlocksDocument | HtmlDocument`). `createEditor()` accepts only a `BlocksDocument` and **throws** on `HtmlDocument` (`kind: "html"`). Use `loadBlocksDocument()`, or narrow with `isBlocksDocument(loaded.document)` before calling `createEditor()`.
-- **Refuse, never repair:** Malformed JSON, unknown Block types, or versions newer than `v7` are refused by `loadDocument()` so auto-save never overwrites a customer's original email. Older versions (`v1`–`v6`) migrate losslessly to `v7`.
+- **Refuse, never repair:** Malformed JSON, unknown Block types, or versions newer than `v7` are refused by `loadDocument()` so auto-save never overwrites a customer's original email. Older versions (`v1`–`v6`) migrate to `v7`.
 - **Lock enforcement:** Commands targeting a `content`- or `design`-locked Row or Block fail with `{ ok: false, code: "locked" }` unless `{ bypassLocks: true }` is passed to `apply()` or `applyAll()`.
 - **Remove optional fields with `null`:** In `updateBlockProps`, `updateRowProps`, `updateColumnProps`, `updateEmailSettings`, and `updateEmailStyle`, pass `null` to clear an optional field; omitting a key leaves it unchanged.
 
 ## Related packages
 
-- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) — Render a document to email-client HTML and plain text, and run `checkEmail()`.
-- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) — `<mailquilt-editor>` and `<mailquilt-shell>` Web Components for any framework.
-- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) — Import Unlayer, Beefree, MJML, and raw HTML into Format `v7`.
+- [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer): Render a document to email-client HTML and plain text, and run `checkEmail()`.
+- [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor): `<mailquilt-editor>` and `<mailquilt-shell>` Web Components for any framework.
+- [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers): Import Unlayer, Beefree, MJML, and raw HTML into Format `v7`.
 
 [Docs](https://editor.mailquilt.com/docs/change-emails-in-code) · [Document format](https://editor.mailquilt.com/docs/document-format) · [Playground](https://editor.mailquilt.com/playground) · [Source](https://github.com/mailquilt/editor) · MIT

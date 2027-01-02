@@ -256,7 +256,7 @@ test("in a narrow window, the landing page shows a picture and starts the live e
   );
 
   await expect(
-    page.getByRole("img", { name: /Mailquilt editor/u })
+    page.getByRole("img", { name: /Mailquilt Editor/u })
   ).toBeVisible();
   await expect(page.locator("mailquilt-editor")).toHaveCount(0);
   await expect(
@@ -847,7 +847,7 @@ test("in the dark theme, the footer shows the logo drawn for it", async ({
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/why");
-  const home = page.getByRole("link", { name: "Mailquilt home" });
+  const home = page.getByRole("link", { name: "Mailquilt Editor home" });
 
   await expect(home.getByTestId("logo-dark")).toBeVisible();
   await expect(home.getByTestId("logo-light")).toBeHidden();
