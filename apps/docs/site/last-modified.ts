@@ -12,6 +12,20 @@ const SITE_IN_REPO = "apps/docs";
 
 const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
   "/404": ["components/finale.astro"],
+  "/blog": [
+    "components/inline-text.astro",
+    "site/blog-data.ts",
+    "site/editor-size.ts",
+    "site/inline-markup.ts",
+    "site/measure.ts",
+    "site/project.ts",
+  ],
+  "/changelog": [
+    "components/inline-text.astro",
+    "site/changelog-data.ts",
+    "site/inline-markup.ts",
+    "site/project.ts",
+  ],
   "/compare": [
     "components/choose-mailquilt.astro",
     "components/compare-table.astro",
@@ -82,6 +96,17 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
 };
 
 const dependenciesFor = (name: string): readonly string[] => {
+  if (name.startsWith("/blog/")) {
+    return [
+      "components/blog-post-page.astro",
+      "components/inline-text.astro",
+      "site/blog-data.ts",
+      "site/editor-size.ts",
+      "site/inline-markup.ts",
+      "site/measure.ts",
+      "site/project.ts",
+    ];
+  }
   if (name.startsWith("/compare/")) {
     return [
       "components/choose-mailquilt.astro",

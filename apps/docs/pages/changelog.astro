@@ -1,0 +1,573 @@
+---
+// Bespoke release timeline on Mailquilt's <SitePage> grid grammar covering all
+// 14 real tagged releases from 0.1.0 through 1.0.0 and @mailquilt/editor-cli 1.0.0.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import InlineText from "../components/inline-text.astro";
+import SitePage from "../components/site-page.astro";
+import { CHANGELOG_RELEASES, releaseTagUrl } from "../site/changelog-data.ts";
+import { REPO, SITE_URL } from "../site/project.ts";
+
+const majorReleases = CHANGELOG_RELEASES.filter((release) => !release.compact);
+const earlierReleases = CHANGELOG_RELEASES.filter((release) => release.compact);
+
+const releaseListSchema = {
+  "@type": "ItemList",
+  itemListElement: CHANGELOG_RELEASES.map((release, index) => ({
+    "@type": "ListItem",
+    description: release.summary.replaceAll("`", ""),
+    name: `${release.version} — ${release.title}`,
+    position: index + 1,
+    url: `${SITE_URL}/changelog#${release.id}`,
+  })),
+  name: "Mailquilt Editor releases",
+  numberOfItems: CHANGELOG_RELEASES.length,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/changelog", label: "Changelog" },
+  ]}
+  description="Complete release history for Mailquilt Editor from 0.1.0 to 1.0.0 and @mailquilt/editor-cli 1.0.0: direct HTML compiler, Format v7, importers, and WCAG 2.2 AA."
+  extraJsonLd={[releaseListSchema]}
+  structuredDataType="CollectionPage"
+  title="Changelog — Mailquilt Editor"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Changelog</h1>
+      <p class="site-lead">
+        Every release of Mailquilt Editor from 0.1.0 to 1.0.0 and{" "}
+        <code>@mailquilt/editor-cli</code> 1.0.0, grounded in{" "}
+        <code>packages/*/CHANGELOG.md</code>.
+      </p>
+      <div class="chg-intro-meta">
+        <a class="site-link" href={withBase("/changelog/rss.xml")}>
+          RSS feed
+        </a>
+        <span aria-hidden="true" class="chg-intro-sep">
+          /
+        </span>
+        <a
+          class="site-link"
+          href={`${REPO}/releases`}
+          rel="noopener noreferrer"
+        >
+          GitHub Releases
+        </a>
+        <span aria-hidden="true" class="chg-intro-sep">
+          /
+        </span>
+        <span class="site-mono chg-tabular">
+          {CHANGELOG_RELEASES.length} releases · Nov – Dec 2026
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <nav aria-label="Jump to release" class="chg-jump">
+    <div class="site-wrap chg-jump-inner">
+      <span class="chg-jump-label">Jump to</span>
+      <ul class="chg-jump-list">
+        {majorReleases.map((release) => (
+          <li>
+            <a href={`#${release.id}`}>{release.version}</a>
+          </li>
+        ))}
+        <li>
+          <a href="#earlier-releases">0.6.0 – 0.1.0</a>
+        </li>
+      </ul>
+    </div>
+  </nav>
+
+  <section aria-label="Release timeline" class="site-section chg-flush">
+    <div class="site-wrap">
+      {majorReleases.map((release, index) => (
+        <article class="chg-entry" id={release.id}>
+          <div class="chg-grid">
+            <div class="chg-rail">
+              <a
+                class={index === 0 ? "chg-version ours" : "chg-version"}
+                href={`#${release.id}`}
+              >
+                {release.version}
+              </a>
+              <time class="chg-date" datetime={release.dateIso}>
+                {release.dateDisplay}
+              </time>
+              <div class="chg-tag-row">
+                <a href={releaseTagUrl(release.tag)} rel="noopener noreferrer">
+                  {release.tag}
+                </a>
+              </div>
+            </div>
+
+            <div class="chg-body">
+              <h2 class="chg-title">{release.title}</h2>
+              <p class="chg-summary">
+                <InlineText text={release.summary} />
+              </p>
+
+              {release.groups.map((group) => (
+                <div class="chg-group">
+                  <h3 class="chg-group-label">{group.label}</h3>
+                  <ul class="chg-notes">
+                    {group.items.map((item) => (
+                      <li>
+                        <strong>{item.lead}:</strong>{" "}
+                        <InlineText text={item.detail} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+
+              <a
+                class="site-link chg-permalink"
+                href={releaseTagUrl(release.tag)}
+                rel="noopener noreferrer"
+              >
+                GitHub release tag
+              </a>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <section aria-labelledby="earlier-releases" class="site-section chg-flush">
+    <div class="site-wrap chg-archive-head">
+      <h2 class="site-h2" id="earlier-releases">
+        Earlier releases (0.6.0 – 0.1.0)
+      </h2>
+      <p class="site-small site-muted chg-archive-lead">
+        Foundational pre-1.0 releases from initial Web Component launch through
+        Studio v2, Check Mode, and Format v4.
+      </p>
+    </div>
+
+    <div class="site-wrap">
+      <ul class="chg-archive-list">
+        {earlierReleases.map((release) => (
+          <li class="chg-archive-row" id={release.id}>
+            <div class="chg-archive-meta">
+              <a class="chg-archive-ver" href={`#${release.id}`}>
+                {release.version}
+              </a>
+              <time class="chg-archive-date" datetime={release.dateIso}>
+                {release.dateShort}
+              </time>
+            </div>
+
+            <div class="chg-archive-body">
+              <h3 class="chg-archive-title">{release.title}</h3>
+              <p class="chg-archive-desc">
+                <InlineText text={release.summary} />
+              </p>
+              <details class="chg-archive-details">
+                <summary>Full release details</summary>
+                <div class="chg-archive-expanded">
+                  {release.groups.map((group) => (
+                    <div class="chg-group chg-group-compact">
+                      <h4 class="chg-group-label">{group.label}</h4>
+                      <ul class="chg-notes">
+                        {group.items.map((item) => (
+                          <li>
+                            <strong>{item.lead}:</strong>{" "}
+                            <InlineText text={item.detail} />
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  <p class="site-small chg-archive-tag-link">
+                    <a
+                      class="site-link"
+                      href={releaseTagUrl(release.tag)}
+                      rel="noopener noreferrer"
+                    >
+                      View {release.tag} on GitHub
+                    </a>
+                  </p>
+                </div>
+              </details>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</SitePage>
+
+<style>
+  .chg-intro-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.75rem;
+    font-size: 0.9375rem;
+    color: var(--blume-muted-foreground);
+  }
+
+  .chg-intro-sep {
+    color: var(--site-dash);
+    user-select: none;
+  }
+
+  .chg-tabular {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .chg-flush {
+    padding-block: 0;
+  }
+
+  .chg-jump {
+    border-top: 1px solid var(--blume-border);
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--site-surface);
+  }
+
+  .chg-jump-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 1.25rem;
+    padding-block: 0.875rem;
+  }
+
+  .chg-jump-label {
+    flex: none;
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .chg-jump-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 1.125rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .chg-jump-list a {
+    color: var(--blume-muted-foreground);
+    text-decoration: none;
+    transition: color 120ms;
+  }
+
+  .chg-jump-list a:hover {
+    color: var(--blume-foreground);
+  }
+
+  .chg-jump-list a[aria-current="true"] {
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  .chg-entry {
+    padding-block: 3.25rem;
+    border-bottom: 1px solid var(--blume-border);
+    scroll-margin-top: 5.5rem;
+  }
+
+  .chg-entry:last-child {
+    border-bottom: 0;
+  }
+
+  @media (min-width: 60rem) {
+    .chg-entry {
+      padding-block: 4rem;
+    }
+  }
+
+  .chg-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  @media (min-width: 60rem) {
+    .chg-grid {
+      grid-template-columns: 15.5rem minmax(0, 1fr);
+      gap: 4rem;
+      align-items: start;
+    }
+  }
+
+  .chg-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+
+  @media (min-width: 60rem) {
+    .chg-rail {
+      position: sticky;
+      top: 5.5rem;
+    }
+  }
+
+  .chg-version {
+    display: inline-flex;
+    align-items: center;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 1.625rem;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    font-variant-numeric: lining-nums tabular-nums;
+    text-decoration: none;
+  }
+
+  .chg-version:hover {
+    color: var(--site-accent-text);
+  }
+
+  .chg-version.ours::before {
+    margin-inline-end: 0.5625rem;
+    vertical-align: 0;
+  }
+
+  .chg-date {
+    color: var(--blume-muted-foreground);
+    font-size: 0.9375rem;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .chg-tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    margin-top: 0.375rem;
+    font-family: var(--blume-font-mono);
+    font-size: 0.78125rem;
+    color: var(--blume-muted-foreground);
+    overflow-wrap: anywhere;
+  }
+
+  .chg-tag-row a {
+    color: var(--blume-muted-foreground);
+    text-decoration: underline 1px var(--blume-border);
+    text-underline-offset: 0.2em;
+    transition:
+      color 120ms,
+      text-decoration-color 120ms;
+  }
+
+  .chg-tag-row a:hover {
+    color: var(--blume-foreground);
+    text-decoration-color: var(--site-accent);
+  }
+
+  .chg-body {
+    max-width: 44rem;
+  }
+
+  .chg-title {
+    margin: 0;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .chg-summary {
+    margin-top: 0.875rem;
+    color: var(--site-body);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+  }
+
+  .chg-group {
+    margin-top: 1.75rem;
+  }
+
+  .chg-group-compact {
+    margin-top: 1.125rem;
+  }
+
+  .chg-group-label {
+    margin: 0 0 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--blume-border);
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .chg-notes {
+    margin: 0;
+    padding-left: 1.125rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    font-size: 0.96875rem;
+    line-height: 1.62;
+    color: var(--site-body);
+  }
+
+  .chg-notes li::marker {
+    color: var(--site-dash);
+  }
+
+  .chg-notes strong {
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  .chg-notes :global(code),
+  .chg-summary :global(code),
+  .chg-archive-desc :global(code) {
+    font-size: 0.875em;
+    color: var(--blume-foreground);
+  }
+
+  .chg-permalink {
+    display: inline-block;
+    margin-top: 1.5rem;
+    font-size: 0.9375rem;
+  }
+
+  .chg-archive-head {
+    padding-block: 3.5rem 1.75rem;
+  }
+
+  .chg-archive-lead {
+    margin-top: 0.625rem;
+  }
+
+  .chg-archive-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  .chg-archive-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    padding-block: 1.5rem;
+    border-bottom: 1px solid var(--blume-border);
+    scroll-margin-top: 5.5rem;
+  }
+
+  .chg-archive-row:last-child {
+    border-bottom: 0;
+  }
+
+  @media (min-width: 60rem) {
+    .chg-archive-row {
+      grid-template-columns: 15.5rem minmax(0, 1fr);
+      gap: 4rem;
+      align-items: baseline;
+    }
+  }
+
+  .chg-archive-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.875rem;
+  }
+
+  .chg-archive-ver {
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    text-decoration: none;
+  }
+
+  .chg-archive-ver:hover {
+    color: var(--site-accent-text);
+  }
+
+  .chg-archive-date {
+    color: var(--blume-muted-foreground);
+    font-size: 0.875rem;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .chg-archive-body {
+    max-width: 44rem;
+  }
+
+  .chg-archive-title {
+    margin: 0;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+  }
+
+  .chg-archive-desc {
+    margin-top: 0.25rem;
+    color: var(--site-body);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+
+  .chg-archive-details {
+    margin-top: 0.75rem;
+  }
+
+  .chg-archive-details > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--blume-muted-foreground);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+    transition: color 120ms;
+  }
+
+  .chg-archive-details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .chg-archive-details > summary::before {
+    content: "+";
+    font-family: var(--blume-font-mono);
+    color: var(--site-dash);
+  }
+
+  .chg-archive-details[open] > summary::before {
+    content: "−";
+  }
+
+  .chg-archive-details > summary:hover {
+    color: var(--blume-foreground);
+  }
+
+  .chg-archive-expanded {
+    padding-top: 0.5rem;
+  }
+
+  .chg-archive-tag-link {
+    margin-top: 1rem;
+  }
+</style>

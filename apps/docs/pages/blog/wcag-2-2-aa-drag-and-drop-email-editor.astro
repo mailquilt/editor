@@ -1,0 +1,8 @@
+---
+import BlogPostPage from "../../components/blog-post-page.astro";
+import { getBlogPost } from "../../site/blog-data.ts";
+
+const post = getBlogPost("wcag-2-2-aa-drag-and-drop-email-editor");
+---
+
+<BlogPostPage post={post} />

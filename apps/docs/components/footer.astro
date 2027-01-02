@@ -2,62 +2,42 @@
 // The site's footer, on the docs pages and the pages under pages/ alike.
 import { withBase } from "blume/components/islands/base-path.ts";
 
-import { AUTHOR, ISSUES, NPM, REPO } from "../site/project.ts";
+import { AUTHOR, NPM, REPO } from "../site/project.ts";
 
 const groups = [
   {
     links: [
-      { href: "/docs", label: "Docs" },
       { href: "/docs/quick-start", label: "Quick start" },
-      { href: "/docs/react", label: "React" },
-      { href: "/docs/other-frameworks", label: "Vue, Angular & Svelte" },
-      {
-        href: "/docs/let-customers-design-emails",
-        label: "Let customers design emails",
-      },
+      { href: "/docs/react", label: "Frameworks" },
       { href: "/docs/api", label: "Editor API" },
       { href: "/docs/document-format", label: "Document format" },
       { href: "/docs/importers", label: "Importers" },
-      { href: "/docs/templates", label: "Starter emails" },
-      { href: "/docs/ai-agents", label: "AI coding agents" },
       { href: "/docs/cli", label: "Editor CLI" },
+      { href: "/docs/accessibility", label: "Accessibility" },
     ],
-    title: "Build",
+    title: "Docs",
   },
   {
     links: [
-      { href: "/why", label: "Why Mailquilt" },
-      { href: "/blog", label: "Blog" },
-      { href: "/changelog", label: "Changelog" },
       { href: "/playground", label: "Playground" },
       { href: "/templates", label: "Templates" },
       { href: "/convert", label: "Convert email" },
       { href: "/tools", label: "Free email tools" },
       { href: "/docs/email-clients", label: "Tested email clients" },
-      { href: "/docs/accessibility", label: "Accessibility" },
       { href: "/compare", label: "Compare" },
-      { href: "/compare/unlayer", label: "Unlayer alternative" },
-      { href: "/compare/beefree", label: "Beefree alternative" },
-      {
-        href: "/solutions/self-hosted-email-editor",
-        label: "Self-hosted email editor",
-      },
-      {
-        href: "/solutions/white-label-email-editor",
-        label: "White-label email editor",
-      },
-      { href: "/solutions/ai-email-builder", label: "AI email builder" },
+      { href: "/why#solutions", label: "Solutions" },
     ],
-    title: "Project",
+    title: "Product",
   },
   {
     links: [
+      { href: "/why", label: "Why Mailquilt" },
+      { href: "/blog", label: "Engineering blog" },
+      { href: "/changelog", label: "Changelog" },
       { href: REPO, label: "GitHub" },
       { href: NPM, label: "npm" },
-      { href: "/llms.txt", label: "llms.txt" },
-      { href: ISSUES, label: "Report a problem" },
     ],
-    title: "Elsewhere",
+    title: "Project",
   },
 ];
 ---

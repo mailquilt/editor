@@ -37,6 +37,7 @@ import {
   INDEXNOW_WAIT_INTERVAL_MS,
   parseIndexNowKey,
 } from "../site/indexnow.ts";
+import { parseInline } from "../site/inline-markup.ts";
 import { pageLastModified, pagePublished } from "../site/last-modified.ts";
 import {
   formatDisplayHtml,
@@ -50,6 +51,7 @@ import {
   PLAYGROUND_HANDOFF_KEY,
   stagePlaygroundDocument,
 } from "../site/playground-handoff.ts";
+import { buildBlogRssXml, buildChangelogRssXml } from "../site/rss-feeds.ts";
 import { syncStarterEmails } from "../site/starter-emails.ts";
 
 const repoRoot = path.join(import.meta.dirname, "../../..");
@@ -601,5 +603,43 @@ describe("docs site Node checks", () => {
     assert.ok(
       preview.includes('<meta name="referrer" content="no-referrer"></head>')
     );
+  });
+
+  it("buildBlogRssXml, buildChangelogRssXml, and parseInline emit valid feeds and inline tokens", () => {
+    const blogXml = buildBlogRssXml();
+    assert.ok(
+      blogXml.includes('href="https://editor.mailquilt.com/blog/rss.xml"')
+    );
+    assert.equal(blogXml.match(/<item>/gu)?.length, 4);
+
+    const changelogXml = buildChangelogRssXml();
+    assert.ok(
+      changelogXml.includes(
+        'href="https://editor.mailquilt.com/changelog/rss.xml"'
+      )
+    );
+    assert.equal(changelogXml.match(/<item>/gu)?.length, 14);
+    assert.ok(changelogXml.includes("changelog#editor-cli-1-0-0"));
+    assert.ok(changelogXml.includes("changelog#v0-1-0"));
+
+    const segments = parseInline(
+      "Use `renderEmail()`, **No `rgba()` backgrounds**, and [Docs](/docs)."
+    );
+    assert.deepEqual(segments, [
+      { text: "Use ", type: "text" },
+      { text: "renderEmail()", type: "code" },
+      { text: ", ", type: "text" },
+      {
+        children: [
+          { text: "No ", type: "text" },
+          { text: "rgba()", type: "code" },
+          { text: " backgrounds", type: "text" },
+        ],
+        type: "strong",
+      },
+      { text: ", and ", type: "text" },
+      { external: false, href: "/docs", text: "Docs", type: "link" },
+      { text: ".", type: "text" },
+    ]);
   });
 });

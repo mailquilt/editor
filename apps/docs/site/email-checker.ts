@@ -574,7 +574,7 @@ const buildClippedSampleHtml = (): string => {
     </tr>
     <tr>
       <td style="padding:24px 32px 0;">
-        <img src="https://example.com/images/hero.webp" width="536" style="display:block;width:100%;height:auto;border:0;">
+        <img src="https://editor.mailquilt.com/editor-small.webp" width="536" style="display:block;width:100%;height:auto;border:0;">
       </td>
     </tr>
     <tr>
@@ -611,7 +611,7 @@ const OUTLOOK_SAMPLE_HTML = `<!doctype html>
     <tr>
       <td style="padding:28px 32px;background-color:rgba(244, 244, 245, 0.85);">
         <div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;">
-          <img src="https://example.com/assets/release-banner.webp" alt="Release summary banner" style="max-width:100%;height:auto;">
+          <img src="https://editor.mailquilt.com/editor-small.webp" alt="Release summary banner" style="max-width:100%;height:auto;">
         </div>
         <h1 style="margin:0 0 12px;font-size:24px;color:#111113;">Spring release highlights</h1>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#27272a;">We shipped automated pre-flight checks, faster template exports, and a unified dark-mode simulator for your inbox previews.</p>

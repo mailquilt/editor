@@ -1,0 +1,393 @@
+---
+// Bespoke editorial index for the Mailquilt Editor Engineering Blog on
+// Mailquilt's <SitePage> grid/hairline grammar.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import InlineText from "../../components/inline-text.astro";
+import SitePage from "../../components/site-page.astro";
+import { BLOG_POSTS } from "../../site/blog-data.ts";
+import { SITE_URL } from "../../site/project.ts";
+
+const [featured, ...rest] = BLOG_POSTS;
+if (!featured) {
+  throw new Error("BLOG_POSTS must contain at least one post.");
+}
+
+const blogListSchema = {
+  "@type": "ItemList",
+  itemListElement: BLOG_POSTS.map((post, index) => ({
+    "@type": "ListItem",
+    description: post.description,
+    name: post.title,
+    position: index + 1,
+    url: `${SITE_URL}/blog/${post.slug}`,
+  })),
+  name: "Mailquilt Editor Engineering Blog",
+  numberOfItems: BLOG_POSTS.length,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/blog", label: "Blog" },
+  ]}
+  description="Engineering deep dives from Mailquilt Editor: direct email HTML compilation without MJML, WCAG 2.2 AA drag-and-drop editing, Web Components, and safe migration."
+  extraJsonLd={[blogListSchema]}
+  structuredDataType="Blog"
+  title="Engineering Blog — Mailquilt Editor"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Engineering blog</h1>
+      <p class="site-lead">
+        Architecture notes, benchmarks, and postmortems from building Mailquilt
+        Editor in the open.
+      </p>
+      <div class="blog-intro-meta">
+        <a class="site-link" href={withBase("/blog/rss.xml")}>
+          RSS feed
+        </a>
+        <span aria-hidden="true" class="blog-intro-sep">
+          /
+        </span>
+        <a class="site-link" href={withBase("/changelog")}>
+          Changelog
+        </a>
+        <span aria-hidden="true" class="blog-intro-sep">
+          /
+        </span>
+        <span class="site-mono blog-tabular">{BLOG_POSTS.length} essays</span>
+      </div>
+    </div>
+  </header>
+
+  <section aria-label="Featured essay" class="site-section">
+    <div class="site-wrap blog-featured">
+      <div class="blog-meta-col">
+        <span class="blog-meta-lead ours">Latest essay</span>
+        <time datetime={featured.dateIso}>{featured.dateDisplay}</time>
+        <span class="blog-meta-mono">{featured.readTime}</span>
+        <span class="blog-meta-mono blog-topics-gap">
+          {featured.topics.join(" · ")}
+        </span>
+      </div>
+
+      <div>
+        <h2 class="site-h2 blog-featured-title">
+          <a href={withBase(`/blog/${featured.slug}`)}>{featured.title}</a>
+        </h2>
+        <p class="blog-featured-hook">
+          <InlineText text={featured.summary} />
+        </p>
+
+        {featured.featuredStats && (
+          <div class="blog-stat-line">
+            {featured.featuredStats.map((stat, index) => (
+              <>
+                {index > 0 && <span aria-hidden="true">·</span>}
+                <span>
+                  <strong>{stat.value}</strong> {stat.detail}
+                </span>
+              </>
+            ))}
+          </div>
+        )}
+
+        <a
+          class="site-link blog-read-more"
+          href={withBase(`/blog/${featured.slug}`)}
+        >
+          Read essay
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="more-notes" class="site-section blog-flush">
+    <div class="blog-list-head">
+      <div class="site-wrap blog-list-head-inner">
+        <h2 id="more-notes">More engineering notes</h2>
+        <span>{rest.length} essays</span>
+      </div>
+    </div>
+
+    <div class="site-wrap">
+      <ul class="blog-rows">
+        {rest.map((post) => (
+          <li class="blog-row">
+            <article class="blog-row-grid">
+              <div class="blog-row-meta">
+                <time datetime={post.dateIso}>{post.dateShort}</time>
+                <span>{post.readTime}</span>
+              </div>
+
+              <div>
+                <h3 class="blog-row-title">
+                  <a href={withBase(`/blog/${post.slug}`)}>{post.title}</a>
+                </h3>
+                <p class="blog-row-summary">
+                  <InlineText text={post.summary} />
+                </p>
+                <div class="blog-row-footer">
+                  <span class="blog-topics">{post.topics.join(" · ")}</span>
+                  <a
+                    class="site-link site-small"
+                    href={withBase(`/blog/${post.slug}`)}
+                  >
+                    Read essay
+                  </a>
+                </div>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</SitePage>
+
+<style>
+  .blog-intro-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.75rem;
+    font-size: 0.9375rem;
+    color: var(--blume-muted-foreground);
+  }
+
+  .blog-intro-sep {
+    color: var(--site-dash);
+    user-select: none;
+  }
+
+  .blog-tabular {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .blog-flush {
+    padding-block: 0;
+  }
+
+  .blog-featured {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  @media (min-width: 60rem) {
+    .blog-featured {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: 4rem;
+      align-items: start;
+    }
+  }
+
+  .blog-meta-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    font-size: 0.9375rem;
+    color: var(--blume-muted-foreground);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .blog-meta-lead {
+    display: inline-flex;
+    align-items: center;
+    color: var(--blume-foreground);
+    font-weight: 600;
+    font-size: 0.875rem;
+    margin-bottom: 0.375rem;
+  }
+
+  .blog-meta-lead.ours::before {
+    margin-inline-end: 0.5rem;
+    vertical-align: 0;
+  }
+
+  .blog-meta-mono {
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    color: var(--blume-muted-foreground);
+  }
+
+  .blog-topics-gap {
+    margin-top: 0.375rem;
+  }
+
+  .blog-featured-title {
+    margin: 0;
+  }
+
+  .blog-featured-title a {
+    color: var(--blume-foreground);
+    text-decoration: none;
+    transition: color 120ms;
+  }
+
+  .blog-featured-title a:hover {
+    color: var(--site-accent-text);
+  }
+
+  .blog-featured-hook {
+    margin-top: 1.25rem;
+    max-width: 40rem;
+    font-size: 1.125rem;
+    line-height: 1.65;
+    color: var(--site-body);
+  }
+
+  .blog-featured-hook :global(code),
+  .blog-row-summary :global(code) {
+    font-size: 0.875em;
+    color: var(--blume-foreground);
+  }
+
+  .blog-stat-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-top: 1.5rem;
+    padding-top: 1.125rem;
+    border-top: 1px solid var(--blume-border);
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    color: var(--blume-muted-foreground);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .blog-stat-line strong {
+    color: var(--blume-foreground);
+    font-weight: 500;
+  }
+
+  .blog-read-more {
+    display: inline-block;
+    margin-top: 1.5rem;
+    font-size: 1rem;
+  }
+
+  .blog-list-head {
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--site-surface);
+  }
+
+  .blog-list-head-inner {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 1.25rem;
+  }
+
+  .blog-list-head h2 {
+    margin: 0;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .blog-list-head span {
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .blog-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .blog-row {
+    border-bottom: 1px solid var(--blume-border);
+  }
+
+  .blog-row:last-child {
+    border-bottom: 0;
+  }
+
+  .blog-row-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+    padding-block: 2.5rem;
+  }
+
+  @media (min-width: 60rem) {
+    .blog-row-grid {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      gap: 4rem;
+      align-items: baseline;
+      padding-block: 3rem;
+    }
+  }
+
+  .blog-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    color: var(--blume-muted-foreground);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  @media (min-width: 60rem) {
+    .blog-row-meta {
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+  }
+
+  .blog-row-title {
+    margin: 0;
+    font-family: var(--blume-font-display);
+    font-size: clamp(1.375rem, 1.15rem + 0.75vw, 1.6875rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.16;
+    text-wrap: balance;
+  }
+
+  .blog-row-title a {
+    color: var(--blume-foreground);
+    text-decoration: none;
+    transition: color 120ms;
+  }
+
+  .blog-row-title a:hover {
+    color: var(--site-accent-text);
+  }
+
+  .blog-row-summary {
+    margin-top: 0.75rem;
+    max-width: 42rem;
+    font-size: 1rem;
+    line-height: 1.65;
+    color: var(--site-body);
+  }
+
+  .blog-row-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    max-width: 42rem;
+    margin-top: 1.125rem;
+  }
+
+  .blog-topics {
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    color: var(--blume-muted-foreground);
+  }
+</style>

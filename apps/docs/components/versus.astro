@@ -12,6 +12,10 @@ import CompareTable from "./compare-table.astro";
 interface Props {
   /** The day each line about the other editor was read from its own pages. */
   checked: string;
+  /** Optional dedicated browser converter path (defaults to `/convert`). */
+  converterHref?: string;
+  /** Optional label for the browser converter link. */
+  converterLabel?: string;
   /** Competitor-specific technical and migration contrasts rendered below the table. */
   differences?: { text: string; title: string }[];
   /** Optional migration hint linking to /docs/importers. */
@@ -57,6 +61,8 @@ const ALL_COMPARISONS = [
 
 const {
   checked,
+  converterHref = "/convert",
+  converterLabel = "Try the browser converter",
   differences = [],
   migrationNote,
   ours,
@@ -81,7 +87,9 @@ const others = ALL_COMPARISONS.filter((entry) => entry.slug !== slug);
     <thead>
       <tr>
         <td></td>
-        <th scope="col">Mailquilt Editor</th>
+        <th class="ours" scope="col">
+          Mailquilt Editor
+        </th>
         <th scope="col">{them}</th>
       </tr>
     </thead>
@@ -99,8 +107,8 @@ const others = ALL_COMPARISONS.filter((entry) => entry.slug !== slug);
     {migrationNote && (
       <p>
         {migrationNote}{" "}
-        <a class="site-link" href={withBase("/convert")}>
-          Try the browser converter
+        <a class="site-link" href={withBase(converterHref)}>
+          {converterLabel}
         </a>{" "}
         or{" "}
         <a class="site-link" href={withBase("/docs/importers")}>

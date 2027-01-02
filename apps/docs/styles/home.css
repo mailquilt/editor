@@ -127,7 +127,12 @@
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    animation: settle 800ms var(--site-ease) 120ms backwards;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .home-editor {
+      animation: settle 800ms var(--site-ease) 120ms backwards;
+    }
   }
 
   .home-slot:has([data-live]) > .home-editor {
@@ -407,7 +412,7 @@
   scale: 0.98;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .home-piece:hover {
     translate: 0.1875rem -0.1875rem;
   }

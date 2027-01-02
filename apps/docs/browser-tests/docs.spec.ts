@@ -997,7 +997,7 @@ test("templates Specimen Bench switches collections, filters, navigates by keybo
   await expect(frame).toHaveAttribute("srcdoc", /<!doctype html>/iu);
   expect(await countPreviewScripts(frame)).toBe(0);
 
-  const visibleItems = page.locator("button[data-bench-item]:visible");
+  const visibleItems = page.locator("[data-bench-item]:visible");
   await expect(visibleItems).toHaveCount(24);
   await expect(page.locator("[data-bench-status]")).toHaveText("24 / 24");
   await expect(page.locator("[data-desk-counter]")).toHaveText("1 / 24");
@@ -1240,4 +1240,124 @@ test("starter email detail page passes axe-core WCAG 2.2 AA in light and dark th
       `WCAG 2.2 AA violations on /templates/password-reset (${width}px ${theme})`
     ).toEqual([]);
   }
+});
+
+test("templates bench Starter rows are progressive links that preview in place and fit tabs at 1024px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ height: 900, width: 1024 });
+  await page.goto("/templates");
+
+  // Tabs must not clip "Saved Rows 20" at 1024px.
+  const tabOverflow = await page.evaluate(() => {
+    const tabs = document.querySelector<HTMLElement>(".bench-tabs");
+    return tabs ? tabs.scrollWidth - tabs.clientWidth : -1;
+  });
+  expect(tabOverflow).toBeLessThanOrEqual(0);
+
+  // Starter rows render real <a href="/templates/<slug>"> links that preview in place on plain click.
+  const passwordRow = page.locator(
+    'a.bench-row[data-bench-item="starter-password-reset"]'
+  );
+  await expect(passwordRow).toHaveAttribute(
+    "href",
+    /\/templates\/password-reset$/u
+  );
+  await passwordRow.click();
+  await expect(page).toHaveURL(/\/templates#starter-password-reset$/u);
+  await expect(page.locator("[data-desk-title]")).toHaveText("Password reset");
+});
+
+test("bespoke /changelog, /blog, and /blog/<slug> render cleanly with RSS links, zero overflow, and WCAG 2.2 AA", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  const consoleErrors: string[] = [];
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  });
+
+  // /changelog lists all 14 real tagged releases with expandable earlier details.
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.goto("/changelog");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Changelog" })
+  ).toBeVisible();
+  expect(await page.locator(".chg-entry, .chg-archive-row").count()).toBe(14);
+  const firstArchive = page.locator(".chg-archive-details").first();
+  await firstArchive.locator("summary").click();
+  await expect(firstArchive).toHaveAttribute("open", "");
+
+  // /blog index and article expose RSS alternate links and BlogPosting schema.
+  await page.goto("/blog");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Engineering blog" })
+  ).toBeVisible();
+  expect(
+    await page
+      .locator('link[rel="alternate"][type="application/rss+xml"]')
+      .count()
+  ).toBe(2);
+
+  await page.goto("/blog/direct-email-html-compiler-no-mjml");
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Compiling Email HTML Directly Without MJML",
+    })
+  ).toBeVisible();
+  const hasBlogPosting = await page.evaluate(() =>
+    [...document.querySelectorAll('script[type="application/ld+json"]')].some(
+      (node) => (node.textContent ?? "").includes('"BlogPosting"')
+    )
+  );
+  expect(hasBlogPosting).toBe(true);
+
+  const routes = [
+    "/changelog",
+    "/blog",
+    "/blog/direct-email-html-compiler-no-mjml",
+  ];
+  const cases: { height: number; theme: "dark" | "light"; width: number }[] = [
+    { height: 900, theme: "light", width: 1440 },
+    { height: 900, theme: "dark", width: 1440 },
+    { height: 844, theme: "light", width: 390 },
+    { height: 844, theme: "dark", width: 390 },
+  ];
+
+  for (const route of routes) {
+    for (const { height, theme, width } of cases) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ height, width });
+      await page.goto(route);
+      await page.evaluate((mode) => {
+        document.documentElement.dataset.theme = mode;
+      }, theme);
+      const overflow = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth
+      );
+      expect(overflow, `overflow on ${route} (${width}px)`).toBeLessThanOrEqual(
+        0
+      );
+
+      const { violations } = await new AxeBuilder({ page })
+        .setLegacyMode()
+        .withTags(DETAIL_WCAG_TAGS)
+        .analyze();
+      expect(
+        violations,
+        `WCAG 2.2 AA violations on ${route} (${width}px ${theme})`
+      ).toEqual([]);
+    }
+  }
+
+  expect(pageErrors).toStrictEqual([]);
+  expect(consoleErrors).toStrictEqual([]);
 });

@@ -204,13 +204,12 @@ const appSchema = {
           ><code>{nodeSnippet}</code></pre>
         </div>
 
-        <div class="site-command">
+        <div class="site-command format-cli-cmd">
           <code tabindex="0">
-            npx @mailquilt/editor-cli import unlayer-export.json --from unlayer
-            -o email.json
+            npx @mailquilt/editor-cli import unlayer.json -o out.json
           </code>
           <button
-            data-copy="npx @mailquilt/editor-cli import unlayer-export.json --from unlayer -o email.json"
+            data-copy="npx @mailquilt/editor-cli import unlayer.json -o out.json"
             data-copy-label="Copy"
             type="button"
           >
@@ -226,6 +225,12 @@ const appSchema = {
 <style>
   .site-intro.format-intro {
     padding-block: 2.5rem 2rem;
+  }
+
+  .format-cli-cmd {
+    width: 100%;
+    justify-content: space-between;
+    font-size: 0.78125rem;
   }
 
   @media (min-width: 60rem) {
