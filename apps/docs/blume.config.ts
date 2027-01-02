@@ -22,7 +22,7 @@ import {
   EDITOR_VERSION,
   EMAIL_WIDTH,
 } from "./site/package-facts";
-import { AUTHOR, DESCRIPTION, NPM, REPO, SITE_URL } from "./site/project";
+import { DESCRIPTION, NPM, REPO, SITE_URL } from "./site/project";
 import {
   appendStarterPagesToSitemap,
   writeTemplateAssets,
@@ -472,8 +472,8 @@ export default defineConfig({
       sameAs: [
         "https://mailquilt.com",
         "https://github.com/mailquilt",
+        "https://github.com/mailquilt/mailquilt",
         NPM,
-        AUTHOR.url,
       ],
       url: "https://mailquilt.com",
     },
@@ -489,9 +489,6 @@ export default defineConfig({
       softwareRequirements:
         "Node.js 22+, Chrome 111+, Firefox 121+, Safari 16.4+",
       softwareVersion: editorPkg.version,
-    },
-    x: {
-      creator: "@yourcodebuddy",
     },
   },
   theme: {
