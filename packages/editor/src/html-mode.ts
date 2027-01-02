@@ -1043,6 +1043,7 @@ const renderPreviewStage = (
           ?data-dark-sim=${controller.darkSim !== "light"}
           data-testid="html-preview-iframe"
           sandbox="allow-same-origin"
+          tabindex="-1"
           title=${text("htmlMode.previewTitle")}
           .srcdoc=${controller.previewSrcdoc}
           @load=${guardHtmlPreview}

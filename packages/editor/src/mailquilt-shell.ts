@@ -138,7 +138,7 @@ const TOKEN_NAMES = new Set(themeTokens.cssText.match(/--mq-[\w-]+(?=\s*:)/gu));
  * a token set on the Shell restyles both.
  */
 const inheritTokens = unsafeCSS(
-  `mailquilt-editor { --mq-accent: inherit; ${[...TOKEN_NAMES].map((name) => `${name}: inherit;`).join(" ")} --mq-sticky-top: 0px; }`
+  `mailquilt-editor { --mq-accent: inherit; --mq-min-height: inherit; ${[...TOKEN_NAMES].map((name) => `${name}: inherit;`).join(" ")} --mq-sticky-top: 0px; }`
 );
 
 /**
@@ -216,7 +216,7 @@ const downloadFile = (name: string, type: string, text: string) => {
  *
  * Slots: `header-start`, `header-end`, `inspector-start`, `inspector-end`, `left-rail-end`, `canvas-empty`.
  * CSS parts: `frame`, `header`, `heading`, `status`, `actions`, `export`, `export-html`, `export-json`, `import-json`, `messages`, `message`, plus forwarded editor parts (`workspace`, `canvas`, `left-rail`, `inspector`, `inspector-head`, `inspector-body`, `add-panel`, `rows-list`, `check-panel`, `start-screen`).
- * CSS custom properties: `--mq-accent`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, plus all `--mq-*` tokens in `custom-elements.json`.
+ * CSS custom properties: `--mq-accent`, `--mq-min-height`, `--mq-font-family`, `--mq-color-workspace`, `--mq-color-surface`, plus all `--mq-*` tokens in `custom-elements.json`.
  */
 export class MailquiltShell extends LitElement implements HostAppProperties {
   static override properties = {

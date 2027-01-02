@@ -1,5 +1,7 @@
-import { isHtmlDocument } from "@mailquilt/core";
+import { countTranslationProgress, isHtmlDocument } from "@mailquilt/core";
 import type {
+  Block,
+  BlocksDocument,
   BuiltinMergeTagSyntax,
   CustomBlockDefinition,
   EmailDocument,
@@ -2053,7 +2055,7 @@ const withFallbackPreheader = (
     const variant = Object.hasOwn(document.translations, locale)
       ? document.translations[locale]
       : undefined;
-    if (variant?.preheader !== undefined) {
+    if (variant) {
       return {
         ...document,
         translations: {
@@ -2086,6 +2088,100 @@ const resolveCheckDocument = (
       : document,
     usedHostPreheader,
   };
+};
+
+const translatableBlockField = (block: Block): string => {
+  switch (block.type) {
+    case "button":
+    case "video": {
+      return "label";
+    }
+    case "image": {
+      return "alt";
+    }
+    case "table": {
+      return "rows";
+    }
+    default: {
+      return "content";
+    }
+  }
+};
+
+const findBlockLocation = (
+  document: BlocksDocument,
+  blockId: string
+): { block: Block; columnId: string; rowId: string } | undefined => {
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (block.id === blockId) {
+          return { block, columnId: column.id, rowId: row.id };
+        }
+      }
+    }
+  }
+  return undefined;
+};
+
+const collectMissingTranslationProblems = (
+  document: BlocksDocument
+): Problem[] => {
+  if (!document.translations) {
+    return [];
+  }
+  const problems: Problem[] = [];
+  for (const code of Object.keys(document.translations)) {
+    if (!Object.hasOwn(document.translations, code)) {
+      continue;
+    }
+    const progress = countTranslationProgress(document, code);
+    const missingCount =
+      progress.missingBlockIds.length + (progress.missingPreheader ? 1 : 0);
+    if (missingCount > 0) {
+      const [firstBlockId] = progress.missingBlockIds;
+      const located =
+        !progress.missingPreheader && firstBlockId !== undefined
+          ? findBlockLocation(document, firstBlockId)
+          : undefined;
+      let field = "content";
+      if (progress.missingPreheader) {
+        field = "preheader";
+      } else if (located) {
+        field = translatableBlockField(located.block);
+      }
+      problems.push({
+        ...(located === undefined
+          ? {}
+          : {
+              blockId: located.block.id,
+              columnId: located.columnId,
+              rowId: located.rowId,
+            }),
+        code: "missing-translation",
+        field,
+        message: `Translation "${code}" is missing ${missingCount} ${missingCount === 1 ? "field" : "fields"} (${progress.translated}/${progress.total} translated).`,
+      });
+    }
+  }
+  return problems;
+};
+
+const replaceMissingTranslationProblems = (
+  problems: readonly Problem[],
+  document: BlocksDocument
+): Problem[] => {
+  const firstIndex = problems.findIndex(
+    (problem) => problem.code === "missing-translation"
+  );
+  if (firstIndex === -1) {
+    return [...problems];
+  }
+  const next = problems.filter(
+    (problem) => problem.code !== "missing-translation"
+  );
+  next.splice(firstIndex, 0, ...collectMissingTranslationProblems(document));
+  return next;
 };
 
 const buildCheckedResult = (
@@ -2289,7 +2385,7 @@ export const createCheck = ({
       renderOpts.locale,
       hostPreheader?.()
     );
-    const problems = await checkEmail(docForCheck, {
+    const rawProblems = await checkEmail(docForCheck, {
       ...renderOpts,
       ...(meta.brandConfig === undefined ? {} : { brand: meta.brandConfig }),
       compatibility: meta.compatConfig,
@@ -2300,6 +2396,14 @@ export const createCheck = ({
       ...(meta.rulesConfig === undefined ? {} : { rules: meta.rulesConfig }),
       ...(currentSubject === undefined ? {} : { subject: currentSubject }),
     });
+    const problems =
+      usedHostPreheader &&
+      !isHtmlDocument(document) &&
+      renderOpts.locale === undefined &&
+      document.translations &&
+      Object.keys(document.translations).length > 0
+        ? replaceMissingTranslationProblems(rawProblems, document)
+        : rawProblems;
     return { problems, usedHostPreheader };
   };
 
@@ -2816,6 +2920,7 @@ const renderEmailFrame = (emailHtml: string, title: string) => html`
     data-place=${place("inbox")}
     sandbox="allow-same-origin"
     srcdoc=${emailHtml}
+    tabindex="-1"
     title=${title}
     @load=${guardEmail}
   ></iframe>
@@ -3167,12 +3272,20 @@ const dynamicProblemWords = (
 };
 
 /** A Problem's title and why, for the note beside the field its fix focuses. */
-const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
+export const problemWords = (
+  problem: Problem,
+  view: CheckView,
+  checked: Checked
+) => {
   const { text, email } = view;
   const where = whereOf(problem, email, text);
+  const isHostOwnedEnvelopeField =
+    (problem.field === "subject" ||
+      (problem.field === "preheader" && checked.usedHostPreheader)) &&
+    problem.blockId === undefined;
   const dynamic = dynamicProblemWords(problem, where.words, text);
   if (dynamic) {
-    return dynamic;
+    return isHostOwnedEnvelopeField ? { ...dynamic, fix: undefined } : dynamic;
   }
   const block =
     problem.blockId === undefined || isHtmlDocument(email)
@@ -3197,11 +3310,7 @@ const problemWords = (problem: Problem, view: CheckView, checked: Checked) => {
     checked
   );
   let fixId = words.fix;
-  if (
-    (problem.field === "subject" ||
-      (problem.field === "preheader" && checked.usedHostPreheader)) &&
-    problem.blockId === undefined
-  ) {
+  if (isHostOwnedEnvelopeField) {
     fixId = undefined;
   } else if (
     problem.code === "no-unsubscribe-link" &&
@@ -3297,7 +3406,7 @@ const isHiddenStyleProblem = (problem: Problem, view: CheckView): boolean => {
   );
 };
 
-const isHiddenEmailFieldProblem = (
+export const isHiddenEmailFieldProblem = (
   problem: Problem,
   view: CheckView
 ): boolean => {
@@ -3309,10 +3418,23 @@ const isHiddenEmailFieldProblem = (
     problem.blockId === undefined &&
     problem.rowId === undefined &&
     problem.columnId === undefined;
-  return (
+  if (
     isEmailLevel &&
     problem.field !== undefined &&
     hidden.includes(problem.field as EmailField)
+  ) {
+    return true;
+  }
+  return Boolean(
+    problem.fix?.commands.some(
+      (cmd) =>
+        cmd.type === "updateEmailSettings" &&
+        hidden.some(
+          (field) =>
+            Object.hasOwn(cmd.settings, field) &&
+            cmd.settings[field] !== undefined
+        )
+    )
   );
 };
 
@@ -3326,7 +3448,8 @@ const renderApplyFixButton = (
     !fix ||
     view.canEdit === false ||
     !view.events.onApplyFix ||
-    isHiddenStyleProblem(problem, view)
+    isHiddenStyleProblem(problem, view) ||
+    isHiddenEmailFieldProblem(problem, view)
   ) {
     return nothing;
   }
@@ -3386,6 +3509,7 @@ const renderProblem = (
   const hiddenEmailField = isHiddenEmailFieldProblem(problem, view);
   const hasOneClickFix =
     !hiddenStyle &&
+    !hiddenEmailField &&
     Boolean(problem.fix) &&
     view.canEdit !== false &&
     Boolean(view.events.onApplyFix);
@@ -3415,13 +3539,13 @@ const renderProblem = (
               : nothing
           }
           ${
-            hasOneClickFix || isAdvisory || hiddenStyle
+            hasOneClickFix || isAdvisory || hiddenStyle || hiddenEmailField
               ? nothing
               : renderCheckAiFixButton(problem, id, view.ai, view.text)
           }
         </div>
         ${
-          hasOneClickFix || isAdvisory || hiddenStyle
+          hasOneClickFix || isAdvisory || hiddenStyle || hiddenEmailField
             ? nothing
             : renderCheckAiFixBox(problem, view.ai, view.text)
         }

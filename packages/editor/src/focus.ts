@@ -1331,9 +1331,21 @@ const ALWAYS_TABBABLE_TAGS = new Set([
   "IFRAME",
   "INPUT",
   "SELECT",
-  "SUMMARY",
   "TEXTAREA",
 ]);
+
+const isFirstSummaryOfDetails = (element: Element): boolean => {
+  const parent = element.parentElement;
+  if (!parent || parent.tagName.toUpperCase() !== "DETAILS") {
+    return false;
+  }
+  for (const child of parent.children) {
+    if (child.tagName.toUpperCase() === "SUMMARY") {
+      return child === element;
+    }
+  }
+  return false;
+};
 
 const isElementDisabled = (
   element: Element,
@@ -1356,6 +1368,9 @@ const isElementDisabled = (
 const isNativeFocusable = (tag: string, element: Element): boolean => {
   if (ALWAYS_TABBABLE_TAGS.has(tag)) {
     return true;
+  }
+  if (tag === "SUMMARY") {
+    return isFirstSummaryOfDetails(element);
   }
   if ((tag === "A" || tag === "AREA") && element.hasAttribute("href")) {
     return true;
@@ -1483,10 +1498,84 @@ const collectFocusableElements = (
   visitChildren(root.children, inDisabledFieldset);
 };
 
+const isModalDialog = (element: Element): boolean => {
+  if (
+    element.tagName.toUpperCase() !== "DIALOG" ||
+    !element.hasAttribute("open")
+  ) {
+    return false;
+  }
+  try {
+    return element.matches(":modal");
+  } catch {
+    return false;
+  }
+};
+
+const findTopModalDialog = (
+  root: ShadowRoot | Element
+): HTMLElement | undefined => {
+  const visited = new Set<Element>();
+  let topModal: HTMLElement | undefined;
+
+  const visitChildren = (children: HTMLCollection | readonly Element[]) => {
+    for (const child of children) {
+      visit(child);
+    }
+  };
+
+  const visit = (element: Element) => {
+    if (visited.has(element)) {
+      return;
+    }
+    visited.add(element);
+    const tag = element.tagName.toUpperCase();
+    if (tag === "SLOT") {
+      const slot = element as HTMLSlotElement;
+      const assigned =
+        typeof slot.assignedElements === "function"
+          ? slot.assignedElements({ flatten: true })
+          : [];
+      visitChildren(assigned.length > 0 ? assigned : slot.children);
+      return;
+    }
+    if (isSubtreeHidden(element)) {
+      return;
+    }
+    if (isModalDialog(element)) {
+      topModal = element as HTMLElement;
+    }
+    if (element.shadowRoot) {
+      visitChildren(element.shadowRoot.children);
+      return;
+    }
+    visitChildren(element.children);
+  };
+
+  visitChildren(root.children);
+  return topModal;
+};
+
+const hasFocus = (
+  ownerDoc: Document | undefined,
+  candidate: HTMLElement
+): boolean => {
+  let current: Element | null | undefined = ownerDoc?.activeElement;
+  while (current) {
+    if (current === candidate) {
+      return true;
+    }
+    current = current.shadowRoot?.activeElement;
+  }
+  return false;
+};
+
 /**
  * Focuses the first or last visible, enabled, tabbable control inside `root`
  * (descending through nested shadow roots and assigned `<slot>` elements).
- * Returns `false` if none exists.
+ * When an open modal `<dialog>` is present inside `root`, scopes traversal to
+ * the topmost open modal dialog. Verifies focus actually moved to a candidate
+ * and returns `false` if none accepts focus.
  */
 export const focusBoundaryElement = (
   root: ShadowRoot | Element,
@@ -1500,12 +1589,20 @@ export const focusBoundaryElement = (
     ownerDoc?.documentElement &&
     ownerDoc.documentElement.getClientRects().length > 0
   );
+  const scope = findTopModalDialog(root) ?? root;
   const focusables: HTMLElement[] = [];
-  collectFocusableElements(root, hasLayout, new Set(), focusables);
-  const target = edge === "first" ? focusables[0] : focusables.at(-1);
-  if (!target) {
-    return false;
+  collectFocusableElements(scope, hasLayout, new Set(), focusables);
+  const start = edge === "first" ? 0 : focusables.length - 1;
+  const step = edge === "first" ? 1 : -1;
+  for (let i = start; i >= 0 && i < focusables.length; i += step) {
+    const candidate = focusables[i];
+    if (!candidate) {
+      continue;
+    }
+    candidate.focus();
+    if (hasFocus(ownerDoc, candidate)) {
+      return true;
+    }
   }
-  target.focus();
-  return true;
+  return false;
 };

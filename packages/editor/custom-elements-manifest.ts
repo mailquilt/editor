@@ -132,7 +132,10 @@ export const extractCssProperties = (
       "Could not locate :host block in packages/editor/src/theme.ts"
     );
   }
-  const found = new Map<string, string>([["--mq-accent", "#2f54eb"]]);
+  const found = new Map<string, string>([
+    ["--mq-accent", "#2f54eb"],
+    ["--mq-min-height", "600px"],
+  ]);
 
   const propPattern = /(?<name>--mq-[a-z0-9-]+)\s*:\s*(?<value>[^;]+);/gu;
   for (const match of hostBody.matchAll(propPattern)) {
