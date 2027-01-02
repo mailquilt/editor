@@ -669,15 +669,23 @@ export const validateLockedRegions = (
   let prevLockedRowIncomingIdx = -1;
   for (const storedRow of stored.rows) {
     const rowLocked = hasActiveLock(storedRow.props.lock);
+    const rowHasLockedChild =
+      !rowLocked &&
+      storedRow.columns.some((col) =>
+        col.blocks.some((block) => hasActiveLock(block.props.lock))
+      );
     const incomingRowEntry = incomingIndex.rowsById.get(storedRow.id);
+    if (
+      (rowLocked || rowHasLockedChild) &&
+      incomingIndex.duplicateIds.has(storedRow.id)
+    ) {
+      violations.push({
+        code: "row-props-modified",
+        message: `Protected Row "${storedRow.id}" ID is duplicated`,
+        rowId: storedRow.id,
+      });
+    }
     if (rowLocked) {
-      if (incomingIndex.duplicateIds.has(storedRow.id)) {
-        violations.push({
-          code: "row-props-modified",
-          message: `Locked Row "${storedRow.id}" ID is duplicated`,
-          rowId: storedRow.id,
-        });
-      }
       if (incomingRowEntry) {
         if (incomingRowEntry.rowIndex < prevLockedRowIncomingIdx) {
           violations.push({

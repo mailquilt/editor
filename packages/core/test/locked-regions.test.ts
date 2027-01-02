@@ -1140,4 +1140,92 @@ describe("validateLockedRegions & restoreLockedRegions", () => {
       100
     );
   });
+
+  it("rejects duplicated or cross-kind colliding IDs on an unlocked parent Row holding locked Blocks", () => {
+    const editor = createEditor({ document: createEmail() });
+    const rowId = editor.getDocument().rows[0]?.id as string;
+    editor.apply({ rowId, type: "removeRow" });
+    editor.apply({
+      columns: [
+        {
+          blocks: [
+            {
+              props: {
+                content: paragraph("Locked A"),
+                lock: { content: true },
+              },
+              type: "text",
+            },
+          ],
+        },
+        {
+          blocks: [
+            {
+              props: { content: paragraph("Locked B"), lock: { design: true } },
+              type: "text",
+            },
+          ],
+        },
+      ],
+      index: 0,
+      layout: "50/50",
+      type: "insertRow",
+    });
+    const stored = editor.getDocument();
+    const parentRow = stored.rows[0] as Row;
+
+    const splitParent = structuredClone(stored);
+    splitParent.rows = [
+      {
+        columns: [
+          {
+            ...(structuredClone(parentRow.columns[1]) as Row["columns"][0]),
+            width: 100,
+          },
+        ],
+        id: parentRow.id,
+        props: {},
+      },
+      {
+        columns: [
+          {
+            ...(structuredClone(parentRow.columns[0]) as Row["columns"][0]),
+            width: 100,
+          },
+        ],
+        id: parentRow.id,
+        props: {},
+      },
+    ];
+
+    const crossKindParent = structuredClone(stored);
+    crossKindParent.rows.push({
+      columns: [
+        {
+          blocks: [
+            {
+              id: parentRow.id,
+              props: { content: paragraph("Colliding block") },
+              type: "text",
+            },
+          ],
+          id: "c-extra",
+          props: {},
+          width: 100,
+        },
+      ],
+      id: "r-extra",
+      props: {},
+    });
+
+    expect({
+      crossKindOk: validateLockedRegions(stored, crossKindParent).ok,
+      splitOk: validateLockedRegions(stored, splitParent).ok,
+    }).toStrictEqual({
+      crossKindOk: false,
+      splitOk: false,
+    });
+    assertRestoredInvariants(stored, splitParent);
+    assertRestoredInvariants(stored, crossKindParent);
+  });
 });
