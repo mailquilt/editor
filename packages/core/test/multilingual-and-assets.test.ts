@@ -971,4 +971,54 @@ describe("schema-aware asset URL helpers", () => {
     );
     expect(seen).toStrictEqual([]);
   });
+
+  it("preserves CSS token boundaries across stripped tabs, newlines, and comments while ignoring identifier prefixes like myurl()", () => {
+    const html = [
+      "<style>",
+      ".a { background: #fff\nurl(https://cdn.old/nl.png); }",
+      ".b { background: red\turl(https://cdn.old/tab.png); }",
+      ".c { background: red/*c*/url(https://cdn.old/comment.png); }",
+      "@import\nurl(https://cdn.old/font.css);",
+      ".d { background: myurl(https://cdn.old/not-a-url.png); }",
+      "</style>",
+      '<div style="background: red&#10;url(https://cdn.old/inline-nl.png)"></div>',
+    ].join("\n");
+    const doc = createHtmlEmail({ html });
+
+    expect(collectAssetUrls(doc)).toStrictEqual([
+      "https://cdn.old/nl.png",
+      "https://cdn.old/tab.png",
+      "https://cdn.old/comment.png",
+      "https://cdn.old/font.css",
+      "https://cdn.old/inline-nl.png",
+    ]);
+
+    const rewritten = rewriteAssetUrls(doc, (url) =>
+      url.replace("https://cdn.old/", "https://cdn.new/")
+    );
+    expect(collectAssetUrls(rewritten)).toStrictEqual([
+      "https://cdn.new/nl.png",
+      "https://cdn.new/tab.png",
+      "https://cdn.new/comment.png",
+      "https://cdn.new/font.css",
+      "https://cdn.new/inline-nl.png",
+    ]);
+    expect(rewritten.html).toContain("myurl(https://cdn.old/not-a-url.png)");
+  });
+
+  it("decodes zero-padded hex entities, ignores overflowing numeric entities, and stops unclosed url() quotes at newlines", () => {
+    const doc = createHtmlEmail({
+      html: [
+        '<img src="&#x00000000000000000068;ttps://cdn.old/hex.png">',
+        '<img src="&#999999999999999;https://cdn.old/overflow.png">',
+        '<style>.a { background: url("https://cdn.old/unclosed\n); } .b { background: url(https://cdn.old/after.png); }</style>',
+      ].join(""),
+    });
+
+    expect(collectAssetUrls(doc)).toStrictEqual([
+      "https://cdn.old/hex.png",
+      "https://cdn.old/overflow.png",
+      "https://cdn.old/after.png",
+    ]);
+  });
 });

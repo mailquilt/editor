@@ -131,6 +131,7 @@ interface MappedText {
   readonly rawEnd: number[];
   readonly escaped?: boolean[];
   readonly lineBreakBefore?: boolean[];
+  readonly tokenBreakBefore?: boolean[];
 }
 
 const pushMapped = (
@@ -350,29 +351,37 @@ const normalizeCssWithSpans = (mapped: MappedText): MappedText => {
   const rawEnd: number[] = [];
   const escaped: boolean[] = [];
   const lineBreakBefore: boolean[] = [];
+  const tokenBreakBefore: boolean[] = [];
   const len = input.length;
   let pos = 0;
   let inQuote: 0 | 34 | 39 = 0;
   let pendingLineBreak = false;
+  let pendingTokenBreak = false;
 
   while (pos < len) {
     const code = codeAt(input, pos);
     // Strip ASCII control characters to match CSS sanitizer normalization.
-    // Per CSS Syntax Level 3 §4.3.5, unescaped newlines terminate strings.
+    // Per CSS Syntax Level 3 §4.3.5, unescaped newlines terminate strings,
+    // and stripped whitespace (\t, \n, \r, \f) still separates tokens.
     if (isAsciiControlCode(code)) {
       if (isCssNewlineCode(code)) {
         inQuote = 0;
         pendingLineBreak = true;
       }
+      if (isAsciiWhitespaceCode(code)) {
+        pendingTokenBreak = true;
+      }
       pos += 1;
       continue;
     }
-    // Strip CSS comments /* ... */ only outside quoted strings.
+    // Strip CSS comments /* ... */ only outside quoted strings; stripped
+    // comments still separate adjacent tokens.
     if (inQuote === 0 && code === 47 && codeAt(input, pos + 1) === 42) {
       const close = input.indexOf("*/", pos + 2);
       if (close === -1) {
         break;
       }
+      pendingTokenBreak = true;
       pos = close + 2;
       continue;
     }
@@ -394,8 +403,10 @@ const normalizeCssWithSpans = (mapped: MappedText): MappedText => {
         );
         for (let i = prevLen; i < chars.length; i += 1) {
           lineBreakBefore.push(i === prevLen && pendingLineBreak);
+          tokenBreakBefore.push(i === prevLen && pendingTokenBreak);
         }
         pendingLineBreak = false;
+        pendingTokenBreak = false;
       }
       pos = esc.nextPos;
       continue;
@@ -412,11 +423,20 @@ const normalizeCssWithSpans = (mapped: MappedText): MappedText => {
     rawEnd.push(srcEnd[pos] as number);
     escaped.push(false);
     lineBreakBefore.push(pendingLineBreak);
+    tokenBreakBefore.push(pendingTokenBreak);
     pendingLineBreak = false;
+    pendingTokenBreak = false;
     pos += 1;
   }
 
-  return { escaped, lineBreakBefore, rawEnd, rawStart, text: chars.join("") };
+  return {
+    escaped,
+    lineBreakBefore,
+    rawEnd,
+    rawStart,
+    text: chars.join(""),
+    tokenBreakBefore,
+  };
 };
 
 interface CssUrlSpan {
@@ -515,6 +535,7 @@ const scanCssUrlSpans = (mapped: MappedText): CssUrlSpan[] => {
   const { text: css, rawStart, rawEnd } = norm;
   const escaped = norm.escaped ?? [];
   const lineBreakBefore = norm.lineBreakBefore ?? [];
+  const tokenBreakBefore = norm.tokenBreakBefore ?? [];
   const spans: CssUrlSpan[] = [];
   const len = css.length;
   let pos = 0;
@@ -530,7 +551,9 @@ const scanCssUrlSpans = (mapped: MappedText): CssUrlSpan[] => {
     }
     if (
       (code === 117 || code === 85) &&
-      (pos === 0 || !isAsciiIdentCode(codeAt(css, pos - 1))) &&
+      (pos === 0 ||
+        tokenBreakBefore[pos] ||
+        !isAsciiIdentCode(codeAt(css, pos - 1))) &&
       asciiStartsWithAt(css, pos, "url")
     ) {
       let afterUrl = pos + 3;
