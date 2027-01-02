@@ -776,4 +776,368 @@ describe("validateLockedRegions & restoreLockedRegions", () => {
 
     assertRestoredInvariants(stored, incoming);
   });
+
+  it("allocates unique column IDs when a deleted unlocked parent row's sibling column ID is reused", () => {
+    const editor = createEditor({ document: createEmail() });
+    const rowId = editor.getDocument().rows[0]?.id as string;
+    editor.apply({ rowId, type: "removeRow" });
+    const inserted = editor.apply({
+      columns: [
+        {
+          blocks: [
+            {
+              props: {
+                content: paragraph("Locked in col 1"),
+                lock: { content: true },
+              },
+              type: "text",
+            },
+          ],
+        },
+        {
+          blocks: [
+            { props: { content: paragraph("Unlocked col 2") }, type: "text" },
+          ],
+        },
+      ],
+      index: 0,
+      layout: "50/50",
+      type: "insertRow",
+    });
+    expect(inserted.ok).toBe(true);
+
+    const stored = editor.getDocument();
+    const reusedColId = stored.rows[0]?.columns[1]?.id as string;
+    const incoming: BlocksDocument = {
+      ...structuredClone(stored),
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "replacement-block",
+                  props: { content: paragraph("Reusing deleted col ID") },
+                  type: "text",
+                },
+              ],
+              id: reusedColId,
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "replacement-row",
+          props: {},
+        },
+      ],
+    };
+
+    expect(loadBlocksDocument(incoming).ok).toBe(true);
+    const restored = assertRestoredInvariants(stored, incoming);
+    expect(restored.rows).toHaveLength(2);
+  });
+
+  it("allocates unique column IDs when a kept unlocked parent row drops its columns and a later row reuses the sibling column ID", () => {
+    const editor = createEditor({ document: createEmail() });
+    const rowId = editor.getDocument().rows[0]?.id as string;
+    editor.apply({ rowId, type: "removeRow" });
+    const inserted = editor.apply({
+      columns: [
+        {
+          blocks: [
+            {
+              props: {
+                content: paragraph("Locked in col 1"),
+                lock: { design: true },
+              },
+              type: "text",
+            },
+          ],
+        },
+        {
+          blocks: [
+            { props: { content: paragraph("Unlocked col 2") }, type: "text" },
+          ],
+        },
+      ],
+      index: 0,
+      layout: "50/50",
+      type: "insertRow",
+    });
+    expect(inserted.ok).toBe(true);
+
+    const stored = editor.getDocument();
+    const parentRow = stored.rows[0] as Row;
+    const reusedColId = parentRow.columns[1]?.id as string;
+    const incoming: BlocksDocument = {
+      ...structuredClone(stored),
+      rows: [
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "surviving-unlocked-block",
+                  props: { content: paragraph("Different column") },
+                  type: "text",
+                },
+              ],
+              id: "surviving-unlocked-col",
+              props: {},
+              width: 100,
+            },
+          ],
+          id: parentRow.id,
+          props: {},
+        },
+        {
+          columns: [
+            {
+              blocks: [
+                {
+                  id: "later-block",
+                  props: { content: paragraph("Reuses removed sibling ID") },
+                  type: "text",
+                },
+              ],
+              id: reusedColId,
+              props: {},
+              width: 100,
+            },
+          ],
+          id: "later-row",
+          props: {},
+        },
+      ],
+    };
+
+    expect(loadBlocksDocument(incoming).ok).toBe(true);
+    const restored = assertRestoredInvariants(stored, incoming);
+    expect(restored.rows[0]?.columns).toHaveLength(2);
+    expect(restored.rows[1]?.columns[0]?.id).not.toBe(
+      restored.rows[0]?.columns[1]?.id
+    );
+  });
+
+  it("allows the automatic play reset to below when changing a design-locked Video Block thumbnail", () => {
+    const editor = createEditor({ document: createEmail() });
+    const rowId = editor.getDocument().rows[0]?.id as string;
+    editor.apply({ rowId, type: "removeRow" });
+    const inserted = editor.apply({
+      columns: [
+        {
+          blocks: [
+            {
+              props: {
+                lock: { design: true },
+                play: "on",
+                playThumbnail: "https://example.com/old-play.png",
+                thumbnail: "https://example.com/old.png",
+                url: "https://example.com/video",
+              },
+              type: "video",
+            },
+          ],
+        },
+      ],
+      index: 0,
+      layout: "100",
+      type: "insertRow",
+    });
+    expect(inserted.ok).toBe(true);
+
+    const stored = editor.getDocument();
+    const videoBlockId = blockAt(stored, 0, 0, 0).id;
+    const editing = createEditor({ document: stored });
+    const applied = editing.apply({
+      blockId: videoBlockId,
+      props: { thumbnail: "https://example.com/new.png" },
+      type: "updateBlockProps",
+    });
+    expect(applied.ok).toBe(true);
+
+    const next = editing.getDocument();
+    expect(validateLockedRegions(stored, next)).toStrictEqual({ ok: true });
+    const restored = assertRestoredInvariants(stored, next);
+    expect(blockAt(restored, 0, 0, 0)).toMatchObject({
+      props: {
+        play: "below",
+        thumbnail: "https://example.com/new.png",
+      },
+      type: "video",
+    });
+    expect(
+      Object.hasOwn(blockAt(restored, 0, 0, 0).props, "playThumbnail")
+    ).toBe(false);
+  });
+
+  it("rejects and restores play changes on a design-locked Video Block outside the thumbnail reset", () => {
+    const editor = createEditor({ document: createEmail() });
+    const rowId = editor.getDocument().rows[0]?.id as string;
+    editor.apply({ rowId, type: "removeRow" });
+    editor.apply({
+      columns: [
+        {
+          blocks: [
+            {
+              props: {
+                lock: { design: true },
+                play: "on",
+                playThumbnail: "https://example.com/old-play.png",
+                thumbnail: "https://example.com/old.png",
+                url: "https://example.com/video",
+              },
+              type: "video",
+            },
+          ],
+        },
+      ],
+      index: 0,
+      layout: "100",
+      type: "insertRow",
+    });
+    const stored = editor.getDocument();
+
+    const directPlayChange = structuredClone(stored);
+    (
+      blockAt(directPlayChange, 0, 0, 0) as Extract<Block, { type: "video" }>
+    ).props.play = "below";
+
+    const playNoneChange = structuredClone(stored);
+    const playNoneProps = (
+      blockAt(playNoneChange, 0, 0, 0) as Extract<Block, { type: "video" }>
+    ).props;
+    playNoneProps.thumbnail = "https://example.com/new.png";
+    delete playNoneProps.playThumbnail;
+    playNoneProps.play = "none";
+
+    const keepPlayThumbChange = structuredClone(stored);
+    const keepThumbProps = (
+      blockAt(keepPlayThumbChange, 0, 0, 0) as Extract<Block, { type: "video" }>
+    ).props;
+    keepThumbProps.thumbnail = "https://example.com/new.png";
+    keepThumbProps.play = "below";
+    keepThumbProps.playThumbnail = "https://example.com/custom-play.png";
+
+    const cases = [directPlayChange, playNoneChange, keepPlayThumbChange];
+    expect(
+      cases.map((candidate) => ({
+        ok: validateLockedRegions(stored, candidate).ok,
+        restoredPlay: (
+          blockAt(
+            assertRestoredInvariants(stored, candidate),
+            0,
+            0,
+            0
+          ) as Extract<Block, { type: "video" }>
+        ).props.play,
+      }))
+    ).toStrictEqual([
+      { ok: false, restoredPlay: "on" },
+      { ok: false, restoredPlay: "on" },
+      { ok: false, restoredPlay: "on" },
+    ]);
+  });
+
+  it("rejects duplicate protected Row, Column, and Block IDs in incoming documents", () => {
+    const stored = createBaseDoc();
+
+    const dupRow = structuredClone(stored);
+    dupRow.rows.push(structuredClone(stored.rows[1] as Row));
+    expect(validateLockedRegions(stored, dupRow).ok).toBe(false);
+    assertRestoredInvariants(stored, dupRow);
+
+    const dupBlock = structuredClone(stored);
+    const lockedBlock = structuredClone(blockAt(stored, 2, 0, 0));
+    dupBlock.rows[0]?.columns[0]?.blocks.push(lockedBlock);
+    expect(validateLockedRegions(stored, dupBlock).ok).toBe(false);
+    assertRestoredInvariants(stored, dupBlock);
+
+    const dupCol = structuredClone(stored);
+    const lockedCol = structuredClone(stored.rows[1]?.columns[0]);
+    const row0Col0 = dupCol.rows[0]?.columns[0];
+    if (lockedCol && row0Col0) {
+      row0Col0.width = 50;
+      lockedCol.width = 50;
+      lockedCol.blocks = [];
+      dupCol.rows[0]?.columns.push(lockedCol);
+    }
+    expect(validateLockedRegions(stored, dupCol).ok).toBe(false);
+    assertRestoredInvariants(stored, dupCol);
+  });
+
+  it("preserves a newly added empty locale variant when no locked override was stripped", () => {
+    const stored = createBaseDoc();
+    const incoming = structuredClone(stored);
+    incoming.translations = {
+      ...incoming.translations,
+      es: {},
+    };
+
+    expect(validateLockedRegions(stored, incoming)).toStrictEqual({ ok: true });
+    const restored = assertRestoredInvariants(stored, incoming);
+    expect(restored.translations?.es).toStrictEqual({});
+  });
+
+  it("rejects and restores reordered Columns holding locked Blocks inside an unlocked Row", () => {
+    const editor = createEditor({ document: createEmail() });
+    const rowId = editor.getDocument().rows[0]?.id as string;
+    editor.apply({ rowId, type: "removeRow" });
+    const inserted = editor.apply({
+      columns: [
+        {
+          blocks: [
+            {
+              props: {
+                content: paragraph("Locked 1"),
+                lock: { content: true },
+              },
+              type: "text",
+            },
+          ],
+        },
+        {
+          blocks: [
+            {
+              props: { content: paragraph("Locked 2"), lock: { design: true } },
+              type: "text",
+            },
+          ],
+        },
+      ],
+      index: 0,
+      layout: "50/50",
+      type: "insertRow",
+    });
+    expect(inserted.ok).toBe(true);
+
+    const stored = editor.getDocument();
+    const col1Id = stored.rows[0]?.columns[0]?.id as string;
+    const col2Id = stored.rows[0]?.columns[1]?.id as string;
+
+    const incoming = structuredClone(stored);
+    const [col1, col2] = incoming.rows[0]?.columns ?? [];
+    if (incoming.rows[0] && col1 && col2) {
+      col1.width = 70;
+      col2.width = 30;
+      incoming.rows[0].columns = [col2, col1];
+    }
+
+    const violations = violationsOf(validateLockedRegions(stored, incoming));
+    expect(violations).toMatchObject([
+      { code: "column-structure-modified", columnId: col2Id },
+    ]);
+
+    const restored = assertRestoredInvariants(stored, incoming);
+    expect(restored.rows[0]?.columns.map((c) => c.id)).toStrictEqual([
+      col1Id,
+      col2Id,
+    ]);
+    expect(restored.rows[0]?.columns.map((c) => c.width)).toStrictEqual([
+      70, 30,
+    ]);
+    expect(restored.rows[0]?.columns.reduce((sum, c) => sum + c.width, 0)).toBe(
+      100
+    );
+  });
 });

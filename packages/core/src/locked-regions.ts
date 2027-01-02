@@ -78,6 +78,7 @@ interface IndexedRow {
 
 interface DocumentIndex {
   readonly blocksById: Map<string, IndexedBlock>;
+  readonly duplicateIds: Set<string>;
   readonly rowsById: Map<string, IndexedRow>;
 }
 
@@ -106,12 +107,24 @@ const sameLock = (a?: LockConfig, b?: LockConfig): boolean =>
 const indexDocument = (document: BlocksDocument): DocumentIndex => {
   const rowsById = new Map<string, IndexedRow>();
   const blocksById = new Map<string, IndexedBlock>();
+  const seenIds = new Set<string>();
+  const duplicateIds = new Set<string>();
+  const recordId = (id: string): void => {
+    if (seenIds.has(id)) {
+      duplicateIds.add(id);
+    } else {
+      seenIds.add(id);
+    }
+  };
   for (const [rowIndex, row] of document.rows.entries()) {
+    recordId(row.id);
     if (!rowsById.has(row.id)) {
       rowsById.set(row.id, { row, rowIndex });
     }
     for (const [columnIndex, column] of row.columns.entries()) {
+      recordId(column.id);
       for (const [blockIndex, block] of column.blocks.entries()) {
+        recordId(block.id);
         if (!blocksById.has(block.id)) {
           blocksById.set(block.id, {
             block,
@@ -125,7 +138,7 @@ const indexDocument = (document: BlocksDocument): DocumentIndex => {
       }
     }
   }
-  return { blocksById, rowsById };
+  return { blocksById, duplicateIds, rowsById };
 };
 
 const syncedFieldsOf = (
@@ -353,6 +366,22 @@ const checkLockedRowPropsAndColumns = (
   }
 };
 
+const isAllowedVideoPlayReset = (
+  storedBlock: Block,
+  incomingBlock: Block,
+  effLock: { readonly content: boolean; readonly design: boolean }
+): boolean =>
+  storedBlock.type === "video" &&
+  incomingBlock.type === "video" &&
+  !effLock.content &&
+  storedBlock.props.play === "on" &&
+  incomingBlock.props.play === "below" &&
+  !isSameDocument(
+    ownProp(storedBlock.props, "thumbnail"),
+    ownProp(incomingBlock.props, "thumbnail")
+  ) &&
+  ownProp(incomingBlock.props, "playThumbnail") === undefined;
+
 const checkLockedBlockContentAndDesign = (
   violations: LockedRegionViolation[],
   storedEntry: IndexedBlock,
@@ -414,6 +443,12 @@ const checkLockedBlockContentAndDesign = (
         rowId: storedRow.id,
       });
     } else if (!isContent && effLock.design) {
+      if (
+        key === "play" &&
+        isAllowedVideoPlayReset(storedBlock, incomingBlock, effLock)
+      ) {
+        continue;
+      }
       violations.push({
         blockId: storedBlock.id,
         code: "block-design-modified",
@@ -487,6 +522,130 @@ const checkLockedTranslations = (
   }
 };
 
+const validateStoredRowBlocks = (
+  violations: LockedRegionViolation[],
+  storedRow: Row,
+  storedCol: Column,
+  rowLocked: boolean,
+  storedIndex: DocumentIndex,
+  incomingIndex: DocumentIndex
+): void => {
+  let prevLockedBlockIncomingIdx = -1;
+  for (const storedBlock of storedCol.blocks) {
+    const effLock = effectiveLock(storedRow.props.lock, storedBlock.props.lock);
+    if (!effLock.content && !effLock.design) {
+      continue;
+    }
+    if (incomingIndex.duplicateIds.has(storedBlock.id)) {
+      violations.push({
+        blockId: storedBlock.id,
+        code: "block-added",
+        columnId: storedCol.id,
+        message: `Locked Block "${storedBlock.id}" ID is duplicated`,
+        rowId: storedRow.id,
+      });
+    }
+    const storedEntry = storedIndex.blocksById.get(
+      storedBlock.id
+    ) as IndexedBlock;
+    const incomingEntry = incomingIndex.blocksById.get(storedBlock.id);
+    if (!incomingEntry) {
+      if (!rowLocked || incomingIndex.rowsById.has(storedRow.id)) {
+        violations.push({
+          blockId: storedBlock.id,
+          code: "block-deleted",
+          columnId: storedCol.id,
+          message: `Locked Block "${storedBlock.id}" was deleted`,
+          rowId: storedRow.id,
+        });
+      }
+      continue;
+    }
+    const sameParent =
+      incomingEntry.row.id === storedRow.id &&
+      incomingEntry.column.id === storedCol.id;
+    if (!sameParent) {
+      violations.push({
+        blockId: storedBlock.id,
+        code: "block-moved",
+        columnId: storedCol.id,
+        message: `Locked Block "${storedBlock.id}" was moved from Row "${storedRow.id}", Column "${storedCol.id}"`,
+        rowId: storedRow.id,
+      });
+    } else if (!rowLocked) {
+      if (incomingEntry.blockIndex < prevLockedBlockIncomingIdx) {
+        violations.push({
+          blockId: storedBlock.id,
+          code: "block-reordered",
+          columnId: storedCol.id,
+          message: `Locked Block "${storedBlock.id}" was reordered relative to other locked Blocks in Column "${storedCol.id}"`,
+          rowId: storedRow.id,
+        });
+      } else {
+        prevLockedBlockIncomingIdx = incomingEntry.blockIndex;
+      }
+    }
+    checkLockedBlockContentAndDesign(
+      violations,
+      storedEntry,
+      incomingEntry,
+      effLock
+    );
+  }
+};
+
+const validateStoredRowColumns = (
+  violations: LockedRegionViolation[],
+  storedRow: Row,
+  rowLocked: boolean,
+  incomingRowEntry: IndexedRow | undefined,
+  storedIndex: DocumentIndex,
+  incomingIndex: DocumentIndex
+): void => {
+  let prevLockedColIncomingIdx = -1;
+  for (const storedCol of storedRow.columns) {
+    const colHasLockedBlock = storedCol.blocks.some((block) =>
+      hasActiveLock(block.props.lock)
+    );
+    if (
+      (rowLocked || colHasLockedBlock) &&
+      incomingIndex.duplicateIds.has(storedCol.id)
+    ) {
+      violations.push({
+        code: "column-structure-modified",
+        columnId: storedCol.id,
+        message: `Protected Column "${storedCol.id}" ID is duplicated`,
+        rowId: storedRow.id,
+      });
+    }
+    if (!rowLocked && colHasLockedBlock && incomingRowEntry) {
+      const incomingColIdx = incomingRowEntry.row.columns.findIndex(
+        (col) => col.id === storedCol.id
+      );
+      if (incomingColIdx !== -1) {
+        if (incomingColIdx < prevLockedColIncomingIdx) {
+          violations.push({
+            code: "column-structure-modified",
+            columnId: storedCol.id,
+            message: `Column "${storedCol.id}" holding locked Blocks in Row "${storedRow.id}" was reordered relative to other protected Columns`,
+            rowId: storedRow.id,
+          });
+        } else {
+          prevLockedColIncomingIdx = incomingColIdx;
+        }
+      }
+    }
+    validateStoredRowBlocks(
+      violations,
+      storedRow,
+      storedCol,
+      rowLocked,
+      storedIndex,
+      incomingIndex
+    );
+  }
+};
+
 /**
  * Validates that `incoming` preserves every locked Row, locked Block, lock
  * configuration, relative ordering, and content-locked translation override
@@ -510,8 +669,15 @@ export const validateLockedRegions = (
   let prevLockedRowIncomingIdx = -1;
   for (const storedRow of stored.rows) {
     const rowLocked = hasActiveLock(storedRow.props.lock);
+    const incomingRowEntry = incomingIndex.rowsById.get(storedRow.id);
     if (rowLocked) {
-      const incomingRowEntry = incomingIndex.rowsById.get(storedRow.id);
+      if (incomingIndex.duplicateIds.has(storedRow.id)) {
+        violations.push({
+          code: "row-props-modified",
+          message: `Locked Row "${storedRow.id}" ID is duplicated`,
+          rowId: storedRow.id,
+        });
+      }
       if (incomingRowEntry) {
         if (incomingRowEntry.rowIndex < prevLockedRowIncomingIdx) {
           violations.push({
@@ -546,65 +712,14 @@ export const validateLockedRegions = (
       }
     }
 
-    for (const storedCol of storedRow.columns) {
-      let prevLockedBlockIncomingIdx = -1;
-      for (const storedBlock of storedCol.blocks) {
-        const effLock = effectiveLock(
-          storedRow.props.lock,
-          storedBlock.props.lock
-        );
-        if (!effLock.content && !effLock.design) {
-          continue;
-        }
-        const storedEntry = storedIndex.blocksById.get(
-          storedBlock.id
-        ) as IndexedBlock;
-        const incomingEntry = incomingIndex.blocksById.get(storedBlock.id);
-        if (!incomingEntry) {
-          // If the entire parent locked row was already deleted, skip redundant block-deleted errors only? No, keep explicit so callers see every missing locked block if standalone; for locked rows skip redundant noise if parent row is missing.
-          if (!rowLocked || incomingIndex.rowsById.has(storedRow.id)) {
-            violations.push({
-              blockId: storedBlock.id,
-              code: "block-deleted",
-              columnId: storedCol.id,
-              message: `Locked Block "${storedBlock.id}" was deleted`,
-              rowId: storedRow.id,
-            });
-          }
-          continue;
-        }
-        const sameParent =
-          incomingEntry.row.id === storedRow.id &&
-          incomingEntry.column.id === storedCol.id;
-        if (!sameParent) {
-          violations.push({
-            blockId: storedBlock.id,
-            code: "block-moved",
-            columnId: storedCol.id,
-            message: `Locked Block "${storedBlock.id}" was moved from Row "${storedRow.id}", Column "${storedCol.id}"`,
-            rowId: storedRow.id,
-          });
-        } else if (!rowLocked) {
-          if (incomingEntry.blockIndex < prevLockedBlockIncomingIdx) {
-            violations.push({
-              blockId: storedBlock.id,
-              code: "block-reordered",
-              columnId: storedCol.id,
-              message: `Locked Block "${storedBlock.id}" was reordered relative to other locked Blocks in Column "${storedCol.id}"`,
-              rowId: storedRow.id,
-            });
-          } else {
-            prevLockedBlockIncomingIdx = incomingEntry.blockIndex;
-          }
-        }
-        checkLockedBlockContentAndDesign(
-          violations,
-          storedEntry,
-          incomingEntry,
-          effLock
-        );
-      }
-    }
+    validateStoredRowColumns(
+      violations,
+      storedRow,
+      rowLocked,
+      incomingRowEntry,
+      storedIndex,
+      incomingIndex
+    );
   }
 
   checkLockedTranslations(violations, stored, incoming);
@@ -660,7 +775,9 @@ const mergeLockedBlock = (
     }
     const allowed = CONTENT_PROP_KEYS.has(key)
       ? !effLock.content
-      : !effLock.design;
+      : !effLock.design ||
+        (key === "play" &&
+          isAllowedVideoPlayReset(storedBlock, incomingBlock, effLock));
     if (!allowed) {
       continue;
     }
@@ -729,9 +846,11 @@ const restoreEmptyLockedColumn = (
   useStoredWidth: boolean
 ): Column => {
   if (!incomingCol) {
+    const colId = usedIds.has(storedCol.id) ? uniqueId(usedIds) : storedCol.id;
+    usedIds.add(colId);
     return {
       blocks: [],
-      id: usedIds.has(storedCol.id) ? uniqueId(usedIds) : storedCol.id,
+      id: colId,
       props: structuredClone(storedCol.props),
       width: storedCol.width,
     };
@@ -924,23 +1043,33 @@ const restoreUnlockedParentRow = (
 ): Row => {
   if (!incomingRow) {
     return {
-      columns: storedRow.columns.map((storedCol) => ({
-        blocks: storedCol.blocks
-          .filter((block) => hasActiveLock(block.props.lock))
-          .map((storedBlock) => {
-            const incomingBlock = incomingIndex.blocksById.get(
-              storedBlock.id
-            )?.block;
-            return mergeLockedBlock(
-              storedBlock,
-              incomingBlock,
-              effectiveLock(undefined, storedBlock.props.lock)
-            );
-          }),
-        id: storedCol.id,
-        props: structuredClone(storedCol.props),
-        width: storedCol.width,
-      })),
+      columns: storedRow.columns.map((storedCol) => {
+        const hasLockedBlock = storedCol.blocks.some((block) =>
+          hasActiveLock(block.props.lock)
+        );
+        const colId =
+          !hasLockedBlock && usedIds.has(storedCol.id)
+            ? uniqueId(usedIds)
+            : storedCol.id;
+        usedIds.add(colId);
+        return {
+          blocks: storedCol.blocks
+            .filter((block) => hasActiveLock(block.props.lock))
+            .map((storedBlock) => {
+              const incomingBlock = incomingIndex.blocksById.get(
+                storedBlock.id
+              )?.block;
+              return mergeLockedBlock(
+                storedBlock,
+                incomingBlock,
+                effectiveLock(undefined, storedBlock.props.lock)
+              );
+            }),
+          id: colId,
+          props: structuredClone(storedCol.props),
+          width: storedCol.width,
+        };
+      }),
       id: storedRow.id,
       props: stripActiveLockProp(storedRow.props),
     };
@@ -951,9 +1080,12 @@ const restoreUnlockedParentRow = (
       col.blocks.some((block) => hasActiveLock(block.props.lock))
     )
     .map((col) => col.id);
-  const incomingColsById = new Map(
-    incomingRow.columns.map((col) => [col.id, col])
-  );
+  const incomingColsById = new Map<string, Column>();
+  for (const col of incomingRow.columns) {
+    if (!incomingColsById.has(col.id)) {
+      incomingColsById.set(col.id, col);
+    }
+  }
   const allLockedColsPresent = storedLockedColIds.every((colId) =>
     incomingColsById.has(colId)
   );
@@ -989,14 +1121,38 @@ const restoreUnlockedParentRow = (
       )
       .map((col) => [col.id, col])
   );
+  const seenLockedColIds = new Set<string>();
+  const lockedSlotIndices: number[] = [];
+  for (const [idx, incomingCol] of incomingRow.columns.entries()) {
+    if (
+      storedLockedColById.has(incomingCol.id) &&
+      !seenLockedColIds.has(incomingCol.id)
+    ) {
+      seenLockedColIds.add(incomingCol.id);
+      lockedSlotIndices.push(idx);
+    }
+  }
+  const assignedLockedColIdByIdx = new Map<number, string>();
+  for (const [cursor, slotIdx] of lockedSlotIndices.entries()) {
+    const colId = storedLockedColIds[cursor];
+    if (colId !== undefined) {
+      assignedLockedColIdByIdx.set(slotIdx, colId);
+    }
+  }
 
   return {
-    columns: incomingRow.columns.map((incomingCol) => {
-      const storedLockedCol = storedLockedColById.get(incomingCol.id);
-      if (storedLockedCol) {
+    columns: incomingRow.columns.map((incomingCol, idx) => {
+      const assignedLockedColId = assignedLockedColIdByIdx.get(idx);
+      if (assignedLockedColId !== undefined) {
+        const storedLockedCol = storedLockedColById.get(
+          assignedLockedColId
+        ) as Column;
+        const matchedIncomingCol = incomingColsById.get(
+          assignedLockedColId
+        ) as Column;
         return restoreColumnWithLockedBlocks(
           storedLockedCol,
-          incomingCol,
+          matchedIncomingCol,
           incomingIndex,
           allProtectedBlockIds,
           usedIds,
@@ -1112,6 +1268,7 @@ const restoreLocaleVariant = (
     Object.entries(structuredClone(incomingVariant?.blocks ?? {}))
   );
   let restoredAnyLockedOverride = false;
+  let strippedLockedOverride = false;
   for (const blockId of contentLockedBlockIds) {
     const storedOverride = getBlockOverride(
       stored.translations,
@@ -1119,7 +1276,9 @@ const restoreLocaleVariant = (
       blockId
     );
     if (storedOverride === undefined) {
-      nextBlocks.delete(blockId);
+      if (nextBlocks.delete(blockId)) {
+        strippedLockedOverride = true;
+      }
     } else {
       nextBlocks.set(blockId, structuredClone(storedOverride));
       restoredAnyLockedOverride = true;
@@ -1139,7 +1298,7 @@ const restoreLocaleVariant = (
     variantEntries.delete("blocks");
   }
 
-  if (variantEntries.size === 0 && !storedVariant) {
+  if (variantEntries.size === 0 && !storedVariant && strippedLockedOverride) {
     return undefined;
   }
   return Object.fromEntries(variantEntries) as TranslationVariant;
