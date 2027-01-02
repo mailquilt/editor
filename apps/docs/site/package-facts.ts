@@ -5,9 +5,9 @@ import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
 import editorPkg from "@mailquilt/editor/package.json" with { type: "json" };
 
 import site from "../package.json" with { type: "json" };
-import { inWords, MOST_COLUMNS } from "./core-facts";
+import { inWords, MOST_COLUMNS } from "./core-facts.ts";
 
-export { BLOCK_NAMES, inWords, MOST_COLUMNS } from "./core-facts";
+export { BLOCK_NAMES, inWords, MOST_COLUMNS } from "./core-facts.ts";
 
 /** The current lockstep version of the published `@mailquilt/*` packages. */
 export const EDITOR_VERSION: string = editorPkg.version;

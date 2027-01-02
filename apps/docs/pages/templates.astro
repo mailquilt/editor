@@ -74,13 +74,6 @@ const firstPreviewHtml = first ? (previewHtmlById.get(first.id) ?? "") : "";
 if (!first || !firstCollection || !firstPreviewHtml) {
   throw new Error("@mailquilt/templates exported no Starter emails.");
 }
-const starterGroups = starterCategories
-  .map((cat) => ({
-    id: cat.id,
-    items: benchStarters.filter((item) => item.category === cat.id),
-    label: cat.label,
-  }))
-  .filter((group) => group.items.length > 0);
 
 const templateListSchema = {
   "@type": "ItemList",
@@ -279,18 +272,10 @@ const templateListSchema = {
               </div>
               {group.items.map((item) => {
                 const isFirst = item.id === first.id;
-                return (
-                  <button
-                    aria-selected={isFirst ? "true" : "false"}
-                    class="bench-row"
-                    data-bench-item={item.id}
-                    data-search={`${item.name} ${item.categoryLabel} ${item.description} ${item.exportName} ${item.tags.join(" ")}`.toLowerCase()}
-                    hidden={item.kind !== firstCollection.id}
-                    id={item.id}
-                    role="option"
-                    tabindex={isFirst ? 0 : -1}
-                    type="button"
-                  >
+                const searchValue =
+                  `${item.name} ${item.categoryLabel} ${item.description} ${item.exportName} ${item.tags.join(" ")}`.toLowerCase();
+                const rowContent = (
+                  <>
                     <span aria-hidden="true" class="bench-shape">
                       {item.rowWidths.map((cols) => (
                         <span>
@@ -304,6 +289,35 @@ const templateListSchema = {
                       <span class="bench-row-title">{item.name}</span>
                       <span class="bench-row-size site-mono">{item.size}</span>
                     </span>
+                  </>
+                );
+                return item.pageUrl ? (
+                  <a
+                    aria-selected={isFirst ? "true" : "false"}
+                    class="bench-row"
+                    data-bench-item={item.id}
+                    data-search={searchValue}
+                    hidden={item.kind !== firstCollection.id}
+                    href={item.pageUrl}
+                    id={item.id}
+                    role="option"
+                    tabindex={isFirst ? 0 : -1}
+                  >
+                    {rowContent}
+                  </a>
+                ) : (
+                  <button
+                    aria-selected={isFirst ? "true" : "false"}
+                    class="bench-row"
+                    data-bench-item={item.id}
+                    data-search={searchValue}
+                    hidden={item.kind !== firstCollection.id}
+                    id={item.id}
+                    role="option"
+                    tabindex={isFirst ? 0 : -1}
+                    type="button"
+                  >
+                    {rowContent}
                   </button>
                 );
               })}
@@ -320,19 +334,9 @@ const templateListSchema = {
           ></span>
           <div class="desk-head">
             <div class="desk-heading">
-              <div class="desk-title-row">
-                <h2 class="site-h3 desk-title" data-desk-title>
-                  {first.name}
-                </h2>
-                <a
-                  class="site-link site-small desk-page-link"
-                  data-desk-page-link
-                  hidden={!first.pageUrl}
-                  href={first.pageUrl}
-                >
-                  Open template page
-                </a>
-              </div>
+              <h2 class="site-h3 desk-title" data-desk-title>
+                {first.name}
+              </h2>
               <p class="site-small site-muted desk-desc" data-desk-desc>
                 {first.description}
               </p>
@@ -572,35 +576,6 @@ const templateListSchema = {
       </div>
     </noscript>
   </section>
-
-  <section class="site-section bench-directory">
-    <div class="site-wrap">
-      <h2 class="site-h2">All {starters.length} Starter email pages</h2>
-      <p class="site-small site-muted bench-directory-lead">
-        Open any Starter email on its own page for full desktop and phone
-        previews, Merge Tag samples, and one-click Playground handoff.
-      </p>
-    </div>
-    <div class="site-columns bench-directory-grid">
-      {starterGroups.map((group) => (
-        <div class="bench-directory-group">
-          <h3 class="site-h3">{group.label}</h3>
-          <ul class="bench-directory-list">
-            {group.items.map((item) => (
-              <li>
-                <a class="site-link" href={item.pageUrl}>
-                  {item.name}
-                </a>
-                <span class="site-mono site-muted bench-directory-size">
-                  {item.size}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  </section>
 </SitePage>
 
 <script>
@@ -615,10 +590,9 @@ const templateListSchema = {
   }
 
   .bench-intro-grid {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
     gap: 1.5rem 2.5rem;
   }
 
@@ -641,6 +615,13 @@ const templateListSchema = {
     .site-intro.bench-intro {
       padding-block: 4rem 2.75rem;
     }
+  }
+
+  @media (min-width: 72rem) {
+    .bench-intro-grid {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
 
     .bench-intro-aside {
       align-items: flex-end;
@@ -650,7 +631,7 @@ const templateListSchema = {
   /* ---------- Full-bleed Specimen Bench section ---------- */
 
   .site-section.bench-section {
-    --bench-index-w: clamp(16.5rem, 23vw, 21.5rem);
+    --bench-index-w: clamp(19.5rem, 23vw, 21.5rem);
     padding: 0;
   }
 
@@ -1002,8 +983,14 @@ const templateListSchema = {
     border: 0;
     border-bottom: 1px solid var(--blume-border);
     background: transparent;
+    color: inherit;
     text-align: start;
+    text-decoration: none;
     cursor: pointer;
+  }
+
+  .bench-row[hidden] {
+    display: none;
   }
 
   .bench-row:focus-visible {
@@ -1118,19 +1105,8 @@ const templateListSchema = {
     min-width: 0;
   }
 
-  .desk-title-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.375rem 1rem;
-  }
-
   .desk-title {
     margin: 0;
-  }
-
-  .desk-page-link {
-    white-space: nowrap;
   }
 
   .desk-desc {
@@ -1409,56 +1385,5 @@ const templateListSchema = {
 
   .bench-noscript {
     padding-block: 2.5rem;
-  }
-
-  /* ---------- Standalone Starter email directory ---------- */
-
-  .bench-directory {
-    padding-top: 3.5rem;
-  }
-
-  @media (min-width: 60rem) {
-    .bench-directory {
-      padding-top: 4.5rem;
-    }
-  }
-
-  .bench-directory-lead {
-    margin-top: 0.75rem;
-    max-width: 42em;
-  }
-
-  .bench-directory-grid {
-    margin-top: 2.25rem;
-  }
-
-  .bench-directory-list {
-    margin: 1rem 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .bench-directory-list > li {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.5rem 0;
-    border-top: 1px solid var(--blume-border);
-  }
-
-  .bench-directory-list > li:first-child {
-    border-top: 0;
-    padding-top: 0.25rem;
-  }
-
-  .bench-directory-list .site-link {
-    margin-top: 0;
-    font-size: 0.9375rem;
-  }
-
-  .bench-directory-size {
-    flex: none;
-    font-size: 0.75rem;
   }
 </style>

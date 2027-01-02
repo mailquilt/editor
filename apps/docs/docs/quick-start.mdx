@@ -29,7 +29,7 @@ If the editor will be a page of its own, the [Shell](./shell) gives you that pag
 
 If the editor sits inside an existing page of your app, [Fit the editor into your page](./design-your-editor-page) covers width thresholds, height, and narrow viewports. For an end-to-end walkthrough of a multi-tenant app where customers design their own emails, read [Let customers design emails](./let-customers-design-emails).
 
-## Other setups
+## Framework guides
 
 <CardGroup cols={3}>
   <Card title="HTML, no build step" href="/docs/html">
@@ -37,11 +37,24 @@ If the editor sits inside an existing page of your app, [Fit the editor into you
     build.
   </Card>
   <Card title="React" href="/docs/react">
-    Use `<mailquilt-editor>` and `<mailquilt-shell>` directly in React, with typed
-    JSX and SSR guidance.
+    Use `<mailquilt-editor>` and `<mailquilt-shell>` directly in React 19, with
+    typed JSX and SSR guidance.
   </Card>
-  <Card title="Vue, Angular and Svelte" href="/docs/other-frameworks">
-    How each one passes the email to the element and hears its events.
+  <Card title="Next.js" href="/docs/nextjs">
+    App Router `"use client"` boundaries, dynamic browser loading, Server
+    Actions, and CSP headers.
+  </Card>
+  <Card title="Vue & Nuxt" href="/docs/vue">
+    Vite and Nuxt custom-element config, `@mailquilt/editor/vue` types, and
+    `:value.prop` binding.
+  </Card>
+  <Card title="Svelte & SvelteKit" href="/docs/svelte">
+    Svelte 5 custom element bindings, `@mailquilt/editor/svelte` types, and
+    `onmq-*` events.
+  </Card>
+  <Card title="Angular" href="/docs/angular">
+    Standalone component setup with `CUSTOM_ELEMENTS_SCHEMA`, signals, and SSR
+    platform guards.
   </Card>
 </CardGroup>
 

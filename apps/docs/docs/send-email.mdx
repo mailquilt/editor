@@ -52,7 +52,7 @@ const text = fillTextMergeTags(renderText(email), values);
 
 ## Sending services
 
-Each section below sends one email with `from`, `to`, a filled subject, HTML and plain text through that service's official Node SDK. The table summarizes whether each service's own stored templates fill Mailquilt's `{{name}}` tags and escape each value, and links to each dedicated integration guide with `checkEmail()` pre-send checks, `mergeTagSyntax`, and batch rendering examples.
+Each section below sends one email with `from`, `to`, a filled subject, HTML and plain text (try our browser-local [HTML to Plain Text converter](/tools/html-to-text) to inspect plain-text output) through that service's official Node SDK. The table summarizes whether each service's own stored templates fill Mailquilt's `{{name}}` tags and escape each value, and links to each dedicated integration guide with `checkEmail()` pre-send checks, `mergeTagSyntax`, and batch rendering examples.
 
 | Service | Own templates fill `{{name}}` | Escapes each value | Dedicated guide |
 | --- | --- | --- | --- |

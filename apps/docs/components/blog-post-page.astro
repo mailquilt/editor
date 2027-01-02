@@ -1,0 +1,646 @@
+---
+// Shared bespoke editorial article layout for /blog/<slug> on Mailquilt's
+// <SitePage> grid/hairline grammar with Shiki-highlighted code artifacts,
+// sticky section TOC, BlogPosting JSON-LD, and dashed-slot lift navigation.
+import { codeBlockHtml } from "blume/components/content/code-block.ts";
+import { withBase } from "blume/components/islands/base-path.ts";
+import data from "blume:data";
+
+import { BLOG_POSTS } from "../site/blog-data.ts";
+import type { BlogBlock, BlogPost } from "../site/blog-data.ts";
+import { AUTHOR, SITE_URL } from "../site/project.ts";
+import InlineText from "./inline-text.astro";
+import SitePage from "./site-page.astro";
+
+interface Props {
+  post: BlogPost;
+}
+
+const { post } = Astro.props;
+const postIndex = BLOG_POSTS.findIndex((entry) => entry.slug === post.slug);
+const nextPost =
+  postIndex === -1
+    ? undefined
+    : BLOG_POSTS[(postIndex + 1) % BLOG_POSTS.length];
+
+const highlightCode = (block: BlogBlock): Promise<string | null> => {
+  if (block.type !== "code") {
+    return Promise.resolve(null);
+  }
+  return codeBlockHtml(
+    { code: block.artifact.code, lang: block.artifact.lang },
+    data.config.codeThemes
+  );
+};
+
+const renderedLead = await Promise.all(
+  post.leadBlocks.map(async (block) => ({
+    block,
+    codeHtml: await highlightCode(block),
+  }))
+);
+
+const renderedSections = await Promise.all(
+  post.sections.map(async (section) => ({
+    ...section,
+    renderedBlocks: await Promise.all(
+      section.blocks.map(async (block) => ({
+        block,
+        codeHtml: await highlightCode(block),
+      }))
+    ),
+  }))
+);
+
+const postUrl = `${SITE_URL}/blog/${post.slug}`;
+const blogPostingSchema = {
+  "@type": "BlogPosting",
+  author: {
+    "@id": "https://mailquilt.com/authors/vishal-lohar#person",
+    "@type": "Person",
+    name: AUTHOR.name,
+    url: AUTHOR.url,
+  },
+  dateModified: post.dateIso,
+  datePublished: post.dateIso,
+  description: post.description,
+  headline: post.title,
+  image: `${SITE_URL}/og/blog/${post.slug}.png`,
+  mainEntityOfPage: {
+    "@id": `${postUrl}#page`,
+    "@type": "WebPage",
+  },
+  publisher: {
+    "@id": "https://mailquilt.com#organization",
+  },
+  url: postUrl,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/blog", label: "Blog" },
+    { href: `/blog/${post.slug}`, label: post.title },
+  ]}
+  description={post.description}
+  extraJsonLd={[blogPostingSchema]}
+  structuredDataType="WebPage"
+  title={post.seoTitle}
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <a class="post-back" href={withBase("/blog")}>
+        <span aria-hidden="true">←</span> All posts
+      </a>
+      <h1 class="post-h1">{post.title}</h1>
+      <div class="post-meta">
+        <time datetime={post.dateIso}>{post.dateDisplay}</time>
+        <span aria-hidden="true" class="post-sep">
+          ·
+        </span>
+        <span>{post.readTime}</span>
+        <span aria-hidden="true" class="post-sep">
+          ·
+        </span>
+        <span>By {AUTHOR.name}</span>
+      </div>
+      <p class="site-lead post-standfirst">
+        <InlineText text={post.standfirst} />
+      </p>
+    </div>
+  </header>
+
+  <section class="site-section">
+    <div class="site-wrap post-layout">
+      <nav aria-label="On this page" class="post-toc">
+        <p class="post-toc-title">On this page</p>
+        <ul>
+          {renderedSections.map((section) => (
+            <li>
+              <a href={`#${section.id}`}>{section.heading}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <article class="post-prose">
+        {renderedLead.map(({ block }) =>
+          block.type === "p" ? (
+            <p>
+              <InlineText text={block.text} />
+            </p>
+          ) : null
+        )}
+
+        {renderedSections.map((section) => (
+          <>
+            <h2 id={section.id}>{section.heading}</h2>
+            {section.renderedBlocks.map(({ block, codeHtml }) => {
+              if (block.type === "p") {
+                return (
+                  <p>
+                    <InlineText text={block.text} />
+                  </p>
+                );
+              }
+              if (block.type === "ul") {
+                return (
+                  <ul>
+                    {block.items.map((item) => (
+                      <li>
+                        <InlineText text={item} />
+                      </li>
+                    ))}
+                  </ul>
+                );
+              }
+              if (block.type === "ol") {
+                return (
+                  <ol>
+                    {block.items.map((item) => (
+                      <li>
+                        <InlineText text={item} />
+                      </li>
+                    ))}
+                  </ol>
+                );
+              }
+              if (block.type === "metrics") {
+                return (
+                  <div class="post-metrics">
+                    {block.metrics.map((metric) => (
+                      <div class="post-metric">
+                        <div class="post-metric-label">{metric.label}</div>
+                        <div class="post-metric-val">{metric.value}</div>
+                        <div class="post-metric-sub">{metric.sub}</div>
+                      </div>
+                    ))}
+                  </div>
+                );
+              }
+              if (block.type === "code" && codeHtml) {
+                return (
+                  <figure class="site-card post-artifact">
+                    <figcaption class="site-card-head">
+                      <span>{block.artifact.title}</span>
+                      <span>{block.artifact.meta}</span>
+                    </figcaption>
+                    <div class="post-code-body" set:html={codeHtml} />
+                  </figure>
+                );
+              }
+              if (block.type === "table") {
+                return (
+                  <div class="post-table-wrap" tabindex="0">
+                    <table class="site-table">
+                      <thead>
+                        <tr>
+                          {block.table.headers.map((header) => (
+                            <th scope="col">{header}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {block.table.rows.map((row) => (
+                          <tr>
+                            {row.map((cell, cellIndex) =>
+                              cellIndex === 0 ? (
+                                <th scope="row">
+                                  <InlineText text={cell} />
+                                </th>
+                              ) : (
+                                <td>
+                                  <InlineText text={cell} />
+                                </td>
+                              )
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              }
+              return null;
+            })}
+          </>
+        ))}
+
+        <p class="post-next-steps">
+          <InlineText text={post.nextSteps} />
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <section aria-label="Post navigation" class="site-section">
+    <div class="site-wrap">
+      <div class="post-nav-grid">
+        <div class="post-lift-slot">
+          <a class="post-lift-card" href={withBase("/blog")}>
+            <span class="post-lift-eyebrow">← Archive</span>
+            <span class="post-lift-title">All engineering posts</span>
+          </a>
+        </div>
+        {nextPost && nextPost.slug !== post.slug && (
+          <div class="post-lift-slot">
+            <a
+              class="post-lift-card post-lift-next"
+              href={withBase(`/blog/${nextPost.slug}`)}
+            >
+              <span class="post-lift-eyebrow">Next essay →</span>
+              <span class="post-lift-title">{nextPost.title}</span>
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  </section>
+</SitePage>
+
+<style>
+  .post-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 1.75rem;
+    color: var(--blume-muted-foreground);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color 120ms;
+  }
+
+  .post-back:hover {
+    color: var(--blume-foreground);
+  }
+
+  .site-intro .post-h1 {
+    margin: 0;
+    max-width: 20em;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: clamp(2rem, 1.4rem + 2.5vw, 3.25rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.06;
+    text-wrap: balance;
+  }
+
+  .post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    margin-top: 1.375rem;
+    color: var(--blume-muted-foreground);
+    font-size: 0.9375rem;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .post-sep {
+    color: var(--site-dash);
+    user-select: none;
+  }
+
+  .post-standfirst {
+    margin-top: 1.5rem;
+    max-width: 38em;
+  }
+
+  .post-standfirst :global(code) {
+    font-size: 0.875em;
+    color: var(--blume-foreground);
+  }
+
+  .post-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .post-toc {
+    display: none;
+  }
+
+  @media (min-width: 72rem) {
+    .post-layout {
+      grid-template-columns: 13.5rem minmax(0, 44rem);
+      gap: 4.5rem;
+      align-items: start;
+    }
+
+    .post-toc {
+      display: block;
+      position: sticky;
+      top: 5.5rem;
+    }
+  }
+
+  .post-toc-title {
+    margin: 0 0 0.75rem;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .post-toc ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .post-toc li a {
+    display: block;
+    padding: 0.375rem 0 0.375rem 0.875rem;
+    border-inline-start: 1px solid var(--blume-border);
+    color: var(--blume-muted-foreground);
+    font-size: 0.84375rem;
+    line-height: 1.4;
+    text-decoration: none;
+    transition:
+      color 120ms,
+      border-color 120ms;
+  }
+
+  .post-toc li a:hover {
+    color: var(--blume-foreground);
+  }
+
+  .post-toc li a[aria-current="location"] {
+    border-inline-start-color: var(--blume-foreground);
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  .post-prose {
+    max-width: 44rem;
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    color: var(--site-body);
+  }
+
+  .post-prose > p:first-child {
+    margin-top: 0;
+  }
+
+  .post-prose h2 {
+    margin: 3.25rem 0 1rem;
+    scroll-margin-top: 5.5rem;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.18;
+    text-wrap: balance;
+  }
+
+  .post-prose p + p,
+  .post-prose ul + p,
+  .post-prose ol + p,
+  .post-prose figure + p,
+  .post-prose .post-metrics + p,
+  .post-prose .post-table-wrap + p {
+    margin-top: 1.25rem;
+  }
+
+  .post-prose ul,
+  .post-prose ol {
+    margin: 1.25rem 0 0;
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .post-prose ul li::marker,
+  .post-prose ol li::marker {
+    color: var(--site-dash);
+  }
+
+  .post-prose :global(strong) {
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  .post-prose :not(pre) > :global(code) {
+    font-size: 0.875em;
+    color: var(--blume-foreground);
+  }
+
+  .post-metrics {
+    margin-top: 1.75rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.875rem;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 40rem) {
+    .post-metrics {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .post-metric {
+    padding: 1.125rem 1.25rem;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  .post-metric:first-child {
+    border-top: 0;
+  }
+
+  @media (min-width: 40rem) {
+    .post-metric {
+      border-top: 0;
+      border-inline-start: 1px solid var(--blume-border);
+    }
+
+    .post-metric:first-child {
+      border-inline-start: 0;
+    }
+  }
+
+  .post-metric-label {
+    font-size: 0.8125rem;
+    color: var(--blume-muted-foreground);
+  }
+
+  .post-metric-val {
+    margin-top: 0.25rem;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 1.375rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .post-metric-sub {
+    margin-top: 0.125rem;
+    font-family: var(--blume-font-mono);
+    font-size: 0.75rem;
+    color: var(--blume-muted-foreground);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .post-artifact {
+    margin: 1.75rem 0 0;
+    overflow: hidden;
+  }
+
+  .post-artifact .site-card-head {
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  .post-artifact .site-card-head > :last-child:not(:first-child) {
+    white-space: nowrap;
+  }
+
+  .post-code-body :global(pre) {
+    margin: 0;
+    padding: 1.125rem 1.25rem;
+    border: 0;
+    border-radius: 0;
+    background: var(--site-surface) !important;
+    overflow-x: auto;
+    font-size: 0.8125rem;
+    line-height: 1.65;
+  }
+
+  .post-code-body :global(pre > code) {
+    display: block;
+    overflow: visible;
+    padding: 0;
+    background: transparent;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .post-table-wrap {
+    margin-top: 1.75rem;
+    border-top: 1px solid var(--blume-border);
+    border-bottom: 1px solid var(--blume-border);
+    overflow-x: auto;
+  }
+
+  .post-table-wrap .site-table {
+    font-size: 0.875rem;
+  }
+
+  .post-table-wrap .site-table th,
+  .post-table-wrap .site-table td {
+    padding: 0.75rem 0.75rem 0.75rem 0;
+  }
+
+  .post-table-wrap .site-table tbody th {
+    color: var(--blume-foreground);
+    font-weight: 600;
+  }
+
+  @media (min-width: 40rem) {
+    .post-table-wrap .site-table {
+      font-size: 0.9375rem;
+    }
+
+    .post-table-wrap .site-table th,
+    .post-table-wrap .site-table td {
+      padding: 0.875rem 1rem 0.875rem 0;
+    }
+  }
+
+  .post-next-steps {
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--blume-border);
+    font-size: 0.96875rem;
+  }
+
+  .post-nav-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  @media (min-width: 48rem) {
+    .post-nav-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+  }
+
+  .post-lift-slot {
+    position: relative;
+  }
+
+  .post-lift-slot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: var(--site-slot);
+    border-radius: 0.875rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms;
+  }
+
+  .post-lift-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    height: 100%;
+    padding: 1.375rem 1.5rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.875rem;
+    background: var(--blume-background);
+    text-decoration: none;
+    transition:
+      border-color 140ms,
+      translate 220ms var(--site-ease);
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .post-lift-slot:has(.post-lift-card:hover)::before {
+      opacity: 1;
+    }
+
+    .post-lift-card:hover {
+      border-color: var(--blume-foreground);
+      translate: 0.25rem -0.25rem;
+    }
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: reduce) {
+    .post-lift-card:hover {
+      border-color: var(--blume-foreground);
+    }
+  }
+
+  .post-lift-next {
+    text-align: end;
+  }
+
+  .post-lift-eyebrow {
+    font-family: var(--blume-font-mono);
+    font-size: 0.78125rem;
+    color: var(--blume-muted-foreground);
+  }
+
+  .post-lift-title {
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+  }
+</style>

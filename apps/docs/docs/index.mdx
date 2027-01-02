@@ -1,6 +1,8 @@
 ---
 title: Mailquilt Editor docs
 description: Mailquilt Editor — MIT drag-and-drop Web Component email editor, strict JSON document model, and direct HTML compiler (no MJML) for any web app.
+sidebar:
+  label: Overview
 seo:
   title: "Mailquilt Editor docs: MIT email editor"
 ---
@@ -41,7 +43,7 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 
 ## Add it to your app
 
-- **Any framework, or none:** `@mailquilt/editor` registers the `<mailquilt-editor>` and `<mailquilt-shell>` elements, with TypeScript template types for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`). Load it from a CDN on a page with no build step, as [HTML, no build step](./html) shows, or through your bundler, as the [quick start](./quick-start), [React](./react), and [Vue, Angular and Svelte](./other-frameworks) guides show.
+- **Any framework, or none:** `@mailquilt/editor` registers the `<mailquilt-editor>` and `<mailquilt-shell>` elements, with TypeScript template types for React (`@mailquilt/editor/react`), Vue (`@mailquilt/editor/vue`), and Svelte (`@mailquilt/editor/svelte`). Load it from a CDN on a page with no build step, as [HTML, no build step](./html) shows, or follow the tested guides for [quick start](./quick-start), [React](./react), [Next.js](./nextjs), [Vue](./vue), [Svelte](./svelte), and [Angular](./angular).
 
 [Packages](./packages) says what every core and optional package is for. To match the editor to your app's colors and font, set its [theme tokens](./theme-tokens).
 
@@ -88,6 +90,12 @@ For the thinking behind the architecture and MIT packaging, read [Why Mailquilt]
   </Card>
   <Card title="Playground" href="/playground">
     The editor on a page of its own, with nothing to install.
+  </Card>
+  <Card title="Changelog" href="/changelog">
+    Every release from 0.1.0 to 1.0.0 and @mailquilt/editor-cli 1.0.0.
+  </Card>
+  <Card title="Engineering blog" href="/blog">
+    Architecture notes on direct HTML compilation, WCAG 2.2 AA, and importers.
   </Card>
 </CardGroup>
 

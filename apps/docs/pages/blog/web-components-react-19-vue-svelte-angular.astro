@@ -1,0 +1,8 @@
+---
+import BlogPostPage from "../../components/blog-post-page.astro";
+import { getBlogPost } from "../../site/blog-data.ts";
+
+const post = getBlogPost("web-components-react-19-vue-svelte-angular");
+---
+
+<BlogPostPage post={post} />

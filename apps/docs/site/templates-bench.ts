@@ -40,7 +40,6 @@ interface BenchDom {
   readonly deskJson: HTMLAnchorElement;
   readonly deskLive: HTMLElement;
   readonly deskOpenHtml: HTMLAnchorElement;
-  readonly deskPageLink: HTMLAnchorElement;
   readonly deskPlaygroundNote: HTMLElement;
   readonly deskShapeDiagram: HTMLElement;
   readonly deskShapeText: HTMLElement;
@@ -59,7 +58,7 @@ interface BenchDom {
   readonly panel: HTMLElement;
   readonly prevBtn: HTMLButtonElement;
   readonly root: HTMLElement;
-  readonly rowButtons: readonly HTMLButtonElement[];
+  readonly rowItems: readonly HTMLElement[];
   readonly searchInput: HTMLInputElement;
   readonly split: HTMLElement;
   readonly statusEl: HTMLElement;
@@ -158,7 +157,6 @@ const queryDom = (): BenchDom | null => {
       deskJson: requireEl<HTMLAnchorElement>(root, "data-desk-json"),
       deskLive: requireEl<HTMLElement>(root, "data-desk-live"),
       deskOpenHtml: requireEl<HTMLAnchorElement>(root, "data-desk-open-html"),
-      deskPageLink: requireEl<HTMLAnchorElement>(root, "data-desk-page-link"),
       deskPlaygroundNote: requireEl<HTMLElement>(
         root,
         "data-desk-playground-note"
@@ -183,7 +181,7 @@ const queryDom = (): BenchDom | null => {
       panel: requireEl<HTMLElement>(root, "data-bench-panel"),
       prevBtn: requireEl<HTMLButtonElement>(root, "data-desk-prev"),
       root,
-      rowButtons: allByAttr<HTMLButtonElement>("data-bench-item"),
+      rowItems: allByAttr<HTMLElement>("data-bench-item"),
       searchInput: requireEl<HTMLInputElement>(root, "data-bench-search"),
       split: requireEl<HTMLElement>(root, "data-bench-split"),
       statusEl: requireEl<HTMLElement>(root, "data-bench-status"),
@@ -380,13 +378,6 @@ const initSpecimenBench = () => {
     dom.deskHtml.href = item.htmlUrl;
     dom.deskHtml.download = `${item.slug}.html`;
     dom.deskOpenHtml.href = item.htmlUrl;
-    if (item.pageUrl) {
-      dom.deskPageLink.href = item.pageUrl;
-      dom.deskPageLink.hidden = false;
-    } else {
-      dom.deskPageLink.removeAttribute("href");
-      dom.deskPageLink.hidden = true;
-    }
     dom.frameErrorLink.href = item.htmlUrl;
     dom.deskPlaygroundNote.hidden = item.kind !== "starter";
     dom.frameError.hidden = true;
@@ -403,12 +394,12 @@ const initSpecimenBench = () => {
 
     loadPreview(item);
 
-    for (const btn of dom.rowButtons) {
-      const isCurrent = btn.dataset.benchItem === item.id;
-      btn.setAttribute("aria-selected", String(isCurrent));
-      btn.tabIndex = isCurrent ? 0 : -1;
+    for (const row of dom.rowItems) {
+      const isCurrent = row.dataset.benchItem === item.id;
+      row.setAttribute("aria-selected", String(isCurrent));
+      row.tabIndex = isCurrent ? 0 : -1;
       if (isCurrent && options.scrollRow) {
-        btn.scrollIntoView({ block: "nearest" });
+        row.scrollIntoView({ block: "nearest" });
       }
     }
   };
@@ -439,8 +430,8 @@ const initSpecimenBench = () => {
       history.replaceState(null, "", `#${item.id}`);
     }
     if (options.focusRow) {
-      const rowBtn = dom.rowButtons.find((btn) => btn.dataset.benchItem === id);
-      rowBtn?.focus();
+      const rowEl = dom.rowItems.find((row) => row.dataset.benchItem === id);
+      rowEl?.focus();
     }
   };
 
@@ -456,8 +447,8 @@ const initSpecimenBench = () => {
     const totalInKind = allItems.filter((i) => i.kind === activeKind).length;
     const nextVisible: string[] = [];
 
-    for (const btn of dom.rowButtons) {
-      const id = btn.dataset.benchItem ?? "";
+    for (const row of dom.rowItems) {
+      const id = row.dataset.benchItem ?? "";
       const item = catalog.get(id);
       if (!item) {
         continue;
@@ -466,9 +457,9 @@ const initSpecimenBench = () => {
       const matchesCategory =
         activeCategory === "all" || item.category === activeCategory;
       const matchesQuery =
-        query === "" || (btn.dataset.search ?? "").includes(query);
+        query === "" || (row.dataset.search ?? "").includes(query);
       const show = matchesKind && matchesCategory && matchesQuery;
-      btn.hidden = !show;
+      row.hidden = !show;
       if (show) {
         nextVisible.push(id);
       }
@@ -477,7 +468,7 @@ const initSpecimenBench = () => {
     for (const group of dom.groupEls) {
       const { groupKind } = group.dataset;
       const visibleChildren = [
-        ...group.querySelectorAll<HTMLButtonElement>(
+        ...group.querySelectorAll<HTMLElement>(
           "[data-bench-item]:not([hidden])"
         ),
       ].length;
@@ -631,8 +622,23 @@ const initSpecimenBench = () => {
   );
 
   // Catalog row selection (click + Up/Down/Home/End instant navigation).
-  const handleRowClick = (btn: HTMLButtonElement) => {
-    const id = btn.dataset.benchItem ?? "";
+  // Starter rows are progressive-enhancement <a> links: plain click previews
+  // in-place, while Cmd/Ctrl/Shift/Alt/middle-click opens the template page.
+  const handleRowClick = (row: HTMLElement, event: MouseEvent) => {
+    if (
+      row instanceof HTMLAnchorElement &&
+      (event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0)
+    ) {
+      return;
+    }
+    if (row instanceof HTMLAnchorElement) {
+      event.preventDefault();
+    }
+    const id = row.dataset.benchItem ?? "";
     selectItem(id);
     if (window.innerWidth < 1024) {
       const reduced = window.matchMedia(
@@ -644,13 +650,26 @@ const initSpecimenBench = () => {
       });
     }
   };
-  for (const btn of dom.rowButtons) {
-    btn.addEventListener("click", () => handleRowClick(btn), { signal });
+  for (const row of dom.rowItems) {
+    row.addEventListener("click", (event) => handleRowClick(row, event), {
+      signal,
+    });
   }
   dom.indexList.addEventListener(
     "keydown",
     (event) => {
       if (visibleIds.length === 0) {
+        return;
+      }
+      if (event.key === " ") {
+        const focused =
+          event.target instanceof HTMLElement
+            ? event.target.closest<HTMLElement>("[data-bench-item]")
+            : null;
+        if (focused?.dataset.benchItem) {
+          event.preventDefault();
+          selectItem(focused.dataset.benchItem);
+        }
         return;
       }
       const currentIdx = Math.max(0, visibleIds.indexOf(activeId));

@@ -20,6 +20,7 @@ import {
   appendStarterPagesToSitemap,
   writeTemplateAssets,
 } from "./site/rendered-templates";
+import { writeSiteRssFeeds } from "./site/rss-feeds";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
 import schemaV5 from "./site/schemas/v5.json" with { type: "json" };
 import schemaV6 from "./site/schemas/v6.json" with { type: "json" };
@@ -170,6 +171,15 @@ const templateAssets: AstroIntegration = {
   name: "mailquilt-template-assets",
 };
 
+const siteFeeds: AstroIntegration = {
+  hooks: {
+    "astro:config:setup": async ({ config }) => {
+      await writeSiteRssFeeds(config.publicDir);
+    },
+  },
+  name: "mailquilt-site-feeds",
+};
+
 export default defineConfig({
   agents: {
     catalog: {
@@ -209,22 +219,12 @@ export default defineConfig({
     // too. Named mailquilt, it replaces the one Blume would generate.
     skills: "../../skills",
   },
-  changelog: {
-    description:
-      "Release history for Mailquilt Editor packages, Format v4–v7 updates, direct HTML compiler, importers, and accessibility milestones.",
-    title: "Mailquilt Editor Changelog",
-  },
   content: {
-    // Share the app root so Blume's docs collection resolves /docs, /changelog,
-    // and /blog under one base without entry-id mismatches, leaving / for the
-    // custom landing page.
+    // Only /docs MDX lives in Blume's docs collection; /blog, /changelog, and
+    // landing/tool routes render on custom <SitePage> layouts under pages/.
     sources: [
       filesystem({
-        include: [
-          "docs/**/*.{md,mdx}",
-          "changelog/**/*.{md,mdx}",
-          "blog/**/*.{md,mdx}",
-        ],
+        include: ["docs/**/*.{md,mdx}"],
         root: ".",
       }),
     ],
@@ -239,7 +239,7 @@ export default defineConfig({
     repo: "editor",
   },
   // Blume runs its own first, so `_headers` is there to add to.
-  integrations: [securityHeaders, jsonSchema, templateAssets],
+  integrations: [securityHeaders, jsonSchema, templateAssets, siteFeeds],
   // Each docs page's date comes from the last commit that changed it, for
   // the page and the sitemap.
   lastModified: "git",
@@ -277,7 +277,6 @@ export default defineConfig({
               "/docs/vue",
               "/docs/svelte",
               "/docs/angular",
-              "/docs/other-frameworks",
             ],
             label: "Frameworks",
           },
@@ -346,32 +345,6 @@ export default defineConfig({
         label: "Docs",
         root: "/docs",
       },
-      {
-        items: [
-          { href: "/changelog", label: "All releases" },
-          "/changelog/editor-cli-1-0-0",
-          "/changelog/v1-0-0",
-          "/changelog/v0-11-0",
-          "/changelog/v0-10-0",
-          "/changelog/v0-9-0",
-          "/changelog/v0-8-0",
-          "/changelog/v0-7-0",
-          "/changelog/v0-4-0",
-        ],
-        label: "Changelog",
-        root: "/changelog",
-      },
-      {
-        items: [
-          "/blog",
-          "/blog/direct-email-html-compiler-no-mjml",
-          "/blog/wcag-2-2-aa-drag-and-drop-email-editor",
-          "/blog/web-components-react-19-vue-svelte-angular",
-          "/blog/migrating-from-unlayer-and-beefree-json",
-        ],
-        label: "Blog",
-        root: "/blog",
-      },
     ],
     tabs: [
       { label: "Docs", path: "/docs" },
@@ -382,7 +355,16 @@ export default defineConfig({
     ],
   },
   redirects: [
+    { from: "/changelog/editor-cli-1-0-0", status: 301, to: "/changelog" },
+    { from: "/changelog/v0-10-0", status: 301, to: "/changelog" },
+    { from: "/changelog/v0-11-0", status: 301, to: "/changelog" },
+    { from: "/changelog/v0-4-0", status: 301, to: "/changelog" },
+    { from: "/changelog/v0-7-0", status: 301, to: "/changelog" },
+    { from: "/changelog/v0-8-0", status: 301, to: "/changelog" },
+    { from: "/changelog/v0-9-0", status: 301, to: "/changelog" },
+    { from: "/changelog/v1-0-0", status: 301, to: "/changelog" },
     { from: "/docs/cli-and-mcp", status: 301, to: "/docs/cli" },
+    { from: "/docs/other-frameworks", status: 301, to: "/docs/quick-start" },
     { from: "/examples", status: 301, to: "/templates" },
     { from: "/examples/product-update", status: 301, to: "/templates" },
     { from: "/examples/receipt", status: 301, to: "/templates" },
@@ -403,6 +385,16 @@ export default defineConfig({
       logo: "/favicon.svg",
       titles: {
         "/": "Mailquilt Editor: Open-source drag-and-drop email editor",
+        "/blog": "Mailquilt Editor Engineering Blog",
+        "/blog/direct-email-html-compiler-no-mjml":
+          "Compiling Email HTML Directly Without MJML",
+        "/blog/migrating-from-unlayer-and-beefree-json":
+          "Migrating From Unlayer and Beefree JSON Safely",
+        "/blog/wcag-2-2-aa-drag-and-drop-email-editor":
+          "Making a Drag-and-Drop Email Editor WCAG 2.2 AA",
+        "/blog/web-components-react-19-vue-svelte-angular":
+          "Shipping One Web Component Across 4 Frameworks",
+        "/changelog": "Mailquilt Editor Changelog (0.1.0 – 1.0.0)",
         "/compare": "Mailquilt Editor vs Unlayer, Beefree, Stripo & others",
         "/compare/beefree": "An MIT alternative to Beefree SDK",
         "/compare/chamaileon": "An MIT alternative to Chamaileon SDK",
@@ -447,11 +439,6 @@ export default defineConfig({
         AUTHOR.url,
       ],
       url: "https://mailquilt.com",
-    },
-    rss: {
-      enabled: true,
-      limit: 50,
-      types: ["blog", "changelog"],
     },
     // What Mailquilt Editor is, on the home page: a free, MIT-licensed library.
     software: {

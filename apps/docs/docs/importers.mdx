@@ -69,7 +69,7 @@ const title = htmlToHeadingText("Spring <em>release</em>");
 | **MJML** | `"mjml"` | `<mj-head>` (`<mj-attributes>`, `<mj-font>`, `<mj-preview>`, `<mj-title>`), `<mj-section>` / `<mj-column>` (1–4 columns), `<mj-text>`, `<mj-image>`, `<mj-button>`, `<mj-divider>`, `<mj-spacer>`, `<mj-social>`, `<mj-navbar>`, `<mj-table>`, and `<mj-raw>`. |
 | **Raw HTML** | `"html"` | Layout `<table>` rows and columns (1–4 columns), headings (`h1`–`h3`), paragraphs and lists, images, button links, `<hr>` dividers, spacer cells, data tables, preheader text, and inline styles. Scripts and unsafe markup are always stripped. |
 
-If you are migrating off another editor, test an export locally in the [browser converter](/convert) or read the side-by-side comparisons for [Unlayer](/compare/unlayer), [Beefree](/compare/beefree), [Stripo](/compare/stripo), [Topol](/compare/topol), and [GrapesJS](/compare/grapesjs).
+If you are migrating off another editor, test an export locally in the [browser converter](/convert) (or jump straight to [Unlayer JSON to HTML](/convert/unlayer-to-html), [Beefree JSON to HTML](/convert/beefree-to-html), or [MJML to HTML](/convert/mjml-to-html)), read the architecture walkthrough in [Migrating From Unlayer and Beefree JSON Safely](/blog/migrating-from-unlayer-and-beefree-json), or check the side-by-side comparisons for [Unlayer](/compare/unlayer), [Beefree](/compare/beefree), [Stripo](/compare/stripo), [Topol](/compare/topol), and [GrapesJS](/compare/grapesjs).
 
 ## Warnings and `allowHtmlFallback`
 
@@ -82,8 +82,8 @@ Every importer returns a `warnings: readonly ImportWarning[]` array (`{ code, me
 | `dropped-attribute` | An unsupported attribute or style property was ignored. |
 | `lossy-layout` | A layout exceeded Mailquilt's column limits (e.g., more than 4 columns) or nested tables were flattened. |
 | `stripped-script` | Active content such as `<script>`, event handlers, or disallowed URL schemes was stripped for safety. |
-| `unknown-block` | A vendor-specific block type was not recognized. |
-| `unsupported-feature` | A format-specific feature (such as `<mj-carousel>` or `<mj-accordion>`) is not natively modeled as a Mailquilt Block. |
+| `unknown-block` | A vendor-specific block type or unrecognized tag (such as `<mj-carousel>` or `<mj-accordion>`) was not recognized. |
+| `unsupported-feature` | A format-specific feature (such as `<mj-style>` rules in MJML) is not natively modeled as a Mailquilt Block. |
 
 Set `allowHtmlFallback: false` when you want strictly native Blocks without `html` Blocks: unrecognized HTML widgets are downgraded to plain text instead, and every fallback is reported in `warnings`.
 

@@ -1,0 +1,38 @@
+---
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import { parseInline } from "../site/inline-markup.ts";
+
+interface Props {
+  text: string;
+}
+
+const segments = parseInline(Astro.props.text);
+---
+
+{segments.map((segment) => {
+  if (segment.type === "code") {
+    return <code>{segment.text}</code>;
+  }
+  if (segment.type === "strong") {
+    return (
+      <strong>
+        {segment.children.map((child) =>
+          child.type === "code" ? <code>{child.text}</code> : child.text
+        )}
+      </strong>
+    );
+  }
+  if (segment.type === "link") {
+    return (
+      <a
+        class="site-link"
+        href={segment.external ? segment.href : withBase(segment.href)}
+        rel={segment.external ? "noopener noreferrer" : undefined}
+      >
+        {segment.text}
+      </a>
+    );
+  }
+  return segment.text;
+})}

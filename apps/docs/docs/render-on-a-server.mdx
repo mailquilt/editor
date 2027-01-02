@@ -19,7 +19,7 @@ npm install @mailquilt/renderer
 
 The HTML is ready to send. Merge Tags such as `{{first_name}}` are in it as they were typed, so the service that sends your email can fill them in. An `&`, `<` or `>` inside a tag is escaped, and a `"` too in a link or image URL or alt text, as [Merge Tags](./document-format#merge-tags) explains, so keep tags to names.
 
-The built-in email HTML compiler loads lazily the first time you call `renderEmail()` on a `BlocksDocument`. A server that never renders an email never loads it.
+The built-in email HTML compiler loads lazily the first time you call `renderEmail()` on a `BlocksDocument` (see [Compiling Email HTML Directly Without MJML](/blog/direct-email-html-compiler-no-mjml) for how `compile-html.ts` builds Outlook MSO tables and VML backgrounds without MJML). A server that never renders an email never loads it. For end-to-end sending examples, see [Resend](/docs/integrations/resend), [Amazon SES](/docs/integrations/aws-ses), [SendGrid](/docs/integrations/sendgrid), [Postmark](/docs/integrations/postmark), and [Nodemailer](/docs/integrations/nodemailer).
 
 ## Synchronous renderer & canvas preview (`createRenderer()`, `renderPreview()`)
 
@@ -69,7 +69,7 @@ const html = await renderEmail(email);
 const text = renderText(email);
 ```
 
-`renderText()` runs synchronously rather than returning a promise because it does not load the HTML compiler. When `settings.plainText` is set (such as from Check's **Custom** plain-text editor), it returns that text directly.
+`renderText()` runs synchronously rather than returning a promise because it does not load the HTML compiler. When `settings.plainText` is set (such as from Check's **Custom** plain-text editor), it returns that text directly. You can also test `renderText()` on raw HTML in the browser-local [HTML to Plain Text converter](/tools/html-to-text).
 
 Otherwise, each Block renders as its own paragraph:
 

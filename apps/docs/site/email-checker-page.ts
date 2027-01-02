@@ -154,7 +154,7 @@ const fitPreviewFrame = (frame: HTMLIFrameElement) => {
     root.style.overflow = "hidden";
     const measured = Math.ceil(root.getBoundingClientRect().height);
     const border = frame.offsetHeight - frame.clientHeight;
-    frame.style.height = `${Math.max(360, Math.min(measured, 920)) + border}px`;
+    frame.style.height = `${Math.max(360, Math.min(measured, 1400)) + border}px`;
   } catch {
     // Ignore cross-origin frame access if navigation ever escaped srcdoc.
   }

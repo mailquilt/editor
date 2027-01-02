@@ -27,7 +27,7 @@ Check the app's framework and needs before installing anything:
 
 ## Set it up (order of work)
 
-1. **Copy the tested example for the app's framework** rather than wiring from scratch: [HTML, no build step](https://editor.mailquilt.com/docs/html.md), [Quick start](https://editor.mailquilt.com/docs/quick-start.md), [React](https://editor.mailquilt.com/docs/react.md) (typed via `@mailquilt/editor/react`), [Next.js](https://editor.mailquilt.com/docs/nextjs.md), [Vue](https://editor.mailquilt.com/docs/vue.md) (`@mailquilt/editor/vue`), [Svelte](https://editor.mailquilt.com/docs/svelte.md) (`@mailquilt/editor/svelte`), [Angular](https://editor.mailquilt.com/docs/angular.md), [Shell](https://editor.mailquilt.com/docs/shell.md), or the [Vue, Angular & Svelte overview](https://editor.mailquilt.com/docs/other-frameworks.md).
+1. **Copy the tested example for the app's framework** rather than wiring from scratch: [HTML, no build step](https://editor.mailquilt.com/docs/html.md), [Quick start](https://editor.mailquilt.com/docs/quick-start.md), [React](https://editor.mailquilt.com/docs/react.md) (typed via `@mailquilt/editor/react`), [Next.js](https://editor.mailquilt.com/docs/nextjs.md), [Vue](https://editor.mailquilt.com/docs/vue.md) (`@mailquilt/editor/vue`), [Svelte](https://editor.mailquilt.com/docs/svelte.md) (`@mailquilt/editor/svelte`), [Angular](https://editor.mailquilt.com/docs/angular.md), or [Shell](https://editor.mailquilt.com/docs/shell.md).
 2. **Start from a valid Format `v7` email:** use a saved document, `createEmail()` (one Row with an empty Text Block), `createEmail({ empty: true })` (to open the Starter email start screen), or `@mailquilt/templates`. Both `@mailquilt/core` and `@mailquilt/editor` export `createEmail()`, `createHtmlEmail()`, `richText()`, `headingText()`, and `loadDocument()` so single-package `@mailquilt/editor` installs do not need hand-written Format `v7` JSON.
 3. **Store JSON, render HTML at send time:** save `event.detail.document` from `mq-change` (`onmq-change` in React 19, typed as `EmailDocument = BlocksDocument | HtmlDocument`). Generate HTML via `exportHtml()` in the browser or `renderEmail()` on your server: [Render on a server](https://editor.mailquilt.com/docs/render-on-a-server.md).
 4. **Validate untrusted JSON before storing or rendering:** call `loadDocument()` (or `loadBlocksDocument()` / `loadHtmlDocument()`). Narrow with `isBlocksDocument()` before calling `createEditor()`.
@@ -88,4 +88,5 @@ Work in this order and stop as soon as it matches the app:
 
 - Keyboard & screen readers: [keyboard.md](https://editor.mailquilt.com/docs/keyboard.md)
 - Tested email clients: [email-clients.md](https://editor.mailquilt.com/docs/email-clients.md)
+- Browser migration & QA tools: [Convert Unlayer/Beefree/MJML](https://editor.mailquilt.com/convert), [HTML Email Checker](https://editor.mailquilt.com/tools/email-checker)
 - Full docs index: [llms.txt](https://editor.mailquilt.com/llms.txt)

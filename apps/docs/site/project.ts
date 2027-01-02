@@ -1,5 +1,5 @@
 // Facts about the project that more than one page states.
-import { capitalized, COUNTS } from "./package-facts";
+import { capitalized, COUNTS } from "./package-facts.ts";
 
 export const DESCRIPTION =
   "MIT drag-and-drop email editor Web Component with a direct HTML compiler (no MJML), WCAG 2.2 AA accessibility, and Unlayer/Beefree JSON import.";

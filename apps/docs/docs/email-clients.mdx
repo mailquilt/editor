@@ -109,7 +109,7 @@ Gmail cuts off an email it counts as over 102 KB. It shows the start, then a "Vi
 
 The Gmail app on Android sometimes shows "View entire message" below an email that's already complete. That isn't clipping, and nothing is missing.
 
-The export emits compact HTML without extra indentation to stay small: the test email, with 10 Rows, is about 42 KB. What Gmail counts can be more than the HTML, such as what your sending service adds for tracking, so keep well under the limit. Check an email's size before you send it:
+The export emits compact HTML without extra indentation to stay small: the test email, with 10 Rows, is about 42 KB. What Gmail counts can be more than the HTML, such as what your sending service adds for tracking, so keep well under the limit. Check an email's size before you send it — or paste compiled HTML into the browser-local [HTML Email Checker](/tools/email-checker) — and read [Compiling Email HTML Directly Without MJML](/blog/direct-email-html-compiler-no-mjml) for how Mailquilt emits Outlook ghost tables, VML backgrounds, and compact HTML in one pass:
 
 ```js
 const bytes = new TextEncoder().encode(html).length;

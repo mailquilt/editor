@@ -1,4 +1,5 @@
 ---
+import { withBase } from "blume/components/islands/base-path.ts";
 // The frame of every page under pages/: Blume's header, the page, the footer.
 import PageLayout from "blume/components/layout/PageLayout.astro";
 import data from "blume:data";
@@ -102,6 +103,18 @@ const extraGraph =
   x={config.x}
 >
   <Fragment slot="head">
+    <link
+      href={withBase("/blog/rss.xml")}
+      rel="alternate"
+      title="Mailquilt Editor Engineering Blog (RSS)"
+      type="application/rss+xml"
+    />
+    <link
+      href={withBase("/changelog/rss.xml")}
+      rel="alternate"
+      title="Mailquilt Editor Changelog (RSS)"
+      type="application/rss+xml"
+    />
     <slot name="head" />
     {extraGraph && (
       <script is:inline set:html={extraGraph} type="application/ld+json" />
