@@ -257,13 +257,21 @@ const initConvertBench = () => {
   activeController = controller;
   const { signal } = controller;
 
+  const initialFormatAttr = dom.root.dataset.initialFormat ?? "auto";
+  const initialFormat: ConverterFormatChoice = isFormatChoice(initialFormatAttr)
+    ? initialFormatAttr
+    : "auto";
+  if (dom.formatSelect.value !== initialFormat && dom.textarea.value === "") {
+    dom.formatSelect.value = initialFormat;
+  }
+
   let activeTab: OutputTab = "preview";
   let previewWidth: "desktop" | "phone" = "desktop";
   let selectedFormat: ConverterFormatChoice = isFormatChoice(
     dom.formatSelect.value
   )
     ? dom.formatSelect.value
-    : "auto";
+    : initialFormat;
   let activeSampleKey: ImportFormat | null = null;
   let currentFileStem = "mailquilt-email";
   let detectedSummary = "";
@@ -754,7 +762,7 @@ const initConvertBench = () => {
         const sample = CONVERTER_SAMPLES[key];
         loadInputText(sample.source, {
           filename: sample.filename,
-          format: "auto",
+          format: key === initialFormat ? initialFormat : "auto",
           sampleKey: key,
         });
       },
@@ -840,8 +848,8 @@ const initConvertBench = () => {
       conversionSeq += 1;
       activeSampleKey = null;
       currentFileStem = "mailquilt-email";
-      selectedFormat = "auto";
-      dom.formatSelect.value = "auto";
+      selectedFormat = initialFormat;
+      dom.formatSelect.value = initialFormat;
       dom.textarea.value = "";
       showEmpty();
       dom.textarea.focus();

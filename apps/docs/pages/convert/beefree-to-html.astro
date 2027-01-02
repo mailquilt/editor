@@ -1,0 +1,269 @@
+---
+// Dedicated Beefree JSON to HTML converter (/convert/beefree-to-html).
+// Module mapping table and caveats verified against packages/importers/src/beefree.ts.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import ConvertWorkbench from "../../components/convert-workbench.astro";
+import SitePage from "../../components/site-page.astro";
+import { SITE_URL } from "../../site/project.ts";
+
+const mappings = [
+  {
+    notes:
+      "Reads container background-color, content background-color, color, font-family, computedStyle.linkColor, messageWidth, and page.description (preheader).",
+    source: "page.body, page.description",
+    target: "settings (width, colors, fontFamily, preheader)",
+  },
+  {
+    notes:
+      "Normalizes 12-column grid-columns weights, side padding, column borders, rowColStackOnMobile (stackOnPhone), and rowReverseColStackOnMobile (reverseOnPhone).",
+    source: "page.rows[], columns[], grid-columns",
+    target: "Row & Column (up to 4 Columns)",
+  },
+  {
+    notes:
+      "Maps heading/title modules (h1–h3) to Heading Blocks, and paragraph, text, and list modules to rich Text Blocks with inline formatting and Merge Tags.",
+    source: "modules: heading, title, paragraph, text, list",
+    target: "Heading Block, Text Block",
+  },
+  {
+    notes:
+      "Maps image src, alt, href, computedStyle.width, alignment, and side padding.",
+    source: "modules: image",
+    target: "Image Block",
+  },
+  {
+    notes:
+      "Maps label/text, href, background-color, color, border-radius, alignment, and padding.",
+    source: "modules: button",
+    target: "Button Block",
+  },
+  {
+    notes:
+      "Maps border-top thickness and color to Divider Block, and height to Spacer Block.",
+    source: "modules: divider, spacer",
+    target: "Divider Block, Spacer Block",
+  },
+  {
+    notes:
+      "Maps iconsList.icons to supported Social networks and menuItemsList.items to Menu links with color, font-size, and alignment.",
+    source: "modules: social, menu",
+    target: "Social Block, Menu Block",
+  },
+  {
+    notes:
+      "Preserves video URL (href/url), thumbnail (src/thumbnail), and title alt text.",
+    source: "modules: video",
+    target: "Video Block",
+  },
+  {
+    notes:
+      "Preserves descriptor.html inside a sanitized HTML Block (scripts stripped) with an import warning.",
+    source: "modules: html",
+    target: "HTML Block (sanitized)",
+  },
+] as const;
+
+const caveats = [
+  "Unrecognized Beefree module types (for example custom add-on modules) are skipped and reported as unknown-block warnings.",
+  "Unsupported social icon networks are dropped with a dropped-element warning so the remaining links still import cleanly.",
+  "Rows with more than 4 columns are clamped to Mailquilt's 4-column limit and reported with a lossy-layout warning.",
+  "Mailquilt compiles standard responsive HTML (not AMP HTML) directly via @mailquilt/renderer without a Beefree SDK server token or active-user meter.",
+] as const;
+
+const nodeSnippet = `import { importBeefree } from "@mailquilt/importers";
+import { renderEmail } from "@mailquilt/renderer";
+
+const { document, warnings } = importBeefree(beefreeJson, {
+  allowHtmlFallback: true,
+  defaultLanguage: "en",
+});
+
+const html = await renderEmail(document);`;
+
+const appSchema = {
+  "@id": `${SITE_URL}/convert/beefree-to-html#app`,
+  "@type": "WebApplication",
+  applicationCategory: "DeveloperApplication",
+  browserRequirements: "Chrome 111+, Firefox 121+, Safari 16.4+",
+  description:
+    "Browser-local Beefree JSON to HTML converter powered by @mailquilt/importers and @mailquilt/renderer. Outputs email-client HTML and editable Format v7 JSON.",
+  isAccessibleForFree: true,
+  name: "Mailquilt Beefree JSON to HTML Converter",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  operatingSystem: "Web",
+  publisher: { "@id": "https://mailquilt.com#organization" },
+  url: `${SITE_URL}/convert/beefree-to-html`,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/convert", label: "Convert" },
+    { href: "/convert/beefree-to-html", label: "Beefree JSON to HTML" },
+  ]}
+  description="Convert Beefree page.rows JSON templates to email HTML and editable Mailquilt Format v7 Blocks locally in your browser. No server token needed."
+  extraJsonLd={[appSchema]}
+  structuredDataType="WebPage"
+  title="Convert Beefree JSON to HTML Online — Mailquilt Editor"
+>
+  <header class="site-intro format-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Convert Beefree JSON to HTML</h1>
+      <p class="site-lead">
+        Paste or drop a Beefree template export (<code>page.rows</code>) to
+        compile email-client HTML and editable Format v7 JSON locally in your
+        browser. No Beefree server token, no uploads.
+      </p>
+    </div>
+  </header>
+
+  <ConvertWorkbench
+    cliExample="npx @mailquilt/editor-cli import beefree-template.json --from beefree -o email.json"
+    initialFormat="beefree"
+    placeholder='Paste Beefree template JSON ({"page": {"rows": [...]}}) or drop a .json file anywhere here.'
+  />
+
+  <section class="site-section">
+    <div class="site-wrap">
+      <h2 class="site-h2">Beefree JSON module mapping</h2>
+      <p class="site-lead">
+        Verified directly against <code>importBeefree()</code> in{" "}
+        <code>@mailquilt/importers</code>. Both short module names and{" "}
+        <code>mailup-bee-newsletter-modules-*</code> identifiers are supported.
+      </p>
+      <div class="site-scroll format-table-wrap" tabindex="0">
+        <table class="site-table">
+          <thead>
+            <tr>
+              <th scope="col">Beefree JSON field</th>
+              <th scope="col">Mailquilt target</th>
+              <th scope="col">Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            {mappings.map((row) => (
+              <tr>
+                <td>
+                  <code>{row.source}</code>
+                </td>
+                <td>{row.target}</td>
+                <td>{row.notes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <div>
+        <h2 class="site-h2">Migrate Beefree templates in Node 22+ or CI</h2>
+        <p>
+          Run <code>importBeefree()</code> in Node 22+ to convert saved
+          templates in bulk, or use{" "}
+          <code>@mailquilt/editor-cli import --from beefree</code> in migration
+          scripts.
+        </p>
+        <h3 class="site-h3 format-caveats-head">Known Beefree caveats</h3>
+        <ul class="site-list format-caveats">
+          {caveats.map((item) => (
+            <li class="site-small">{item}</li>
+          ))}
+        </ul>
+        <p class="site-small format-ref-links">
+          <a class="site-link" href={withBase("/compare/beefree")}>
+            Compare Mailquilt with Beefree SDK
+          </a>
+          <a class="site-link" href={withBase("/tools/email-checker")}>
+            Check compiled HTML
+          </a>
+          <a class="site-link" href={withBase("/tools")}>
+            All browser tools
+          </a>
+          <a class="site-link" href={withBase("/docs/importers")}>
+            Importers reference
+          </a>
+        </p>
+      </div>
+
+      <div class="format-code-col">
+        <div class="site-card">
+          <div class="site-card-head">
+            <span>importBeefree()</span>
+            <span>Node 22+ · ESM</span>
+          </div>
+          <pre
+            class="site-code format-snippet-pre"
+            tabindex="0"
+          ><code>{nodeSnippet}</code></pre>
+        </div>
+
+        <div class="site-command">
+          <code tabindex="0">
+            npx @mailquilt/editor-cli import beefree-template.json --from
+            beefree -o email.json
+          </code>
+          <button
+            data-copy="npx @mailquilt/editor-cli import beefree-template.json --from beefree -o email.json"
+            data-copy-label="Copy"
+            type="button"
+          >
+            Copy
+          </button>
+          <span class="site-visually-hidden" role="status"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</SitePage>
+
+<style>
+  .site-intro.format-intro {
+    padding-block: 2.5rem 2rem;
+  }
+
+  @media (min-width: 60rem) {
+    .site-intro.format-intro {
+      padding-block: 3.25rem 2.25rem;
+    }
+  }
+
+  .format-table-wrap {
+    margin-top: 2.25rem;
+  }
+
+  .format-caveats-head {
+    margin-top: 2rem;
+  }
+
+  .format-caveats {
+    margin-top: 0.75rem;
+  }
+
+  .format-code-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .format-snippet-pre {
+    margin: 0;
+    padding: 1.125rem 1.25rem;
+  }
+
+  .format-ref-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.5rem;
+  }
+</style>

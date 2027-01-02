@@ -1,0 +1,201 @@
+---
+// Free Browser Email Tools Hub (/tools).
+// Clean Mailquilt grid page linking every browser-local email tool with
+// CollectionPage + ItemList JSON-LD and zero server uploads.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import SitePage from "../../components/site-page.astro";
+import { SITE_URL } from "../../site/project.ts";
+
+const tools = [
+  {
+    description:
+      "Measure exact UTF-8 HTML bytes against Gmail's 102 KB clip limit, preview Light/Darken/Invert dark mode at 600px and 375px, and run WCAG AA and Outlook checks.",
+    href: "/tools/email-checker",
+    linkLabel: "Open Email Checker",
+    title: "Email Checker",
+  },
+  {
+    description:
+      "Generate a clean multipart/alternative plain-text email part from raw HTML. Strips scripts, preserves Merge Tags, and lets you include or omit link URLs.",
+    href: "/tools/html-to-text",
+    linkLabel: "Open HTML to Plain Text",
+    title: "HTML to Plain Text",
+  },
+  {
+    description:
+      "Auto-detect and convert Unlayer JSON, Beefree JSON, MJML, or raw HTML into email-client HTML and editable Mailquilt Format v7 JSON.",
+    href: "/convert",
+    linkLabel: "Open Email Converter",
+    title: "Email Converter",
+  },
+  {
+    description:
+      "Convert MJML sections, columns, buttons, tables, and mj-head defaults into email HTML and Format v7 JSON without running an MJML server.",
+    href: "/convert/mjml-to-html",
+    linkLabel: "Convert MJML to HTML",
+    title: "MJML to HTML",
+  },
+  {
+    description:
+      "Convert Unlayer body.rows JSON designs into responsive email HTML and editable Format v7 Blocks with plain-English warnings for custom widgets.",
+    href: "/convert/unlayer-to-html",
+    linkLabel: "Convert Unlayer JSON",
+    title: "Unlayer JSON to HTML",
+  },
+  {
+    description:
+      "Convert Beefree page.rows JSON templates into email HTML and editable Format v7 Blocks locally with no Beefree server token or API call.",
+    href: "/convert/beefree-to-html",
+    linkLabel: "Convert Beefree JSON",
+    title: "Beefree JSON to HTML",
+  },
+] as const;
+
+const itemListSchema = {
+  "@id": `${SITE_URL}/tools#list`,
+  "@type": "ItemList",
+  itemListElement: tools.map((tool, index) => ({
+    "@type": "ListItem",
+    description: tool.description,
+    name: tool.title,
+    position: index + 1,
+    url: `${SITE_URL}${tool.href}`,
+  })),
+  name: "Free Browser Email Tools",
+  numberOfItems: tools.length,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/tools", label: "Tools" },
+  ]}
+  description="Browser-local tools for email teams: check Gmail 102 KB clipping and dark mode, convert HTML to plain text, or import MJML, Unlayer and Beefree."
+  extraJsonLd={[itemListSchema]}
+  structuredDataType="CollectionPage"
+  title="Free Browser Email Tools — Mailquilt Editor"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Free browser email tools</h1>
+      <p class="site-lead">
+        Check Gmail 102 KB clipping, preview dark mode, generate plain-text
+        parts, and convert Unlayer, Beefree, or MJML templates. Everything runs
+        locally in this browser tab — nothing is uploaded.
+      </p>
+    </div>
+  </header>
+
+  <section class="site-section tools-hub-section">
+    <div class="site-columns tools-hub-grid">
+      {tools.map((tool) => (
+        <div>
+          <h2 class="site-h3">{tool.title}</h2>
+          <p class="site-small">{tool.description}</p>
+          <a class="site-link" href={withBase(tool.href)}>
+            {tool.linkLabel}
+          </a>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="site-section" data-tools-hub>
+    <div class="site-wrap site-split">
+      <h2 class="site-h2">Run the same tools in CI</h2>
+      <div class="site-measure">
+        <p>
+          Every page here calls the same MIT packages you install in Node 22+:{" "}
+          <code>@mailquilt/renderer</code>, <code>@mailquilt/importers</code>,
+          and <code>@mailquilt/editor-cli</code>. Gate email pull requests or
+          batch-convert legacy template folders from your terminal.
+        </p>
+        <div class="site-command tools-cli-cmd">
+          <code tabindex="0">
+            npx @mailquilt/editor-cli check email.json --compatibility
+          </code>
+          <button
+            data-copy="npx @mailquilt/editor-cli check email.json --compatibility"
+            data-copy-label="Copy"
+            type="button"
+          >
+            Copy
+          </button>
+          <span class="site-visually-hidden" role="status"></span>
+        </div>
+        <p class="site-small tools-ref-links">
+          <a class="site-link" href={withBase("/docs/cli")}>
+            Editor CLI reference
+          </a>
+          <a class="site-link" href={withBase("/playground")}>
+            Try the Playground
+          </a>
+          <a class="site-link" href={withBase("/templates")}>
+            Browse 24 MIT Starter emails
+          </a>
+        </p>
+      </div>
+    </div>
+  </section>
+</SitePage>
+
+<script>
+  import { wireCopyButton } from "../../site/copy-button.ts";
+
+  let activeController: AbortController | null = null;
+  let activeRoot: HTMLElement | null = null;
+
+  const initCopy = () => {
+    const root = document.querySelector<HTMLElement>("[data-tools-hub]");
+    if (!root || root.dataset.toolsHubReady === "true") {
+      return;
+    }
+    root.dataset.toolsHubReady = "true";
+    activeRoot = root;
+
+    activeController?.abort();
+    const controller = new AbortController();
+    activeController = controller;
+
+    for (const btn of root.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
+      wireCopyButton(btn, () => btn.dataset.copy ?? "", controller.signal);
+    }
+  };
+
+  document.addEventListener("astro:before-swap", () => {
+    activeController?.abort();
+    activeController = null;
+    if (activeRoot) {
+      delete activeRoot.dataset.toolsHubReady;
+      activeRoot = null;
+    }
+  });
+  document.addEventListener("astro:page-load", initCopy);
+  if (document.readyState !== "loading") {
+    initCopy();
+  }
+</script>
+
+<style>
+  .site-section.tools-hub-section {
+    padding-top: 0;
+  }
+
+  .tools-hub-grid {
+    margin-top: 0;
+    border-top: 0;
+  }
+
+  .tools-cli-cmd {
+    margin-top: 1.25rem;
+  }
+
+  .tools-ref-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.25rem;
+  }
+</style>
