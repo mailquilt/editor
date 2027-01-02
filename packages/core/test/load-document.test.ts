@@ -1013,16 +1013,37 @@ describe(loadRow, () => {
     const [badWidths] = readFixture("version-7").rows;
     badWidths.columns = [{ blocks: [], id: "only", props: {}, width: 50 }];
 
+    const [badTableRow] = readFixture("version-7").rows;
+    badTableRow.columns = [
+      {
+        blocks: [
+          {
+            id: "tbl-1",
+            props: { rows: [[{ text: 123 }]] },
+            type: "table",
+          },
+        ],
+        id: "col-tbl",
+        props: {},
+        width: 100,
+      },
+    ];
+    const badTableResult = loadRow(badTableRow);
+
     expect({
       badPropCode: badPropResult.ok ? undefined : badPropResult.code,
       badPropMentionsRows0: badPropResult.ok
         ? undefined
         : badPropResult.reason.includes("rows.0"),
+      badTablePreservesNestedRows: badTableResult.ok
+        ? undefined
+        : badTableResult.reason.includes("props.rows.0"),
       badWidths: loadRow(badWidths),
       duplicateId: loadRow(duplicateId),
     }).toMatchObject({
       badPropCode: "invalid-schema",
       badPropMentionsRows0: false,
+      badTablePreservesNestedRows: true,
       badWidths: { code: "invalid-column-widths", ok: false },
       duplicateId: { code: "duplicate-id", ok: false },
     });

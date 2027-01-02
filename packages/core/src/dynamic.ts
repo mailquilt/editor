@@ -440,11 +440,45 @@ export const stripSyncedRowReferences = (
   return next;
 };
 
+const collectRowIds = (row: Row, target: Set<string>): void => {
+  target.add(row.id);
+  for (const column of row.columns) {
+    target.add(column.id);
+    for (const block of column.blocks) {
+      target.add(block.id);
+    }
+  }
+};
+
+const cloneRowColumnsPreservingUniqueIds = (
+  sourceRow: Row,
+  reservedIds: Set<string>
+): Row["columns"] =>
+  sourceRow.columns.map((column) => {
+    const columnId = reservedIds.has(column.id) ? createId() : column.id;
+    reservedIds.add(columnId);
+    return {
+      blocks: column.blocks.map((block) => {
+        const blockId = reservedIds.has(block.id) ? createId() : block.id;
+        reservedIds.add(blockId);
+        return {
+          id: blockId,
+          props: structuredClone(block.props),
+          type: block.type,
+        } as Block;
+      }),
+      id: columnId,
+      props: structuredClone(column.props),
+      width: column.width,
+    };
+  });
+
 /**
  * Pure helper for hosts propagating a Synced Row change across other emails in storage.
  * Replaces every Row matching `syncedRowId` with a fresh-ID clone of `sourceRow`.
  * Pass `{ preserveRowId }` to keep `sourceRow`'s column and block IDs intact on
- * the row being actively edited so editor selection and focus stay attached.
+ * the row being actively edited so editor selection and focus stay attached
+ * (regenerating any ID that collides with another row in `document`).
  */
 export const applySyncedRowUpdate = (
   document: BlocksDocument,
@@ -453,13 +487,21 @@ export const applySyncedRowUpdate = (
   options?: { readonly preserveRowId?: string | undefined }
 ): BlocksDocument => {
   const next = structuredClone(document);
+  const reservedIds = new Set<string>();
+  for (const row of next.rows) {
+    if (row.props.syncedRowId === syncedRowId) {
+      reservedIds.add(row.id);
+    } else {
+      collectRowIds(row, reservedIds);
+    }
+  }
   next.rows = next.rows.map((row) => {
     if (row.props.syncedRowId !== syncedRowId) {
       return row;
     }
     const columns =
       options?.preserveRowId !== undefined && row.id === options.preserveRowId
-        ? structuredClone(sourceRow.columns)
+        ? cloneRowColumnsPreservingUniqueIds(sourceRow, reservedIds)
         : cloneRowColumnsWithFreshIds(sourceRow);
     return {
       columns,

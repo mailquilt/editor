@@ -624,7 +624,10 @@ export const loadRow = (
     return {
       code: loaded.code,
       ok: false,
-      reason: loaded.reason.replaceAll("rows.0", "row"),
+      reason: loaded.reason.replaceAll(
+        /(?:^|(?<=; ))rows\.0(?=[.:]|$)/gu,
+        "row"
+      ),
     };
   }
   return {

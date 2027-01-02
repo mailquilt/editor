@@ -417,6 +417,68 @@ describe("Format v6 — Synced Rows", () => {
     });
   });
 
+  it("regenerates colliding column or block IDs when preserveRowId is passed across documents", () => {
+    const base = createEmail();
+    const targetDoc = structuredClone(base);
+    const unsyncedRow = targetDoc.rows[0] as Row;
+    const sharedColId = unsyncedRow.columns[0]?.id as string;
+    const sharedBlockId = unsyncedRow.columns[0]?.blocks[0]?.id as string;
+    const syncedRow: Row = {
+      columns: [
+        {
+          blocks: [
+            { id: "old-b", props: { content: paragraph("Old") }, type: "text" },
+          ],
+          id: "old-c",
+          props: {},
+          width: 100,
+        },
+      ],
+      id: "synced-row-1",
+      props: { syncedRowId: "brand-banner" },
+    };
+    targetDoc.rows.push(syncedRow);
+
+    const externalSource: Row = {
+      columns: [
+        {
+          blocks: [
+            {
+              id: sharedBlockId,
+              props: { content: paragraph("New") },
+              type: "text",
+            },
+          ],
+          id: sharedColId,
+          props: {},
+          width: 100,
+        },
+      ],
+      id: "external-row",
+      props: { syncedRowId: "brand-banner" },
+    };
+
+    const updated = applySyncedRowUpdate(
+      targetDoc,
+      "brand-banner",
+      externalSource,
+      { preserveRowId: "synced-row-1" }
+    );
+    const loaded = loadDocument(updated);
+    const updatedSynced = updated.rows.find((row) => row.id === "synced-row-1");
+
+    expect({
+      blockIdRegenerated:
+        updatedSynced?.columns[0]?.blocks[0]?.id !== sharedBlockId,
+      colIdRegenerated: updatedSynced?.columns[0]?.id !== sharedColId,
+      ok: loaded.ok,
+    }).toStrictEqual({
+      blockIdRegenerated: true,
+      colIdRegenerated: true,
+      ok: true,
+    });
+  });
+
   it("strips synced identity from a single Row and all Rows in a document while keeping locks", () => {
     const editor = createEditor({ document: createEmail() });
     const row1Id = editor.getDocument().rows[0]?.id as string;
