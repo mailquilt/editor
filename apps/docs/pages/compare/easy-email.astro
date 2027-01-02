@@ -4,7 +4,7 @@
 // before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -61,11 +61,26 @@ const theirs = [
   "You want paid support from the team behind the editor.",
 ];
 
+const differences = [
+  {
+    text: "Easy Email's open-source README explicitly limits support to React 18 and Chrome, reserving React 19 and cross-browser support for Easy Email Pro ($99+/mo). Mailquilt Editor runs natively in React 19, Vue, Angular, Svelte, and plain HTML, with CI browser tests passing in Chromium, Firefox, and WebKit (Safari).",
+    title: "React 19 and Safari/Firefox under MIT",
+  },
+  {
+    text: "Easy Email converts its JSON through MJML, whereas Mailquilt Editor compiles Format v7 JSON directly to table-and-MSO email HTML with zero MJML dependency. You can migrate existing MJML templates directly via importMjml() in @mailquilt/importers or in /convert.",
+    title: "Direct HTML compiler vs. MJML pipeline",
+  },
+  {
+    text: "Easy Email Pro bundles AMP blocks, an Unsplash picker, and a hosted File Manager for teams that want commercial add-ons. Mailquilt keeps every feature—1-file Custom Blocks, pluggable Media Library hooks, Check Studio, and 8 UI locales—free and open under MIT.",
+    title: "Open MIT feature set vs. Pro paywall",
+  },
+];
+
 const ours = [
-  "Your app uses React 19, or isn't a React app at all.",
-  "People will use the editor in Firefox or Safari as well as Chrome.",
-  REASONS.saved,
-  REASONS.keyboard,
+  "Your app uses React 19, Vue, Angular, Svelte, or plain HTML rather than React 18 alone.",
+  "Your customers edit emails in Safari or Firefox as well as Chrome.",
+  "You want a direct email HTML compiler (no MJML) and zero MIT-vs-Pro feature paywall.",
+  "You want to migrate existing MJML exports with importMjml() and verify emails in Check Studio.",
 ];
 
 const sources = [
@@ -84,8 +99,8 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/easy-email", label: "Easy Email" },
   ]}
-  description="Mailquilt Editor vs Easy Email: pure MIT vs Pro paywall, React 19 and cross-browser support, direct email HTML compiler vs MJML, and when Easy Email is the better choice."
-  title="Easy Email alternative for React 19: Mailquilt Editor vs Easy Email"
+  description="Compare Mailquilt Editor and Easy Email: MIT vs Pro paywall, React 19, Safari/Firefox support, direct HTML compiler vs MJML, and when Easy Email fits."
+  title="Easy Email alternative for React 19: Mailquilt vs Easy Email"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -102,6 +117,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     migrationNote="Moving MJML templates out of Easy Email? @mailquilt/importers includes importMjml() to bring them into Mailquilt Format v7."
     ours={ours}
     rows={rows}

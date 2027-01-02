@@ -7,6 +7,7 @@
 import { withBase } from "blume/components/islands/base-path.ts";
 
 import SitePage from "../components/site-page.astro";
+import { SITE_URL } from "../site/project.ts";
 
 const sampleList = [
   { key: "unlayer", label: "Unlayer" },
@@ -14,6 +15,44 @@ const sampleList = [
   { key: "mjml", label: "MJML" },
   { key: "html", label: "HTML" },
 ] as const;
+
+const formatGuides = [
+  {
+    text: "Reads Unlayer body rows, column widths, text, headings, images, buttons, dividers, social links, HTML blocks, and background styles into Format v7 Blocks.",
+    title: "Unlayer JSON",
+  },
+  {
+    text: "Maps Beefree page rows, multi-column layouts, modules, and typography settings to editable Mailquilt Blocks without a Beefree server token.",
+    title: "Beefree JSON",
+  },
+  {
+    text: "Parses mj-section, mj-column, mj-text, mj-button, mj-image, mj-divider, mj-social, and mj-head attributes into strict JSON compiled by our direct HTML renderer.",
+    title: "MJML",
+  },
+  {
+    text: "Converts table-based HTML emails into structured Rows, Columns, and Blocks—or preserves custom raw markup when you use Full HTML mode.",
+    title: "Raw HTML",
+  },
+];
+
+const convertAppSchema = {
+  "@id": `${SITE_URL}/convert#app`,
+  "@type": "WebApplication",
+  applicationCategory: "DeveloperApplication",
+  browserRequirements: "Chrome 111+, Firefox 121+, Safari 16.4+",
+  description:
+    "Browser-local converter that turns Unlayer JSON, Beefree JSON, MJML, or HTML into email-client HTML and editable Mailquilt Format v7 JSON.",
+  isAccessibleForFree: true,
+  name: "Mailquilt Email Converter",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  operatingSystem: "Web",
+  publisher: { "@id": "https://mailquilt.com#organization" },
+  url: `${SITE_URL}/convert`,
+};
 ---
 
 <SitePage
@@ -21,13 +60,14 @@ const sampleList = [
     { href: "/", label: "Home" },
     { href: "/convert", label: "Convert" },
   ]}
-  description="Convert Unlayer JSON, Beefree JSON, MJML or HTML into email-client HTML and editable Mailquilt Editor JSON locally in your browser. Nothing is uploaded."
-  structuredDataType="WebApplication"
+  description="Convert Unlayer JSON, Beefree JSON, MJML or HTML into email HTML and editable Mailquilt Format v7 JSON locally in your browser. Nothing is uploaded."
+  extraJsonLd={[convertAppSchema]}
+  structuredDataType="WebPage"
   title="Convert Unlayer, Beefree & MJML to HTML — Mailquilt Editor"
 >
   <header class="site-intro convert-intro">
     <div class="site-wrap">
-      <h1 class="site-h1">Convert an email</h1>
+      <h1 class="site-h1">Convert Unlayer, Beefree, MJML or HTML emails</h1>
       <p class="site-lead">
         Paste or drop Unlayer JSON, Beefree JSON, MJML or HTML to test migration
         before installing a package. Everything runs locally in this browser;
@@ -343,6 +383,25 @@ const sampleList = [
   </section>
 
   <section class="site-section">
+    <div class="site-wrap">
+      <h2 class="site-h2">What converts cleanly</h2>
+      <p class="site-lead">
+        Every conversion runs inside this browser tab with zero server uploads.
+        Unsupported vendor-only widgets are reported as plain-English warnings
+        instead of silently disappearing.
+      </p>
+    </div>
+    <div class="site-columns convert-formats">
+      {formatGuides.map(({ text, title }) => (
+        <div>
+          <h3 class="site-h3">{title}</h3>
+          <p class="site-small">{text}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="site-section">
     <div class="site-wrap site-split">
       <h2 class="site-h2">Run it in your own code</h2>
       <div class="site-measure">
@@ -389,6 +448,24 @@ const sampleList = [
 <style>
   .site-section.convert-section {
     padding: 0;
+  }
+
+  @media (min-width: 60rem) {
+    .convert-formats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .convert-formats > :nth-child(3n + 1) {
+      border-inline-start: 1px solid var(--blume-border);
+    }
+
+    .convert-formats > :nth-child(2n + 1) {
+      border-inline-start: 0;
+    }
+
+    .convert-formats > :nth-child(n + 3) {
+      border-top: 1px solid var(--blume-border);
+    }
   }
 
   /* ---------- Compact intro so the workbench sits high above the fold ---------- */

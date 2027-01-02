@@ -3,8 +3,12 @@
 // own site or repository on COMPARED, in site/project.ts. Check them again before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { editorSize } from "../../site/editor-size.ts";
+import { kilobytes } from "../../site/measure.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
+
+const size = editorSize();
 
 const rows: CompareRow[] = [
   {
@@ -66,11 +70,26 @@ const theirs = [
   "You prefer an imperative init() SDK over a custom HTML Web Component element.",
 ];
 
+const differences = [
+  {
+    text: `Templatical compiles its JSON through MJML via @templatical/renderer and supports Liquid-based custom blocks. Mailquilt Editor compiles Format v7 JSON directly to table-and-MSO email HTML with zero MJML dependency (+${kilobytes(size.renderer)} gz lazy chunk in the CDN build) and defines Custom Blocks in one typed TypeScript file via defineCustomBlock().`,
+    title: "Direct HTML compiler vs. MJML + Liquid pipeline",
+  },
+  {
+    text: "Templatical mounts via an imperative init() SDK (built on Vue 3 and TipTap inside Shadow DOM). Mailquilt Editor registers standard HTML Web Components (<mailquilt-editor> and <mailquilt-shell>) that bind declaratively in React 19, Vue, Angular, Svelte, or plain HTML—plus a pinned CDN build with no bundler.",
+    title: "Declarative Web Component + CDN vs. imperative init()",
+  },
+  {
+    text: "Templatical offers broader dedicated vendor importers (including Stripo, Topol, Chamaileon, and Easy Email Pro). Mailquilt focuses its importers on Unlayer, Beefree, MJML, and HTML, and ships 24 MIT Starter emails, 20 Saved Rows, Simple (/) preset, Full HTML mode, and documented WCAG 2.2 AA + 320 px Reflow testing.",
+    title: "Broader vendor importers vs. Starter library & presets",
+  },
+];
+
 const ours = [
-  "You want a standard Web Component (<mailquilt-editor>) with a built-in direct email HTML compiler (no MJML runtime dependency) and a pinned CDN build for non-npm apps.",
-  "You want 24 MIT Starter emails, 20 Saved Rows, Full HTML mode, the Simple preset, and an all-in-one CLI (render, check, import, live dev) with zero extra peer installs.",
-  REASONS.keyboard,
-  REASONS.importers,
+  "You want declarative HTML Web Components (<mailquilt-editor>, <mailquilt-shell>) and a pinned CDN build instead of an imperative init() mount.",
+  "You want a direct email HTML compiler with zero MJML runtime dependency in both browsers and Node 22+.",
+  "You want 24 MIT Starter emails, 20 Saved Rows, Simple (/) preset, Full HTML mode, and an all-in-one Editor CLI included.",
+  "You need documented WCAG 2.2 AA + 320 px phone Reflow compliance tested across Chromium, Firefox, and WebKit.",
 ];
 
 const sources = [
@@ -89,7 +108,7 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/templatical", label: "Templatical" },
   ]}
-  description="Mailquilt Editor vs Templatical side by side: direct email HTML compiler vs MJML, WCAG 2.2 AA accessibility, starter templates, CDN build, and when to choose each."
+  description="Compare Mailquilt Editor and Templatical: direct HTML compiler vs MJML, Web Component vs Vue init(), 24 MIT Starter emails, WCAG 2.2 AA, and tradeoffs."
   title="Mailquilt Editor vs Templatical: MIT email editors compared"
 >
   <header class="site-intro">
@@ -108,6 +127,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     ours={ours}
     rows={rows}
     slug="templatical"

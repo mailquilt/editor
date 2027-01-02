@@ -3,7 +3,7 @@
 // own site or docs on COMPARED, in site/project.ts. Check them again before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -60,12 +60,26 @@ const theirs = [
   "Your team prefers Stripo's HTML/CSS template storage over a typed JSON document format.",
 ];
 
+const differences = [
+  {
+    text: "Stripo Plugin's free tier caps at 100 unique emails/month with Stripo branding, then scales through Startup ($100/mo for 400 emails) and Business ($550/mo for 15,000 emails) with overages. Mailquilt Editor has zero per-email counters, zero watermarks, and no token exchange with a vendor API.",
+    title: "Zero per-email metering or watermarks",
+  },
+  {
+    text: "Stripo saves an HTML + CSS template pair (with optional AMP HTML). Mailquilt Editor saves a strict Format v7 JSON document validated by a published JSON Schema, so your backend can inspect, diff, translate, and re-compile emails in Node 22+ without fragile HTML parsing.",
+    title: "Schema-validated JSON vs. HTML/CSS pairs",
+  },
+  {
+    text: "Stripo ships interactive AMP modules and managed onboarding on paid plans, which Mailquilt does not replicate. If you only need reliable cross-client HTML emails, export existing Stripo HTML and run importHtml() or /convert to bring templates into editable Format v7 Blocks.",
+    title: "AMP modules tradeoff and HTML import",
+  },
+];
+
 const ours = [
-  REASONS.noFee,
-  "You want zero per-email metering, zero branding watermarks, and no server token exchange.",
-  REASONS.saved,
-  REASONS.keyboard,
-  REASONS.fewBlocks,
+  "You want zero per-email metering, zero branding watermarks, and no Stripo Plugin ID or Secret Key server handshake.",
+  "You prefer storing a strict, schema-validated JSON document compiled on demand by @mailquilt/renderer over raw HTML/CSS pairs.",
+  "You want to self-host the editor from npm or CDN on day one under MIT rather than upgrading to a paid plan for static file hosting.",
+  "You need verified WCAG 2.2 AA keyboard parity and 320 px phone Reflow built into the editor chrome.",
 ];
 
 const sources = [
@@ -81,8 +95,8 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/stripo", label: "Stripo Plugin" },
   ]}
-  description="Mailquilt Editor vs Stripo Plugin side by side: MIT vs per-email metering, no server token exchange, schema-validated JSON, WCAG 2.2 AA, and when Stripo is the better choice."
-  title="Stripo Plugin open-source alternative: Mailquilt Editor vs Stripo"
+  description="Compare Mailquilt Editor and Stripo Plugin: MIT vs per-email metering, no server token exchange, Format v7 JSON, WCAG 2.2 AA, and when Stripo fits."
+  title="Stripo Plugin open-source alternative: Mailquilt vs Stripo"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -99,6 +113,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     migrationNote="Already have exported HTML emails from Stripo? @mailquilt/importers includes importHtml() to convert HTML templates into editable Mailquilt Format v7 Blocks."
     ours={ours}
     rows={rows}

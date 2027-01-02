@@ -91,7 +91,7 @@ const templateListSchema = {
     { href: "/", label: "Home" },
     { href: "/templates", label: "Templates" },
   ]}
-  description={`Browse ${starters.length} MIT Starter emails and ${rows.length} Saved Rows from @mailquilt/templates, preview desktop and phone layouts, and download JSON or HTML.`}
+  description={`Browse ${starters.length} MIT Starter emails and ${rows.length} Saved Rows from @mailquilt/templates. Preview desktop and phone layouts and download JSON or HTML.`}
   extraJsonLd={[templateListSchema]}
   structuredDataType="CollectionPage"
   title={`${starters.length} MIT email templates & Saved Rows — Mailquilt Editor`}
@@ -99,7 +99,9 @@ const templateListSchema = {
   <header class="site-intro bench-intro">
     <div class="site-wrap bench-intro-grid">
       <div>
-        <h1 class="site-h1">Templates</h1>
+        <h1 class="site-h1">
+          {starters.length} MIT Starter emails &amp; Saved Rows
+        </h1>
         <p class="site-lead">
           {starters.length} Starter emails and {rows.length} Saved Rows in{" "}
           <code>@mailquilt/templates</code>. MIT-licensed, zero runtime
@@ -401,7 +403,7 @@ const templateListSchema = {
                   class="site-link"
                   data-desk-error-link
                   href={first.previewUrl}
-                  rel="noopener noreferrer"
+                  rel="nofollow noopener noreferrer"
                   target="_blank"
                 >
                   Open the rendered HTML directly
@@ -479,6 +481,7 @@ const templateListSchema = {
                     data-desk-json
                     download={`${first.slug}.json`}
                     href={first.jsonUrl}
+                    rel="nofollow"
                   >
                     Download the JSON
                   </a>
@@ -487,6 +490,7 @@ const templateListSchema = {
                     data-desk-html
                     download={`${first.slug}.html`}
                     href={first.htmlUrl}
+                    rel="nofollow"
                   >
                     Download the HTML
                   </a>
@@ -494,7 +498,7 @@ const templateListSchema = {
                     class="site-link site-small"
                     data-desk-open-html
                     href={first.previewUrl}
-                    rel="noopener noreferrer"
+                    rel="nofollow noopener noreferrer"
                     target="_blank"
                   >
                     Open standalone HTML
@@ -517,7 +521,7 @@ const templateListSchema = {
           {allBenchItems.map((item) => (
             <li>
               <strong>{item.name}</strong> ({item.categoryLabel}, {item.size}) —{" "}
-              <a class="site-link" href={item.previewUrl}>
+              <a class="site-link" href={item.previewUrl} rel="nofollow">
                 Preview HTML
               </a>
               ,{" "}
@@ -525,6 +529,7 @@ const templateListSchema = {
                 class="site-link"
                 download={`${item.slug}.json`}
                 href={item.jsonUrl}
+                rel="nofollow"
               >
                 JSON
               </a>

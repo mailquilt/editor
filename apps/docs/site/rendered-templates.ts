@@ -118,7 +118,12 @@ const renderBundle = async ({
   const json = `${JSON.stringify(normalized, null, 2)}\n`;
   const html = await renderEmail(normalized);
   const tags = [...new Set(html.match(new RegExp(MERGE_TAG.source, "gu")))];
-  const preview = fillMergeTags(html, TEMPLATE_SAMPLES);
+  // Preview HTML is loaded inside /templates iframes only (never downloaded as
+  // email source), so mark it noindex/nofollow in addition to _headers.
+  const preview = fillMergeTags(html, TEMPLATE_SAMPLES).replace(
+    "<head>",
+    '<head><meta name="robots" content="noindex, nofollow">'
+  );
 
   return {
     html,

@@ -12,6 +12,8 @@ import CompareTable from "./compare-table.astro";
 interface Props {
   /** The day each line about the other editor was read from its own pages. */
   checked: string;
+  /** Competitor-specific technical and migration contrasts rendered below the table. */
+  differences?: { text: string; title: string }[];
   /** Optional migration hint linking to /docs/importers. */
   migrationNote?: string;
   /** Reasons to choose Mailquilt instead. */
@@ -49,8 +51,17 @@ const ALL_COMPARISONS = [
   },
 ];
 
-const { checked, migrationNote, ours, rows, slug, sources, theirs, them } =
-  Astro.props;
+const {
+  checked,
+  differences = [],
+  migrationNote,
+  ours,
+  rows,
+  slug,
+  sources,
+  theirs,
+  them,
+} = Astro.props;
 const others = ALL_COMPARISONS.filter((entry) => entry.slug !== slug);
 ---
 
@@ -107,6 +118,22 @@ const others = ALL_COMPARISONS.filter((entry) => entry.slug !== slug);
     </p>
   </div>
 </CompareTable>
+
+{differences.length > 0 && (
+  <section class="site-section">
+    <div class="site-wrap">
+      <h2 class="site-h2">Where Mailquilt Editor and {them} differ</h2>
+    </div>
+    <div class="site-columns">
+      {differences.map(({ text, title }) => (
+        <div>
+          <h3 class="site-h3">{title}</h3>
+          <p class="site-small">{text}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+)}
 
 <section class="site-section">
   <div class="site-wrap site-split">

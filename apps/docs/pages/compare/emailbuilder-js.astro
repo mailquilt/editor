@@ -3,7 +3,7 @@
 // from its own site or repository on COMPARED, in site/project.ts. Check them again before changing it.
 import SitePage from "../../components/site-page.astro";
 import Versus from "../../components/versus.astro";
-import { COMPARED, REASONS } from "../../site/project.ts";
+import { COMPARED } from "../../site/project.ts";
 import type { CompareRow } from "../../site/project.ts";
 
 const rows: CompareRow[] = [
@@ -54,11 +54,26 @@ const theirs = [
   "You only need a small, static transactional block renderer with no drag-and-drop canvas.",
 ];
 
+const differences = [
+  {
+    text: "EmailBuilder.js publishes its static renderer (@usewaypoint/email-builder) on npm, while the visual editor is a Vite + Material UI example app that you fork and maintain yourself. Mailquilt Editor ships the entire editor (<mailquilt-editor> and <mailquilt-shell>) as versioned npm packages and a pinned CDN build.",
+    title: "Versioned npm package vs. forked example app",
+  },
+  {
+    text: "Forking EmailBuilder.js leaves drag-and-drop palettes, rich-text formatting, undo/redo history, image upload hooks, and inbox proofing to your team. Mailquilt includes a Command/Operation undo stack, ProseMirror rich text with Merge Tag pickers, Check Studio previews, and WCAG 2.2 AA keyboard support on day one.",
+    title: "Built-in Studio UX vs. DIY editor wiring",
+  },
+  {
+    text: "EmailBuilder.js is tied to React 16–18 and Material UI, which conflicts with React 19 or non-MUI design systems. Mailquilt isolates its own styles inside Shadow DOM and exposes CSS custom property theme tokens (--mq-*) for React 19, Vue, Angular, Svelte, or plain HTML.",
+    title: "Framework independence beyond React 18 + MUI",
+  },
+];
+
 const ours = [
-  "You want an installable npm package (or CDN build) instead of forking and maintaining an example app.",
-  "Your app uses React 19, Vue, Svelte, Angular, or plain HTML, or you want built-in drag-and-drop, rich-text formatting, undo/redo, Check Studio, and image uploads.",
-  REASONS.importers,
-  REASONS.keyboard,
+  "You want an installable, semver-versioned npm package (or CDN script) instead of forking and maintaining a React/MUI example app.",
+  "Your app runs React 19, Vue, Svelte, Angular, or plain HTML—or does not use Material UI.",
+  "You want built-in drag-and-drop, rich-text formatting, undo/redo, Check Studio proofing, and image upload hooks ready out of the box.",
+  "You want built-in Unlayer, Beefree, MJML, and HTML importers alongside verified WCAG 2.2 AA accessibility.",
 ];
 
 const sources = [
@@ -83,8 +98,8 @@ const sources = [
     { href: "/compare", label: "Compare" },
     { href: "/compare/emailbuilder-js", label: "EmailBuilder.js" },
   ]}
-  description="Mailquilt Editor vs EmailBuilder.js side by side: installable MIT Web Component vs forked React/MUI app, React 19 and multi-framework support, Check Studio, and WCAG 2.2 AA."
-  title="EmailBuilder.js alternative: Mailquilt Editor vs EmailBuilder.js"
+  description="Compare Mailquilt Editor and EmailBuilder.js: npm Web Component vs forked React/MUI app, React 19, built-in drag-and-drop, Check Studio, and WCAG 2.2 AA."
+  title="EmailBuilder.js alternative: Mailquilt vs EmailBuilder.js"
 >
   <header class="site-intro">
     <div class="site-wrap">
@@ -101,6 +116,7 @@ const sources = [
 
   <Versus
     checked={COMPARED}
+    differences={differences}
     migrationNote="Moving exported HTML emails from EmailBuilder.js? @mailquilt/importers includes importHtml() to bring them into Mailquilt Format v7."
     ours={ours}
     rows={rows}

@@ -1,0 +1,58 @@
+name: IndexNow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/docs/**"
+      - "wrangler.jsonc"
+      - "turbo.json"
+      - ".github/workflows/indexnow.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit sitemap URLs to IndexNow
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check INDEXNOW_KEY secret
+        id: check_key
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: |
+          if [ -n "$INDEXNOW_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "INDEXNOW_KEY secret is not configured yet; skipping IndexNow submission."
+          fi
+
+      - if: steps.check_key.outputs.configured == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - if: steps.check_key.outputs.configured == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      # Give Cloudflare Workers Git integration a head start to deploy the new
+      # build (including dist/${INDEXNOW_KEY}.txt) before polling and submitting.
+      - if: steps.check_key.outputs.configured == 'true' && github.event_name == 'push'
+        name: Wait briefly for Cloudflare deployment
+        run: sleep 60
+
+      - if: steps.check_key.outputs.configured == 'true'
+        name: Submit live sitemap URLs to IndexNow
+        env:
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: node apps/docs/scripts/submit-indexnow.ts --wait
