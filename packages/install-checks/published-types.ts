@@ -269,6 +269,7 @@ export const chromeAndModes: [
   {
     blocks: ["heading", "text", "button"],
     hideEmailStyle: true,
+    hideLocaleSwitcher: true,
     modes: ["edit", "check"],
   },
 ];
@@ -860,6 +861,7 @@ const v6CustomSyntax: CustomMergeTagSyntax & EditorCustomMergeTagSyntax = {
 const v6Locale: AvailableLocale = {
   code: "ar",
   direction: "rtl" satisfies TextDirection & EditorTextDirection,
+  isDefault: false,
   label: "Arabic",
 };
 
@@ -883,6 +885,7 @@ export const v6EditorAndRenderer = (
   editor.availableLocales = [v6Locale];
   editor.canLock = true;
   editor.canUnlock = true;
+  editor.hideLocaleSwitcher = false;
   editor.mergeTagSyntax = v6Syntax;
   editor.updateSyncedRow = v6SyncedRowHandler;
   editor.personas = [v6Persona];
@@ -890,6 +893,7 @@ export const v6EditorAndRenderer = (
   shell.availableLocales = [v6Locale];
   shell.canLock = true;
   shell.canUnlock = false;
+  shell.hideLocaleSwitcher = true;
   editor.locale = "fr";
   editor.locale = undefined;
   shell.locale = "ar";

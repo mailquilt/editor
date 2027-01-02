@@ -32,6 +32,7 @@ export type MailquiltReactElementProps<
 > &
   Props & {
     "hide-email-style"?: boolean | undefined;
+    "hide-locale-switcher"?: boolean | undefined;
     "hide-top-bar"?: boolean | undefined;
     "onmq-change"?: ((event: MailquiltChangeEvent) => void) | undefined;
     "onmq-error"?: ((event: MailquiltErrorEvent) => void) | undefined;

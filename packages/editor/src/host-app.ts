@@ -48,6 +48,8 @@ export interface AvailableLocale {
   readonly label: string;
   /** Optional text direction (`"ltr"` or `"rtl"`). Inferred from `code` when omitted. */
   readonly direction?: TextDirection | undefined;
+  /** Marks this locale as the primary/base document locale instead of a translation. */
+  readonly isDefault?: boolean | undefined;
 }
 
 /** Payload passed to `updateSyncedRow` when "Update all" is clicked on a Synced Row. */
@@ -186,6 +188,12 @@ export interface HostAppProperties {
    * `Language`, `Preheader`) when the Host app locks brand styling externally.
    */
   hideEmailStyle?: boolean | undefined;
+  /**
+   * Hides the locale switcher in the top bar and phone menu when `true` so the
+   * Host app can render its own selector. Keeps the active locale context strip
+   * and programmatic `locale` / `setLocale()` working.
+   */
+  hideLocaleSwitcher?: boolean | undefined;
   /**
    * Hides the built-in top bar when `true` so the Host app can render its own
    * app header driven by imperative methods (`undo`, `redo`, `setMode`,
@@ -418,6 +426,7 @@ export const HOST_APP_PROPERTIES = Object.keys({
   deleteComment: true,
   fonts: true,
   hideEmailStyle: true,
+  hideLocaleSwitcher: true,
   hideTopBar: true,
   importHtml: true,
   media: true,

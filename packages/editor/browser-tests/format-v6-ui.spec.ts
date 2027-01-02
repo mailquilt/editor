@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import type { MailquiltEditor } from "../src/mailquilt-editor.js";
+import type { MailquiltShell } from "../src/mailquilt-shell.js";
 import {
   canvas,
   currentValue,
@@ -468,4 +469,198 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
       );
     }
   );
+
+  test("deduplicates default locale, isolates labels with <bdi>, scrolls 40 locales, and respects hideLocaleSwitcher", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ height: 720, width: 1280 });
+    await openBlank(page);
+    await setValue(page, dynamicDocument());
+    await canvas(page).evaluate((el) => {
+      const mq = el as MailquiltEditor;
+      mq.availableLocales = [
+        { code: "en", isDefault: true, label: "English" },
+        { code: "fr", label: "Français" },
+        { code: "ar", direction: "rtl", label: "العربية" },
+      ];
+    });
+
+    // 1. Full list with isDefault shows 3 unique options with <bdi> isolation.
+    await canvas(page).locator('[data-action="locale-switcher"]').click();
+    const options = canvas(page).locator(".locale-menu .locale-option");
+    await expect(options).toHaveCount(3);
+    await expect(
+      canvas(page).locator('.locale-option[data-locale="default"] bdi')
+    ).toHaveAttribute("dir", "ltr");
+    await expect(
+      canvas(page).locator('.locale-option[data-locale="ar"] bdi')
+    ).toHaveAttribute("dir", "rtl");
+
+    // Select Arabic -> trigger and active locale context strip wrap labels in <bdi dir="rtl">.
+    await canvas(page).locator('.locale-option[data-locale="ar"]').click();
+    await expect(
+      canvas(page).locator('[data-action="locale-switcher"] bdi')
+    ).toHaveAttribute("dir", "rtl");
+    const stripBdi = canvas(page)
+      .getByTestId("locale-context-strip")
+      .locator("bdi");
+    await expect(stripBdi).toHaveCount(2);
+    await expect(stripBdi.first()).toHaveAttribute("dir", "rtl");
+    await expect(stripBdi.last()).toHaveAttribute("dir", "rtl");
+
+    // Select English (default) -> edits base document and never writes translations.en.
+    await canvas(page).locator('[data-action="locale-switcher"]').click();
+    await canvas(page).locator('.locale-option[data-locale="default"]').click();
+    await expect(canvas(page).getByTestId("locale-context-strip")).toHaveCount(
+      0
+    );
+    const activeAfterDefault = await canvas(page).evaluate((el) =>
+      (el as MailquiltEditor).getLocale()
+    );
+    expect(activeAfterDefault).toBeUndefined();
+    const heading = canvas(page).locator('[data-block-id="b-hero"]');
+    await heading.click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Updated");
+    const afterBaseEdit = await currentValue(page);
+    expect(afterBaseEdit.translations?.en).toBeUndefined();
+
+    // 2. Phone menu wraps locale labels in <bdi>.
+    await canvas(page).evaluate((el) => {
+      (el as MailquiltEditor).exitTextEditing();
+    });
+    await page.setViewportSize({ height: 844, width: 390 });
+    await canvas(page).locator('[data-place="topMenuButton"]').click();
+    await expect(
+      canvas(page).locator(
+        '[data-testid="phone-locale-switcher"] [data-locale="default"] bdi'
+      )
+    ).toHaveAttribute("dir", "ltr");
+    await expect(
+      canvas(page).locator(
+        '[data-testid="phone-locale-switcher"] [data-locale="ar"] bdi'
+      )
+    ).toHaveAttribute("dir", "rtl");
+    await page.keyboard.press("Escape");
+
+    // 3. Scrollable .locale-menu with 40 locales stays bounded with no horizontal overflow.
+    await page.setViewportSize({ height: 720, width: 1280 });
+    await canvas(page).evaluate((el) => {
+      const mq = el as MailquiltEditor;
+      mq.availableLocales = Array.from({ length: 40 }, (_, index) => ({
+        code: `loc-${index + 1}`,
+        direction: index % 5 === 0 ? "rtl" : "ltr",
+        label: index % 5 === 0 ? `العربية ${index + 1}` : `Locale ${index + 1}`,
+      }));
+    });
+    await canvas(page).locator('[data-action="locale-switcher"]').click();
+    const menuMetrics = await canvas(page)
+      .locator(".locale-menu")
+      .evaluate((menu) => {
+        const rect = menu.getBoundingClientRect();
+        const style = getComputedStyle(menu);
+        return {
+          bottom: rect.bottom,
+          clientHeight: menu.clientHeight,
+          clientWidth: menu.clientWidth,
+          height: rect.height,
+          overflowY: style.overflowY,
+          overscrollBehavior: style.overscrollBehavior,
+          scrollHeight: menu.scrollHeight,
+          scrollWidth: menu.scrollWidth,
+          viewportHeight: window.innerHeight,
+        };
+      });
+    expect(menuMetrics.overflowY).toBe("auto");
+    expect(menuMetrics.overscrollBehavior).toBe("contain");
+    expect(menuMetrics.height).toBeLessThanOrEqual(320);
+    expect(menuMetrics.bottom).toBeLessThanOrEqual(menuMetrics.viewportHeight);
+    expect(menuMetrics.scrollHeight).toBeGreaterThan(menuMetrics.clientHeight);
+    expect(menuMetrics.scrollWidth).toBeLessThanOrEqual(
+      menuMetrics.clientWidth
+    );
+
+    // 4. hideLocaleSwitcher (prop & attribute) hides desktop and phone switchers while keeping setLocale & strip.
+    await canvas(page).evaluate((el) => {
+      (el as MailquiltEditor).hideLocaleSwitcher = true;
+    });
+    await expect(canvas(page)).toHaveAttribute("hide-locale-switcher", "");
+    await expect(canvas(page).getByTestId("locale-switcher")).toHaveCount(0);
+    await expect(canvas(page).locator(".locale-menu")).toHaveCount(0);
+
+    await canvas(page).evaluate((el) => {
+      (el as MailquiltEditor).setLocale("loc-1");
+    });
+    await expect(
+      canvas(page).getByTestId("locale-context-strip")
+    ).toBeVisible();
+    await canvas(page).locator('[data-action="locale-back"]').click();
+    await expect(canvas(page).getByTestId("locale-context-strip")).toHaveCount(
+      0
+    );
+
+    await canvas(page).evaluate((el) => {
+      (el as MailquiltEditor).hideLocaleSwitcher = false;
+      el.setAttribute("hide-locale-switcher", "");
+    });
+    await expect(canvas(page).getByTestId("locale-switcher")).toHaveCount(0);
+    await page.setViewportSize({ height: 844, width: 390 });
+    await canvas(page).locator('[data-place="topMenuButton"]').click();
+    await expect(canvas(page).getByTestId("phone-locale-switcher")).toHaveCount(
+      0
+    );
+    await page.keyboard.press("Escape");
+
+    // 5. Only the default entry hides the switcher cleanly when there are no translations.
+    await page.setViewportSize({ height: 720, width: 1280 });
+    await canvas(page).evaluate((el) => {
+      const mq = el as MailquiltEditor;
+      el.removeAttribute("hide-locale-switcher");
+      mq.availableLocales = [{ code: "en", isDefault: true, label: "English" }];
+    });
+    await setValue(page, { ...dynamicDocument(), translations: undefined });
+    await expect(canvas(page).getByTestId("locale-switcher")).toHaveCount(0);
+
+    // 6. <mailquilt-shell> forwards hideLocaleSwitcher / hide-locale-switcher while keeping setLocale and strip.
+    await page.evaluate(async (doc) => {
+      const shell = document.createElement("mailquilt-shell") as MailquiltShell;
+      shell.availableLocales = [
+        { code: "en", isDefault: true, label: "English" },
+        { code: "ar", direction: "rtl", label: "العربية" },
+      ];
+      shell.setAttribute("hide-locale-switcher", "");
+      shell.value = doc;
+      document.body.append(shell);
+      await shell.updateComplete;
+      shell.setLocale("ar");
+      await shell.updateComplete;
+      (window as unknown as { __testShell: MailquiltShell }).__testShell =
+        shell;
+    }, dynamicDocument());
+    const shellCounts = await page.evaluate(async () => {
+      const shell = (window as unknown as { __testShell: MailquiltShell })
+        .__testShell;
+      const inner = shell.shadowRoot?.querySelector("mailquilt-editor");
+      await inner?.updateComplete;
+      const result = {
+        activeLocale: shell.getLocale(),
+        attr: shell.hasAttribute("hide-locale-switcher"),
+        desktopSwitcher:
+          inner?.shadowRoot?.querySelectorAll('[data-testid="locale-switcher"]')
+            .length ?? -1,
+        stripCount:
+          inner?.shadowRoot?.querySelectorAll(
+            '[data-testid="locale-context-strip"]'
+          ).length ?? -1,
+      };
+      shell.remove();
+      return result;
+    });
+    expect(shellCounts).toStrictEqual({
+      activeLocale: "ar",
+      attr: true,
+      desktopSwitcher: 0,
+      stripCount: 1,
+    });
+  });
 });

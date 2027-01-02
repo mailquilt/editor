@@ -38,6 +38,48 @@ export interface LocaleOption {
   readonly progress?: { readonly translated: number; readonly total: number };
 }
 
+const normalizeCodeKey = (code: string | undefined): string | undefined => {
+  const trimmed = code?.trim();
+  return trimmed ? trimmed.toLowerCase() : undefined;
+};
+
+const resolveDefaultLocaleOption = (
+  document: BlocksDocument,
+  entries: readonly AvailableLocale[],
+  text: Text
+): { readonly option: LocaleOption; readonly seen: Set<string> } => {
+  const baseLang = document.settings.language?.trim();
+  const baseLangKey = normalizeCodeKey(baseLang);
+  const matchedDefault =
+    entries.find((entry) => entry.isDefault === true) ??
+    (baseLangKey
+      ? entries.find((entry) => normalizeCodeKey(entry.code) === baseLangKey)
+      : undefined);
+  const fallbackLabel = baseLang
+    ? `${text("locale.default")} (${baseLang.toUpperCase()})`
+    : text("locale.default");
+  const direction: TextDirection =
+    matchedDefault?.direction ??
+    document.settings.direction ??
+    (isRtlLanguage(baseLang || matchedDefault?.code.trim()) ? "rtl" : "ltr");
+  const seen = new Set<string>();
+  if (baseLangKey) {
+    seen.add(baseLangKey);
+  }
+  const defaultCodeKey = normalizeCodeKey(matchedDefault?.code);
+  if (defaultCodeKey) {
+    seen.add(defaultCodeKey);
+  }
+  return {
+    option: {
+      code: undefined,
+      direction,
+      label: matchedDefault?.label.trim() || fallbackLabel,
+    },
+    seen,
+  };
+};
+
 /** Builds the Locale switcher options from Host `availableLocales` + `document.translations`. */
 export const buildLocaleOptions = (
   document: BlocksDocument,
@@ -45,48 +87,47 @@ export const buildLocaleOptions = (
   text: Text
 ): readonly LocaleOption[] => {
   const existing = Object.keys(document.translations ?? {});
-  if (
-    (!availableLocales || availableLocales.length === 0) &&
-    existing.length === 0
-  ) {
+  const entries = availableLocales ?? [];
+  if (entries.length === 0 && existing.length === 0) {
     return [];
   }
-  const baseLang = document.settings.language?.trim();
-  const baseDir: TextDirection =
-    document.settings.direction ?? (isRtlLanguage(baseLang) ? "rtl" : "ltr");
-  const options: LocaleOption[] = [
-    {
-      code: undefined,
-      direction: baseDir,
-      label: baseLang
-        ? `${text("locale.default")} (${baseLang.toUpperCase()})`
-        : text("locale.default"),
-    },
-  ];
-  const seen = new Set<string>();
+  const { option: defaultOption, seen } = resolveDefaultLocaleOption(
+    document,
+    entries,
+    text
+  );
+  const options: LocaleOption[] = [defaultOption];
   const addLocale = (
     code: string,
     label: string,
     explicitDir?: TextDirection
   ) => {
-    if (seen.has(code)) {
+    const trimmed = code.trim();
+    const key = normalizeCodeKey(trimmed);
+    if (!key || seen.has(key)) {
       return;
     }
-    seen.add(code);
-    const stored = document.translations?.[code];
+    seen.add(key);
+    const stored = document.translations?.[trimmed];
     const dir: TextDirection =
-      stored?.direction ?? explicitDir ?? (isRtlLanguage(code) ? "rtl" : "ltr");
-    const progress = countTranslationProgress(document, code);
+      stored?.direction ??
+      explicitDir ??
+      (isRtlLanguage(trimmed) ? "rtl" : "ltr");
+    const progress = countTranslationProgress(document, trimmed);
     options.push({
-      code,
+      code: trimmed,
       direction: dir,
       label,
       progress: { total: progress.total, translated: progress.translated },
     });
   };
-  for (const entry of availableLocales ?? []) {
-    if (entry.code.trim()) {
-      addLocale(entry.code.trim(), entry.label || entry.code, entry.direction);
+  for (const entry of entries) {
+    if (entry.isDefault === true) {
+      continue;
+    }
+    const trimmed = entry.code.trim();
+    if (trimmed) {
+      addLocale(trimmed, entry.label.trim() || trimmed, entry.direction);
     }
   }
   for (const code of existing) {
@@ -151,7 +192,11 @@ export const localeSwitcherStyles = css`
     box-shadow: var(--_mq-float-shadow);
     inset-block-start: calc(100% + 6px);
     inset-inline-end: 0;
+    max-height: min(320px, calc(100vh - 120px));
+    max-height: min(320px, calc(100dvh - 120px));
     min-width: 210px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 4px;
     position: absolute;
     transform-origin: top var(--_mq-origin-end, right);
@@ -293,11 +338,15 @@ export const renderLocaleSwitcher = ({
   options: readonly LocaleOption[];
   text: Text;
 }): TemplateResult | undefined => {
-  if (options.length === 0) {
+  if (options.length <= 1) {
     return undefined;
   }
   const current =
     options.find((opt) => opt.code === activeLocale) ?? options[0];
+  let currentDir: TextDirection = current?.direction ?? "ltr";
+  if (activeLocale && current?.code !== activeLocale) {
+    currentDir = isRtlLanguage(activeLocale) ? "rtl" : "ltr";
+  }
   const shortLabel = activeLocale
     ? activeLocale.toUpperCase()
     : (current?.label ?? text("locale.default"));
@@ -360,7 +409,7 @@ export const renderLocaleSwitcher = ({
           }
         }}
       >
-        <span>${shortLabel}</span>
+        <bdi dir=${currentDir}>${shortLabel}</bdi>
         ${ICONS.chevronDown}
       </button>
       ${
@@ -386,7 +435,7 @@ export const renderLocaleSwitcher = ({
                       @click=${({ detail }: MouseEvent) =>
                         onSelect(opt.code, detail === 0)}
                     >
-                      <span>${opt.label}</span>
+                      <bdi dir=${opt.direction}>${opt.label}</bdi>
                       <span class="locale-option-meta">
                         ${opt.direction.toUpperCase()}${
                           opt.progress
@@ -417,7 +466,7 @@ export const renderPhoneLocaleSection = ({
   options: readonly LocaleOption[];
   text: Text;
 }): TemplateResult | undefined => {
-  if (options.length === 0) {
+  if (options.length <= 1) {
     return undefined;
   }
   return html`
@@ -440,7 +489,7 @@ export const renderPhoneLocaleSection = ({
             type="button"
             @click=${() => onSelect(opt.code)}
           >
-            <span>${opt.label}</span>
+            <bdi dir=${opt.direction}>${opt.label}</bdi>
             <span class="count">
               ${opt.direction.toUpperCase()}${
                 opt.progress
@@ -472,7 +521,12 @@ export const renderLocaleContextStrip = ({
   }
   const current = options.find((opt) => opt.code === activeLocale);
   const label = current?.label ?? activeLocale.toUpperCase();
-  const dirLabel = (current?.direction ?? "ltr").toUpperCase();
+  const dir: TextDirection =
+    current?.direction ?? (isRtlLanguage(activeLocale) ? "rtl" : "ltr");
+  const dirLabel = dir.toUpperCase();
+  const editingParts = text("locale.editing", { label: "\u0000" }).split(
+    "\u0000"
+  );
   return html`
     <div
       class="ui locale-strip"
@@ -480,8 +534,10 @@ export const renderLocaleContextStrip = ({
       role="status"
     >
       <span>
-        <strong>${label}</strong> · ${dirLabel} —
-        ${text("locale.editing", { label })}
+        <strong><bdi dir=${dir}>${label}</bdi></strong> · ${dirLabel} —
+        ${editingParts.map((part, index) =>
+          index === 0 ? part : html`<bdi dir=${dir}>${label}</bdi>${part}`
+        )}
       </span>
       <button
         class="locale-strip-back"

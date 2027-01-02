@@ -239,6 +239,14 @@ const EDITOR_ATTRIBUTES: readonly CemAttribute[] = [
   {
     default: "false",
     description:
+      "Hides the locale switcher in the top bar and phone menu while keeping the active locale context strip and programmatic locale controls working.",
+    fieldName: "hideLocaleSwitcher",
+    name: "hide-locale-switcher",
+    type: { text: "boolean" },
+  },
+  {
+    default: "false",
+    description:
       "Hides the built-in top bar so the Host app can render its own header driven by imperative methods and mq-view-change.",
     fieldName: "hideTopBar",
     name: "hide-top-bar",
@@ -357,6 +365,15 @@ const SHARED_FIELDS: readonly CemField[] = [
       "Hides the Email style sections (Colors, Text, Button corners) in the Email Inspector when the Host app locks brand styling externally.",
     kind: "field",
     name: "hideEmailStyle",
+    type: { text: "boolean | undefined" },
+  },
+  {
+    attribute: "hide-locale-switcher",
+    default: "false",
+    description:
+      "Hides the locale switcher in the top bar and phone menu while keeping the active locale context strip and programmatic locale controls working.",
+    kind: "field",
+    name: "hideLocaleSwitcher",
     type: { text: "boolean | undefined" },
   },
   {

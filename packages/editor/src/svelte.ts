@@ -27,6 +27,7 @@ type SvelteElement<Element extends EventTarget, Props> = Omit<
 > &
   Props & {
     "hide-email-style"?: boolean | null | undefined;
+    "hide-locale-switcher"?: boolean | null | undefined;
     "hide-top-bar"?: boolean | null | undefined;
     "onmq-change"?: ((event: MailquiltChangeEvent) => void) | null | undefined;
     "onmq-error"?: ((event: MailquiltErrorEvent) => void) | null | undefined;

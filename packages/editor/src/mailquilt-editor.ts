@@ -717,6 +717,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
       reflect: true,
       type: Boolean,
     },
+    hideLocaleSwitcher: {
+      attribute: "hide-locale-switcher",
+      reflect: true,
+      type: Boolean,
+    },
     hideTopBar: { attribute: "hide-top-bar", reflect: true, type: Boolean },
     locale: { noAccessor: true },
     importHtml: {
@@ -879,6 +884,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare fonts: HostAppProperties["fonts"];
   /** Hides the Email style sections in the Email Inspector when `true`. */
   declare hideEmailStyle: HostAppProperties["hideEmailStyle"];
+  /** Hides the locale switcher in the top bar and phone menu when `true`. */
+  declare hideLocaleSwitcher: HostAppProperties["hideLocaleSwitcher"];
   /** Hides the built-in top bar when `true` so the Host app can render its own header. */
   declare hideTopBar: HostAppProperties["hideTopBar"];
   /** Optional HTML → Blocks converter (such as `importHtml` from `@mailquilt/importers`) for switching out of Full HTML Mode. */
@@ -3535,14 +3542,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     this.#closeTextPickersExcept();
   }
 
-  #syncChangedHostProps(changed: PropertyValues<this>) {
-    if (changed.has("customBlocks")) {
-      this.#syncCustomBlocks();
-      this.#check?.forget();
-    }
-    if (changed.has("allowHtmlBlock") && !this.allowHtmlBlock) {
-      this.#html.clear();
-    }
+  #syncHiddenChromeProps(changed: PropertyValues<this>) {
     if (changed.has("hideEmailStyle") && this.hideEmailStyle) {
       this.#stylePanel.forget();
       if (this.#colorPicker.openId?.startsWith("style-color:")) {
@@ -3553,6 +3553,20 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
         this.#ai.dismissExtractedStyle();
       }
     }
+    if (changed.has("hideLocaleSwitcher") && this.hideLocaleSwitcher) {
+      this.#localeMenuOpen = false;
+    }
+  }
+
+  #syncChangedHostProps(changed: PropertyValues<this>) {
+    if (changed.has("customBlocks")) {
+      this.#syncCustomBlocks();
+      this.#check?.forget();
+    }
+    if (changed.has("allowHtmlBlock") && !this.allowHtmlBlock) {
+      this.#html.clear();
+    }
+    this.#syncHiddenChromeProps(changed);
     if (changed.has("readOnly") && this.readOnly) {
       this.#closeMutatingOverlaysForReadOnly();
     }
@@ -4543,9 +4557,10 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   ) {
     const mode = this.#mode;
     const phone = this.#phone;
-    const localeOptions = email
-      ? buildLocaleOptions(email, this.availableLocales, this.#text)
-      : [];
+    const localeOptions =
+      email && !this.hideLocaleSwitcher
+        ? buildLocaleOptions(email, this.availableLocales, this.#text)
+        : [];
     const isEmpty = htmlDoc
       ? htmlDoc.html.trim().length === 0
       : !email?.rows.length;
