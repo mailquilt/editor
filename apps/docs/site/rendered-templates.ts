@@ -3,7 +3,7 @@
 // so /templates stays lightweight (~25 KB HTML), never hits Cloudflare's HTML
 // redirect/script-injection pipeline for iframe previews, and scales cleanly as
 // more Starter emails and Saved Rows are added.
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
 import { createEmail, loadBlocksDocument } from "@mailquilt/core";
 import type { BlocksDocument, Row } from "@mailquilt/core";
@@ -22,7 +22,9 @@ import type {
 } from "@mailquilt/templates";
 
 import { fillMergeTags } from "../docs/_code/fill-merge-tags.js";
+import { pageLastModified } from "./last-modified";
 import { emailShape, htmlSize } from "./measure";
+import { SITE_URL } from "./project";
 
 const slugFromExport = (name: string) =>
   name
@@ -44,6 +46,11 @@ const savedRowCategoryLabel = new Map(
   SAVED_ROW_CATEGORIES.map(({ id, label }) => [id, label])
 );
 
+export interface TemplateTagSample {
+  readonly sample: string;
+  readonly tag: string;
+}
+
 export interface TemplateGalleryItem {
   readonly category: string;
   readonly categoryLabel: string;
@@ -54,12 +61,14 @@ export interface TemplateGalleryItem {
   readonly jsonUrl: string;
   readonly kind: "row" | "starter";
   readonly name: string;
+  readonly pageUrl?: string;
   readonly previewUrl: string;
   readonly rowWidths: readonly (readonly number[])[];
   readonly shape: string;
   readonly size: string;
   readonly slug: string;
   readonly tags: readonly string[];
+  readonly tagSamples: readonly TemplateTagSample[];
 }
 
 interface RenderedAssetBundle {
@@ -119,6 +128,13 @@ const renderBundle = async ({
   const json = `${JSON.stringify(normalized, null, 2)}\n`;
   const html = await renderEmail(normalized);
   const tags = [...new Set(html.match(new RegExp(MERGE_TAG.source, "gu")))];
+  const tagSamples: TemplateTagSample[] = tags.map((tag) => {
+    const key = tag.slice(2, -2).trim();
+    return {
+      sample: TEMPLATE_SAMPLES[key] ?? key,
+      tag,
+    };
+  });
   // Preview payloads are emitted as .preview.txt and injected into /templates
   // sandboxed iframes via srcdoc (never fetched as .html URLs).
   const preview = fillMergeTags(html, TEMPLATE_SAMPLES);
@@ -135,12 +151,14 @@ const renderBundle = async ({
       jsonUrl: `/template-assets/${folder}/${slug}.json`,
       kind,
       name,
+      pageUrl: kind === "starter" ? `/templates/${slug}` : undefined,
       previewUrl: `/template-assets/${folder}/${slug}.preview.txt`,
       rowWidths: normalized.rows.map((r) => r.columns.map((c) => c.width)),
       shape: emailShape(normalized),
       size: htmlSize(html),
       slug,
       tags,
+      tagSamples,
     },
     json,
     preview,
@@ -221,4 +239,60 @@ export const getTemplateGalleryData = async () => {
     starterCategories: STARTER_EMAIL_CATEGORIES,
     starters: starters.map((entry) => entry.item),
   };
+};
+
+const formatSitemapLastmod = (iso: string | undefined): string => {
+  if (!iso) {
+    return "";
+  }
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime())
+    ? ""
+    : `<lastmod>${parsed.toISOString().slice(0, 10)}</lastmod>`;
+};
+
+/**
+ * Adds the dynamically generated `/templates/<slug>` Starter email routes to
+ * Blume's emitted `sitemap.xml` (Blume's static custom-page scanner skips
+ * `[param]` routes). Preserves existing entries and alphabetical URL ordering.
+ */
+export const appendStarterPagesToSitemap = async (distDir: URL) => {
+  const sitemapPath = new URL("sitemap.xml", distDir);
+  let xml: string;
+  try {
+    xml = await readFile(sitemapPath, "utf-8");
+  } catch {
+    return;
+  }
+  if (!xml.includes("</urlset>")) {
+    return;
+  }
+
+  const { starters } = await getRenderedBundles();
+  const existingBlocks = xml.match(/ {2}<url>[\s\S]*?<\/url>/gu) ?? [];
+  const seenLocs = new Set(
+    existingBlocks
+      .map((block) => /<loc>(?<loc>[^<]+)<\/loc>/u.exec(block)?.groups?.loc)
+      .filter((loc): loc is string => Boolean(loc))
+  );
+
+  const nextBlocks = [...existingBlocks];
+  const lastmod = formatSitemapLastmod(pageLastModified("/templates/_"));
+  for (const { item } of starters) {
+    const route = `/templates/${item.slug}`;
+    const loc = `${SITE_URL}${route}`;
+    if (seenLocs.has(loc)) {
+      continue;
+    }
+    seenLocs.add(loc);
+    nextBlocks.push(`  <url><loc>${loc}</loc>${lastmod}</url>`);
+  }
+
+  nextBlocks.sort();
+  const openMatch = /^[\s\S]*?<urlset\b[^>]*>/u.exec(xml);
+  if (!openMatch) {
+    return;
+  }
+  const updated = `${openMatch[0]}\n${nextBlocks.join("\n")}\n</urlset>\n`;
+  await writeFile(sitemapPath, updated, "utf-8");
 };

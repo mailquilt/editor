@@ -1,0 +1,857 @@
+---
+// Individual indexable Starter email page (/templates/<slug>).
+// Renders all 24 MIT Starter emails from @mailquilt/templates with SSR srcdoc
+// previews, Desktop 600px / Phone 375px width proofing, real Merge Tag samples,
+// Edit in Playground handoff, HTML/JSON downloads, and sibling category links.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import SitePage from "../../components/site-page.astro";
+import { REPO, SITE_URL, SOCIAL_IMAGE } from "../../site/project.ts";
+import { getTemplateGalleryData } from "../../site/rendered-templates.ts";
+import type { TemplateGalleryItem } from "../../site/rendered-templates.ts";
+
+interface Props {
+  readonly categoryDescription: string;
+  readonly item: TemplateGalleryItem;
+  readonly previewHtml: string;
+  readonly siblings: readonly TemplateGalleryItem[];
+  readonly totalStarters: number;
+}
+
+export const getStaticPaths = async () => {
+  const { previewHtmlById, starterCategories, starters } =
+    await getTemplateGalleryData();
+  const categoryDescById = new Map<string, string>(
+    starterCategories.map(({ description, id }) => [id, description])
+  );
+
+  return starters.map((item) => {
+    const previewHtml = previewHtmlById.get(`starter-${item.slug}`) ?? "";
+    if (!previewHtml) {
+      throw new Error(`Missing SSR preview HTML for Starter "${item.slug}".`);
+    }
+    return {
+      params: { slug: item.slug },
+      props: {
+        categoryDescription:
+          categoryDescById.get(item.category) ??
+          `MIT-licensed ${item.categoryLabel} Starter emails.`,
+        item,
+        previewHtml,
+        siblings: starters.filter(
+          (other) =>
+            other.category === item.category && other.slug !== item.slug
+        ),
+        totalStarters: starters.length,
+      } satisfies Props,
+    };
+  });
+};
+
+const { categoryDescription, item, previewHtml, siblings, totalStarters } =
+  Astro.props;
+
+const pageTitle = `${item.name} HTML email template — Mailquilt Editor`;
+const pageDescription = `${item.description}. MIT Starter email in @mailquilt/templates. Edit in Playground or download HTML/JSON.`;
+const htmlUrl = withBase(item.htmlUrl);
+const jsonUrl = withBase(item.jsonUrl);
+const copyCode = [
+  `import { ${item.exportName} } from "@mailquilt/templates";`,
+  `import { renderEmail } from "@mailquilt/renderer";`,
+  "",
+  `const html = await renderEmail(${item.exportName}.email);`,
+].join("\n");
+
+const sourceCodeSchema = {
+  "@type": "SoftwareSourceCode",
+  codeRepository: REPO,
+  description: pageDescription,
+  license: `${REPO}/blob/main/LICENSE`,
+  name: `${item.name} HTML email template`,
+  programmingLanguage: "HTML",
+  url: `${SITE_URL}/templates/${item.slug}`,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/templates", label: "Templates" },
+    { href: `/templates/${item.slug}`, label: item.name },
+  ]}
+  description={pageDescription}
+  extraJsonLd={[sourceCodeSchema]}
+  ogImage={SOCIAL_IMAGE.path}
+  ogImageAlt={pageTitle}
+  ogImageSize={SOCIAL_IMAGE.size}
+  structuredDataType="WebPage"
+  title={pageTitle}
+>
+  <div data-tpl-root>
+    <header class="site-intro tpl-intro">
+      <div class="site-wrap">
+        <a class="tpl-back" href={withBase("/templates")}>
+          <span aria-hidden="true">←</span> All templates
+        </a>
+
+        <div class="tpl-intro-grid">
+          <div class="tpl-intro-copy">
+            <h1 class="site-h1 tpl-title">{item.name}</h1>
+            <p class="site-lead tpl-lead">
+              {item.description}. MIT-licensed Starter email from{" "}
+              <code>@mailquilt/templates</code>, compiled to email HTML with
+              zero blocking Problems.
+            </p>
+          </div>
+
+          <div class="tpl-actions">
+            <button
+              class="site-button"
+              data-json-url={jsonUrl}
+              data-playground-href={withBase("/playground")}
+              data-tone="accent"
+              data-tpl-playground
+              type="button"
+            >
+              Edit in Playground
+            </button>
+            <a
+              class="site-button"
+              data-tone="quiet"
+              download={`${item.slug}.html`}
+              href={htmlUrl}
+              rel="nofollow"
+            >
+              Download HTML
+            </a>
+            <a
+              class="site-button"
+              data-tone="quiet"
+              download={`${item.slug}.json`}
+              href={jsonUrl}
+              rel="nofollow"
+            >
+              Download JSON
+            </a>
+          </div>
+        </div>
+
+        <div class="tpl-error" data-tpl-error hidden role="alert">
+          <p class="site-small" data-tpl-error-text></p>
+        </div>
+      </div>
+    </header>
+
+    <section
+      aria-label="Template preview and specifications"
+      class="site-section tpl-bench"
+    >
+      <div class="tpl-split">
+        <div class="tpl-preview-col">
+          <span class="site-visually-hidden" data-tpl-live role="status"></span>
+
+          <div class="tpl-preview-head">
+            <span class="tpl-preview-label">Email preview</span>
+            <div aria-label="Preview width" class="tpl-width" role="group">
+              <button
+                aria-pressed="true"
+                class="tpl-width-btn"
+                data-tpl-width="desktop"
+                type="button"
+              >
+                Desktop 600px
+              </button>
+              <button
+                aria-pressed="false"
+                class="tpl-width-btn"
+                data-tpl-width="phone"
+                type="button"
+              >
+                Phone 375px
+              </button>
+            </div>
+          </div>
+
+          <div class="tpl-preview-canvas">
+            <div class="tpl-proof-slot" data-tpl-slot data-width="desktop">
+              <div class="tpl-proof-sheet">
+                <iframe
+                  data-tpl-frame
+                  sandbox="allow-same-origin"
+                  srcdoc={previewHtml}
+                  title={`${item.name} email preview`}
+                />
+              </div>
+            </div>
+
+            <p class="site-small site-muted tpl-preview-caption">
+              Rendered with <code>renderEmail()</code> and sample Merge Tag
+              values. Opening in Playground loads an editable local copy in your
+              browser.
+            </p>
+          </div>
+        </div>
+
+        <aside aria-label="Template details" class="tpl-rail">
+          <section class="tpl-rail-block">
+            <h2 class="tpl-rail-heading">Specifications</h2>
+            <dl class="tpl-specs">
+              <div>
+                <dt>Format</dt>
+                <dd>Format v7 JSON</dd>
+              </div>
+              <div>
+                <dt>HTML size</dt>
+                <dd>
+                  <span class="site-mono tpl-spec-strong">{item.size}</span>{" "}
+                  <span class="site-muted">(102 KB Gmail limit)</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Structure</dt>
+                <dd>{item.shape}</dd>
+              </div>
+              <div>
+                <dt>Check</dt>
+                <dd>
+                  0 Problems <span class="site-muted">via</span>{" "}
+                  <code>checkEmail()</code>
+                </dd>
+              </div>
+              <div>
+                <dt>Category</dt>
+                <dd>{item.categoryLabel}</dd>
+              </div>
+              <div>
+                <dt>License</dt>
+                <dd>MIT</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="tpl-rail-block">
+            <h2 class="tpl-rail-heading">Merge Tags</h2>
+            {item.tagSamples.length > 0 ? (
+              <ul class="tpl-tag-list">
+                {item.tagSamples.map(({ sample, tag }) => (
+                  <li class="tpl-tag-row">
+                    <code class="tpl-tag-name">{tag}</code>
+                    <span class="tpl-tag-sample">{sample}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="site-small site-muted tpl-empty-tags">
+                No Merge Tags in this Starter email.
+              </p>
+            )}
+          </section>
+
+          <section class="tpl-rail-block tpl-rail-code">
+            <div class="tpl-code-head">
+              <h2 class="tpl-rail-heading">Use in code</h2>
+              <div class="tpl-copy-wrap">
+                <button
+                  class="tpl-copy-btn"
+                  data-copy-code={copyCode}
+                  data-tpl-copy
+                  type="button"
+                >
+                  Copy
+                </button>
+                <span class="site-visually-hidden" role="status"></span>
+              </div>
+            </div>
+            <pre
+              aria-label="Usage code snippet"
+              class="site-code tpl-snippet"
+              tabindex="0"
+            ><code><span class="k">import</span> {"{"} {item.exportName} {"}"}
+  <span class="k">from</span> <span class="s">"@mailquilt/templates"</span>;
+<span class="k">import</span> {"{"} renderEmail {"}"}
+  <span class="k">from</span> <span class="s">"@mailquilt/renderer"</span>;
+
+<span class="k">const</span> html = <span class="k">await</span> renderEmail(
+  {item.exportName}.email
+);</code></pre>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <section class="site-section tpl-related">
+      <div class="site-wrap tpl-related-head">
+        <div>
+          <h2 class="site-h2">More {item.categoryLabel} Starter emails</h2>
+          <p class="site-small site-muted tpl-related-desc">
+            {categoryDescription}
+          </p>
+        </div>
+        <a class="site-link tpl-browse-all" href={withBase("/templates")}>
+          Browse all {totalStarters} Starter emails
+        </a>
+      </div>
+
+      <div
+        class="site-columns tpl-related-grid"
+        style={`--tpl-related-cols: ${Math.max(1, siblings.length)}`}
+      >
+        {siblings.map((sibling) => (
+          <a
+            class="tpl-related-card"
+            href={withBase(`/templates/${sibling.slug}`)}
+          >
+            <h3 class="site-h3">{sibling.name}</h3>
+            <p class="site-small site-muted">{sibling.description}.</p>
+            <p class="tpl-related-meta site-mono">
+              {sibling.size} · {sibling.shape}
+            </p>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+</SitePage>
+
+<script>
+  import "../../site/template-detail.ts";
+</script>
+
+<style>
+  /* ---------- Intro ---------- */
+
+  .site-intro.tpl-intro {
+    padding-block: 2.25rem 2.25rem;
+  }
+
+  .tpl-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2rem;
+    margin-bottom: 1rem;
+    color: var(--blume-muted-foreground);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color 120ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tpl-back:hover {
+      color: var(--blume-foreground);
+    }
+  }
+
+  .tpl-intro-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem 2.5rem;
+  }
+
+  .tpl-intro-copy {
+    flex: 1 1 28rem;
+    min-width: 0;
+  }
+
+  .site-intro .tpl-title {
+    max-width: 18em;
+    font-size: clamp(2.125rem, 1.35rem + 2.8vw, 3.375rem);
+    letter-spacing: -0.05em;
+    line-height: 1.02;
+  }
+
+  .tpl-lead {
+    margin-top: 1rem;
+    max-width: 36em;
+    font-size: 1.0625rem;
+    line-height: 1.55;
+  }
+
+  .tpl-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    max-width: 100%;
+  }
+
+  .tpl-actions .site-button {
+    min-height: 2.75rem;
+    padding: 0.625rem 1.125rem;
+    font-size: 0.875rem;
+    text-decoration: none;
+  }
+
+  .tpl-actions .site-button[aria-busy="true"] {
+    opacity: 0.72;
+    cursor: progress;
+  }
+
+  .tpl-error {
+    margin-top: 1.25rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--site-err);
+    border-radius: 0.625rem;
+    background: var(--site-err-surface);
+    color: var(--site-err);
+  }
+
+  @media (min-width: 60rem) {
+    .site-intro.tpl-intro {
+      padding-block: 2.75rem 2.5rem;
+    }
+  }
+
+  /* ---------- Proofing Split ---------- */
+
+  .site-section.tpl-bench {
+    padding: 0;
+  }
+
+  .tpl-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  @media (min-width: 64rem) {
+    .tpl-split {
+      grid-template-columns: minmax(0, 1fr) 23.5rem;
+    }
+  }
+
+  /* ---------- Preview Column ---------- */
+
+  .tpl-preview-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--site-surface);
+  }
+
+  .tpl-preview-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    min-height: 3.375rem;
+    padding: 0.625rem var(--site-gutter);
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 64rem) {
+    .tpl-preview-head {
+      padding-inline: 2rem;
+    }
+  }
+
+  .tpl-preview-label {
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  /* Only shown where the viewport can genuinely render a 600px vs 375px difference. */
+  .tpl-width {
+    display: none;
+    padding: 0.1875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.5rem;
+    background: var(--site-surface);
+  }
+
+  @media (min-width: 48rem) {
+    .tpl-width {
+      display: inline-flex;
+    }
+  }
+
+  .tpl-width-btn {
+    min-height: 1.75rem;
+    padding: 0.25rem 0.6875rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tpl-width-btn[aria-pressed="false"]:hover {
+      color: var(--blume-foreground);
+    }
+  }
+
+  .tpl-width-btn:active {
+    scale: 0.97;
+  }
+
+  .tpl-width-btn[aria-pressed="true"] {
+    background: var(--blume-foreground);
+    color: var(--blume-background);
+  }
+
+  .tpl-preview-canvas {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 2rem var(--site-gutter) 1.75rem;
+  }
+
+  @media (min-width: 64rem) {
+    .tpl-preview-canvas {
+      padding: 2.75rem 2.25rem 2.25rem;
+    }
+  }
+
+  .tpl-proof-slot {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    margin-inline: auto;
+  }
+
+  @media (min-width: 48rem) {
+    .tpl-proof-slot[data-width="phone"] {
+      max-width: 375px;
+    }
+  }
+
+  .tpl-proof-slot::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+  }
+
+  .tpl-proof-sheet {
+    position: relative;
+    top: -0.4375rem;
+    left: 0.4375rem;
+    overflow: hidden;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.625rem;
+    background: #ffffff;
+  }
+
+  @media (max-width: 40rem) {
+    .tpl-proof-slot {
+      width: calc(100% - 0.375rem);
+      margin-inline: auto;
+    }
+
+    .tpl-proof-sheet {
+      top: -0.3125rem;
+      left: 0.3125rem;
+    }
+  }
+
+  .tpl-proof-sheet iframe {
+    display: block;
+    width: 100%;
+    height: 36rem;
+    border: 0;
+    background: #ffffff;
+  }
+
+  .tpl-preview-caption {
+    max-width: 34rem;
+    margin-top: 1.5rem;
+    text-align: center;
+  }
+
+  /* ---------- Right Specification Rail ---------- */
+
+  .tpl-rail {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-top: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 64rem) {
+    .tpl-rail {
+      border-top: 0;
+      border-inline-start: 1px solid var(--blume-border);
+    }
+  }
+
+  .tpl-rail-block {
+    padding: 1.5rem var(--site-gutter);
+    border-bottom: 1px solid var(--blume-border);
+  }
+
+  @media (min-width: 64rem) {
+    .tpl-rail-block {
+      padding: 1.5rem 1.75rem;
+    }
+  }
+
+  .tpl-rail-block:last-child {
+    border-bottom: 0;
+  }
+
+  .tpl-rail-heading {
+    margin: 0;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+
+  .tpl-specs {
+    margin: 0.875rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .tpl-specs > div {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.625rem 0;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  .tpl-specs > div:first-child {
+    padding-top: 0.5rem;
+    border-top: 0;
+  }
+
+  .tpl-specs > div:last-child {
+    padding-bottom: 0;
+  }
+
+  .tpl-specs dt {
+    color: var(--blume-muted-foreground);
+  }
+
+  .tpl-specs dd {
+    margin: 0;
+    color: var(--blume-foreground);
+    overflow-wrap: anywhere;
+  }
+
+  .tpl-spec-strong {
+    font-weight: 600;
+  }
+
+  .tpl-tag-list {
+    margin: 0.875rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tpl-tag-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1875rem;
+    padding: 0.6875rem 0;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  .tpl-tag-row:first-child {
+    padding-top: 0.5rem;
+    border-top: 0;
+  }
+
+  .tpl-tag-row:last-child {
+    padding-bottom: 0;
+  }
+
+  .tpl-tag-name {
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .tpl-tag-sample {
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .tpl-empty-tags {
+    margin-top: 0.75rem;
+  }
+
+  .tpl-code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .tpl-copy-wrap {
+    position: relative;
+  }
+
+  .tpl-copy-btn {
+    flex: none;
+    min-width: 4.25rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--blume-border);
+    border-radius: var(--blume-radius);
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .tpl-copy-btn:active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tpl-copy-btn:hover {
+      border-color: var(--blume-foreground);
+    }
+  }
+
+  .tpl-snippet {
+    margin: 0.875rem 0 0;
+    padding: 1rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.625rem;
+    background: var(--site-surface);
+    font-size: 0.8125rem;
+    line-height: 1.65;
+  }
+
+  .tpl-snippet code {
+    color: var(--site-body);
+    font-size: inherit;
+  }
+
+  /* ---------- Related Sibling Starter Emails ---------- */
+
+  .tpl-related {
+    padding-top: 3.5rem;
+  }
+
+  @media (min-width: 60rem) {
+    .tpl-related {
+      padding-top: 4.5rem;
+    }
+  }
+
+  .tpl-related-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+
+  .tpl-related-desc {
+    margin-top: 0.625rem;
+    max-width: 40em;
+  }
+
+  .tpl-browse-all {
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+
+  .tpl-related-grid {
+    margin-top: 2.25rem;
+  }
+
+  .tpl-related-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 120ms ease;
+  }
+
+  .tpl-related-card:focus-visible {
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tpl-related-card:hover {
+      background: var(--site-surface);
+    }
+  }
+
+  .tpl-related-card .site-h3 {
+    font-size: 1.0625rem;
+  }
+
+  .tpl-related-card .site-muted {
+    margin-top: 0.5rem;
+  }
+
+  .tpl-related-meta {
+    margin-top: auto;
+    padding-top: 1.25rem;
+    color: var(--blume-muted-foreground);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+
+  @media (min-width: 48rem) and (max-width: 59.9375rem) {
+    .tpl-related-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tpl-related-grid > :nth-child(2n) {
+      border-inline-start: 1px solid var(--blume-border);
+    }
+
+    .tpl-related-grid > :nth-child(2n - 1):nth-last-child(-n + 2),
+    .tpl-related-grid > :nth-child(2n):last-child {
+      border-bottom: 0;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .tpl-related-grid {
+      grid-template-columns: repeat(var(--tpl-related-cols, 3), minmax(0, 1fr));
+    }
+
+    .tpl-related-grid > * {
+      padding: 2rem 1.75rem;
+      border-top: 0;
+      border-bottom: 0;
+      border-inline-start: 1px solid var(--blume-border);
+    }
+
+    .tpl-related-grid > :first-child {
+      padding-inline-start: var(--site-gutter);
+      border-inline-start: 0;
+    }
+
+    .tpl-related-grid > :last-child {
+      padding-inline-end: var(--site-gutter);
+    }
+  }
+</style>

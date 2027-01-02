@@ -16,7 +16,10 @@ import {
   EMAIL_WIDTH,
 } from "./site/package-facts";
 import { AUTHOR, DESCRIPTION, NPM, REPO, SITE_URL } from "./site/project";
-import { writeTemplateAssets } from "./site/rendered-templates";
+import {
+  appendStarterPagesToSitemap,
+  writeTemplateAssets,
+} from "./site/rendered-templates";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
 import schemaV5 from "./site/schemas/v5.json" with { type: "json" };
 import schemaV6 from "./site/schemas/v6.json" with { type: "json" };
@@ -157,6 +160,9 @@ const jsonSchema: AstroIntegration = {
  */
 const templateAssets: AstroIntegration = {
   hooks: {
+    "astro:build:done": async ({ dir }) => {
+      await appendStarterPagesToSitemap(dir);
+    },
     "astro:config:setup": async ({ config }) => {
       await writeTemplateAssets(config.publicDir);
     },

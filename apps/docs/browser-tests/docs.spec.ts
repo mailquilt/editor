@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { AxeBuilder } from "@axe-core/playwright";
 import { BLOCK_TYPES, loadBlocksDocument, loadDocument } from "@mailquilt/core";
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import { expect, test } from "@playwright/test";
@@ -10,6 +11,7 @@ import {
   EDITOR_MIN_HEIGHT,
   EDITOR_PHONE_WIDTH,
 } from "../site/editor-facts";
+import { PLAYGROUND_HANDOFF_KEY } from "../site/playground-handoff";
 import { boxOf } from "./helpers";
 
 /** The first version of the format published with a JSON Schema. */
@@ -402,13 +404,16 @@ test("the built site sets its security headers, beside Blume's own", async () =>
   }
 });
 
-test("the sitemap lists /templates and omits removed /examples pages", async ({
+test("the sitemap lists /templates and all Starter email pages and omits removed /examples pages", async ({
   request,
 }) => {
   const response = await request.get("/sitemap.xml");
   const sitemap = await response.text();
 
   expect(sitemap).toContain("/templates</loc>");
+  expect(sitemap).toContain("/templates/password-reset</loc>");
+  const starterUrls = sitemap.match(/\/templates\/[a-z0-9-]+<\/loc>/gu) ?? [];
+  expect(starterUrls).toHaveLength(24);
   expect(sitemap).not.toContain("/examples");
 });
 
@@ -640,6 +645,7 @@ test("every page's links and assets resolve", async ({
       "/docs/email-clients",
       "/playground",
       "/templates",
+      "/templates/password-reset",
       "/compare",
       "/compare/unlayer",
       "/convert",
@@ -1093,4 +1099,145 @@ test("templates Specimen Bench cancels stale preview fetches when returning to a
   await page.waitForTimeout(250);
   await expect(frame).toHaveAttribute("data-preview-url", initialUrl ?? "");
   await expect(slot).not.toHaveAttribute("data-loading");
+});
+
+const DETAIL_WCAG_TAGS = [
+  "wcag2a",
+  "wcag2aa",
+  "wcag21a",
+  "wcag21aa",
+  "wcag22aa",
+];
+
+test("starter email detail page proofs widths, copies snippet, hands off to Playground, and has zero errors or overflow", async ({
+  page,
+}, testInfo) => {
+  await stubClipboard(page, false);
+  const pageErrors: string[] = [];
+  const consoleErrors: string[] = [];
+  const previewHtmlRequests: string[] = [];
+  const traceSnapshots = hasTraceSnapshots(testInfo);
+
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() !== "error") {
+      return;
+    }
+    if (
+      traceSnapshots &&
+      msg.text() === SANDBOX_SRCDOC_MSG &&
+      msg.location().url === "about:srcdoc"
+    ) {
+      return;
+    }
+    consoleErrors.push(msg.text());
+  });
+  page.on("request", (req) => {
+    const { pathname } = new URL(req.url());
+    if (pathname.endsWith(".preview.html")) {
+      previewHtmlRequests.push(pathname);
+    }
+  });
+
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.goto("/templates/password-reset");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Password reset" })
+  ).toBeVisible();
+
+  const frame = page.locator("iframe[data-tpl-frame]");
+  await expect(frame).not.toHaveAttribute("src");
+  await expect(frame).toHaveAttribute("srcdoc", /<!doctype html>/iu);
+  expect(await countPreviewScripts(frame)).toBe(0);
+
+  // Width toggle switches Desktop 600px <-> Phone 375px and updates aria-pressed.
+  const desktopBtn = page.getByRole("button", { name: "Desktop 600px" });
+  const phoneBtn = page.getByRole("button", { name: "Phone 375px" });
+  const slot = page.locator("[data-tpl-slot]");
+  await expect(desktopBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(phoneBtn).toHaveAttribute("aria-pressed", "false");
+  await expect(slot).toHaveAttribute("data-width", "desktop");
+
+  await phoneBtn.click();
+  await expect(phoneBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(desktopBtn).toHaveAttribute("aria-pressed", "false");
+  await expect(slot).toHaveAttribute("data-width", "phone");
+  await expect(page.locator("[data-tpl-live]")).toContainText("Phone 375px");
+
+  await desktopBtn.click();
+  await expect(desktopBtn).toHaveAttribute("aria-pressed", "true");
+  await expect(slot).toHaveAttribute("data-width", "desktop");
+
+  // Copy button copies the renderEmail(passwordReset.email) snippet.
+  const copyBtn = page.locator("[data-tpl-copy]");
+  await copyBtn.click();
+  await expect(copyBtn).toHaveText("Copied");
+  const copied = await page.evaluate(
+    () => (window as unknown as { copied: string[] }).copied
+  );
+  expect(copied).toHaveLength(1);
+  expect(copied[0]).toContain("passwordReset.email");
+
+  // Zero horizontal overflow on desktop and phone widths.
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ height: 844, width });
+    const overflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+    );
+    expect(overflow, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(
+      0
+    );
+  }
+
+  // Edit in Playground stages the JSON via sessionStorage and opens it in /playground.
+  await page.setViewportSize({ height: 900, width: 1440 });
+  await page.getByRole("button", { name: "Edit in Playground" }).click();
+  await page.waitForURL(/\/playground$/u);
+  const shell = page.locator("mailquilt-shell");
+  await expect(shell.getByText("Reset your password").first()).toBeVisible();
+  const remaining = await page.evaluate(
+    (key) => sessionStorage.getItem(key),
+    PLAYGROUND_HANDOFF_KEY
+  );
+  expect(remaining).toBeNull();
+
+  expect(previewHtmlRequests).toStrictEqual([]);
+  expect(pageErrors).toStrictEqual([]);
+  expect(consoleErrors).toStrictEqual([]);
+});
+
+test("starter email detail page passes axe-core WCAG 2.2 AA in light and dark themes on desktop and phone", async ({
+  page,
+}) => {
+  const cases: { height: number; theme: "dark" | "light"; width: number }[] = [
+    { height: 900, theme: "light", width: 1440 },
+    { height: 900, theme: "dark", width: 1440 },
+    { height: 844, theme: "light", width: 390 },
+    { height: 844, theme: "dark", width: 390 },
+  ];
+
+  for (const { height, theme, width } of cases) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ height, width });
+    await page.goto("/templates/password-reset");
+    await page.evaluate((mode) => {
+      document.documentElement.dataset.theme = mode;
+    }, theme);
+    await expect(page.locator("iframe[data-tpl-frame]")).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page })
+      .exclude("iframe")
+      .setLegacyMode()
+      .withTags(DETAIL_WCAG_TAGS)
+      .analyze();
+    expect(
+      violations,
+      `WCAG 2.2 AA violations on /templates/password-reset (${width}px ${theme})`
+    ).toEqual([]);
+  }
 });
