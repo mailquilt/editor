@@ -416,7 +416,7 @@ export default defineConfig({
     },
     og: {
       description:
-        "MIT drag-and-drop email editor Web Component: direct HTML compiler (no MJML), WCAG 2.2 AA, and Unlayer/Beefree import.",
+        "MIT drag-and-drop email editor Web Component: direct HTML compiler (no MJML), WCAG 2.2 AA tested, and Unlayer/Beefree import.",
       enabled: true,
       logo: "/favicon.svg",
       titles: {

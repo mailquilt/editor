@@ -4,7 +4,7 @@
 
 Every entry is verified in CI against `loadDocument()`, `renderEmail()`, `renderText()`, and stream-aware `checkEmail()` with zero blocking Problems. Checks cover WCAG AA contrast, Merge Tags, descriptive link text, Gmail clipping ceilings (≤30 KB transactional, ≤80 KB marketing), and proper transactional vs. marketing footer compliance.
 
-Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA tested accessibility (axe-core + manual VoiceOver; NVDA & High Contrast pending) for any web app. [Preview all 24 Starter emails and 20 Saved Rows live](https://editor.mailquilt.com/templates).
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA tested ([accessibility statement](https://editor.mailquilt.com/docs/accessibility)) for any web app. [Preview all 24 Starter emails and 20 Saved Rows live](https://editor.mailquilt.com/templates).
 
 ## Prerequisites
 
