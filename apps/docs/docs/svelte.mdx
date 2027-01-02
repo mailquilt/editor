@@ -1,0 +1,167 @@
+---
+title: Svelte email editor
+description: Embed the Mailquilt email editor Web Component in Svelte 5 and SvelteKit with @mailquilt/editor/svelte types, custom events, and client-only SSR guards.
+seo:
+  title: "Svelte 5 & SvelteKit email editor guide"
+---
+
+There's no separate Svelte wrapper package. Svelte 5 recognizes `<mailquilt-editor>` and `<mailquilt-shell>` as custom elements from the hyphen in their tag names, so no Vite compiler plugin option is required. Mailquilt's tests build the component on this page in a Svelte 5 app, check it with `svelte-check --fail-on-warnings` (strict mode, `skipLibCheck: false`), and run it in a browser.
+
+```package-install
+npm install @mailquilt/editor
+```
+
+## Add Svelte TypeScript types
+
+Add one declaration file in `src/` so `svelte-check` and TypeScript know the props and `onmq-*` event types for `<mailquilt-editor>` and `<mailquilt-shell>`:
+
+<include meta='title="src/mailquilt.d.ts"'>
+  ./_quick-start/svelte/src/mailquilt.d.ts
+</include>
+
+Without this file, strict TypeScript rejects untyped `onmq-change`, `onmq-error`, and `onmq-presence` handlers and leaves custom element props unchecked.
+
+## Use `<mailquilt-editor>` in a component
+
+Create a starter document beside the component (or load one from your server):
+
+<include meta='title="src/starter-email.ts"'>
+  ./_quick-start/starter-email.ts
+</include>
+
+Then use `<mailquilt-editor>` directly in your `.svelte` component:
+
+<include meta='title="src/email-editor.svelte"'>
+  ./_quick-start/svelte/src/email-editor.svelte
+</include>
+
+- **`value={email}`** sets the DOM `value` property directly because importing `@mailquilt/editor` registers the element before the component mounts.
+- **`onmq-change` and `onmq-error`** follow Svelte 5's event attribute naming (`on` + event name). Svelte attaches them when creating the element, so `onmq-error` catches initial document refusals immediately.
+- **`$state.raw`** stores the document without deep proxy wrapping. Each edit emits a new immutable Format `v7` object, so shallow tracking avoids proxy overhead and keeps the plain object intact.
+- **`bind:this={editor}`** gives typed access to `MailquiltEditor` methods (`exportHtml()`, `exportText()`, `apply()`, `select()`, `subscribeOperations()`, `applyRemote()`, `setPresence()`, and `clearPresence()`).
+
+This example keeps the draft in `localStorage` so it runs standalone. In production, send `event.detail.document` to your server using the debounced queue in [Save emails to your server](/docs/save-emails), and avoid writing stale server responses back to `email`.
+
+## Pass host properties and use `<mailquilt-shell>`
+
+Object arrays (`mergeTags`, `presence`, `comments`) and callbacks (`uploadImage`, `saveRow`, `updateSyncedRow`) avoid an `on*` prefix so Svelte 5 sets them as element properties instead of DOM event listeners:
+
+```svelte title="src/configured-editor.svelte"
+<script lang="ts">
+  import "@mailquilt/editor";
+  import type { EmailDocument } from "@mailquilt/editor";
+
+  let { initial }: { initial: EmailDocument } = $props();
+  let email = $state.raw(initial);
+
+  const mergeTags = [
+    { label: "First name", name: "first_name" },
+    { name: "unsubscribe_url", unsubscribe: true },
+  ];
+
+  const uploadImage = async (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch("/api/uploads", { body: form, method: "POST" });
+    const data = (await res.json()) as { url: string };
+    return { url: data.url };
+  };
+</script>
+
+<mailquilt-editor
+  {mergeTags}
+  {uploadImage}
+  value={email}
+  theme="auto"
+  onmq-change={(event) => {
+    email = event.detail.document;
+  }}
+></mailquilt-editor>
+```
+
+For a whole editor page with header, Import/Export controls, and browser saving, mount `<mailquilt-shell>` in a sized container. `@mailquilt/editor/svelte` types both `save-key` and `saveKey`:
+
+```svelte title="src/email-page.svelte"
+<div style="height: 100dvh">
+  <mailquilt-shell
+    actions="export-html"
+    heading="Newsletter"
+    save-key="my-app:user-1:email-1"
+    theme="auto"
+    value={email}
+    onmq-change={(event) => {
+      email = event.detail.document;
+    }}
+  ></mailquilt-shell>
+</div>
+```
+
+See [The Shell](/docs/shell) for the full list of Shell attributes and slots.
+
+## Client-only loading in SvelteKit (SSR)
+
+`@mailquilt/editor` references `HTMLElement` and calls `customElements.define()`, so importing it at the top level of a SvelteKit route fails during server rendering. Guard the dynamic import with `browser` from `$app/environment` inside `onMount()` and wait until `ready` is `true` before passing `value`:
+
+```svelte title="src/lib/components/SvelteKitEmailEditor.svelte"
+<script lang="ts">
+  import { browser } from "$app/environment";
+  import type { EmailDocument } from "@mailquilt/editor";
+  import { onMount } from "svelte";
+
+  let { initial }: { initial: EmailDocument } = $props();
+  let email = $state.raw(initial);
+  let ready = $state(false);
+
+  onMount(async () => {
+    if (!browser) return;
+    await import("@mailquilt/editor");
+    ready = true;
+  });
+</script>
+
+{#if ready}
+  <mailquilt-editor
+    value={email}
+    onmq-change={(event) => {
+      email = event.detail.document;
+    }}
+  ></mailquilt-editor>
+{:else}
+  <mailquilt-editor aria-busy="true"></mailquilt-editor>
+{/if}
+```
+
+Waiting for `ready` matters in Svelte 5 too: Svelte checks whether `"value" in element` when deciding between property assignment and attribute serialization, so the custom element must be defined first.
+
+## Render email HTML on the server
+
+Compile saved Format `v7` JSON in a SvelteKit `+server.ts` endpoint or form action using [`@mailquilt/renderer`](/docs/render-on-a-server). It runs on Node 22+ with no browser DOM:
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer
+```
+
+```ts title="src/routes/api/emails/render/+server.ts"
+import { loadDocument } from "@mailquilt/core";
+import { renderEmail, renderText } from "@mailquilt/renderer";
+import { error, json } from "@sveltejs/kit";
+import type { RequestHandler } from "./$types";
+
+export const POST: RequestHandler = async ({ request }) => {
+  const body = await request.json();
+  const loaded = loadDocument(body);
+  if (!loaded.ok) {
+    error(400, loaded.reason);
+  }
+
+  const html = await renderEmail(loaded.document);
+  const text = renderText(loaded.document);
+  return json({ html, text });
+};
+```
+
+## Next
+
+- [Editor API](/docs/api): every host property, event, slot, and Content Security Policy directive.
+- [Save emails to your server](/docs/save-emails): debounced, ordered saves without wiping undo history.
+- [Send an email](/docs/send-email): fill Merge Tags on your server and send through Resend, Amazon SES, SendGrid, Postmark, or Nodemailer.

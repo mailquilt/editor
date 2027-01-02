@@ -5,7 +5,30 @@ seo:
   title: "Email editor for Vue, Angular and Svelte"
 ---
 
-There's no Mailquilt component for these frameworks. The editor is a Web Component, so each of them uses the `<mailquilt-editor>` element directly, as the [quick start](./quick-start) does. Mailquilt's tests build the code on this page in a Vue 3.5, an Angular 22 and a Svelte 5 app, type-check it, and run it in a browser, so it works as written.
+There's no Mailquilt wrapper package for these frameworks. The editor is a Web Component, so each framework uses `<mailquilt-editor>` and `<mailquilt-shell>` directly, as the [quick start](./quick-start) does. Mailquilt's tests build the code on this page in Vue 3.5, Angular 22, and Svelte 5 apps, type-check it, and run it in a browser, so it works as written.
+
+## Dedicated framework guides
+
+<CardGroup cols={2}>
+  <Card title="Vue 3 & Nuxt" href="/docs/vue">
+    Vite and Nuxt custom-element config, `@mailquilt/editor/vue` types,
+    `:value.prop`, and Nuxt SSR loading.
+  </Card>
+  <Card title="Svelte 5 & SvelteKit" href="/docs/svelte">
+    Svelte 5 custom element bindings, `@mailquilt/editor/svelte` types, `onmq-*`
+    events, and SvelteKit SSR guards.
+  </Card>
+  <Card title="Angular" href="/docs/angular">
+    Standalone component setup with `CUSTOM_ELEMENTS_SCHEMA`, signal bindings,
+    and `isPlatformBrowser` SSR guards.
+  </Card>
+  <Card title="Next.js App Router" href="/docs/nextjs">
+    `"use client"` boundaries, `next/dynamic`, React 19 JSX types, Server
+    Actions, and `next.config.ts` CSP headers.
+  </Card>
+</CardGroup>
+
+Looking for plain React or a no-build CDN page? See [React email editor](./react) and [HTML, no build step](./html).
 
 ```package-install
 npm install @mailquilt/editor
@@ -52,7 +75,7 @@ For types, add this file to your `src` folder:
 
 `@mailquilt/editor/vue` tells Vue's templates about `<mailquilt-editor>` and `<mailquilt-shell>`: their properties as props, `$event` in `@mq-change` and `@mq-error`, and the element `useTemplateRef` gives you. Without it, `vue-tsc` doesn't check any of them.
 
-[Vue and Web Components](https://vuejs.org/guide/extras/web-components.html) has the details.
+[Vue and Web Components](https://vuejs.org/guide/extras/web-components.html) has the details. For Nuxt `<ClientOnly>` loading, host properties, and Nitro server rendering, see the full [Vue email editor guide](./vue).
 
 ## Angular
 
@@ -68,7 +91,7 @@ Add `CUSTOM_ELEMENTS_SCHEMA` to the component that uses the element, so Angular 
 
 There's nothing to add for types. Unless your `tsconfig.json` turns `strictTemplates` off, Angular types `$event` in `(mq-change)` and `(mq-error)`, and `#editor`, from the types `@mailquilt/editor` gives the element. Angular doesn't check what's bound to an element's properties, so it doesn't check `[value]`.
 
-Angular's [advanced component configuration](https://angular.dev/guide/components/advanced-configuration) covers `CUSTOM_ELEMENTS_SCHEMA`.
+Angular's [advanced component configuration](https://angular.dev/guide/components/advanced-configuration) covers `CUSTOM_ELEMENTS_SCHEMA`. For `isPlatformBrowser` SSR guards and `<mailquilt-shell>`, see the full [Angular email editor guide](./angular).
 
 ## Svelte
 
@@ -88,7 +111,7 @@ For types, add this file to your `src` folder:
   ./_quick-start/svelte/src/mailquilt.d.ts
 </include>
 
-`@mailquilt/editor/svelte` tells Svelte about the attributes of `<mailquilt-editor>` and `<mailquilt-shell>`: their properties, and the events `onmq-change` and `onmq-error` get. Without it, the events have no types, which strict TypeScript refuses, and the properties aren't checked.
+`@mailquilt/editor/svelte` tells Svelte about the attributes of `<mailquilt-editor>` and `<mailquilt-shell>`: their properties, and the events `onmq-change` and `onmq-error` get. Without it, the events have no types, which strict TypeScript refuses, and the properties aren't checked. For SvelteKit `browser`/`onMount` SSR guards and `+server.ts` rendering, see the full [Svelte email editor guide](./svelte).
 
 ## The Shell
 
@@ -96,4 +119,4 @@ For types, add this file to your `src` folder:
 
 ## With server rendering
 
-In Nuxt, Angular with server rendering or SvelteKit, the server sends an empty `<mailquilt-editor>`, and the editor imports and starts in the browser (never import `@mailquilt/editor` at the top level of a module evaluated on the server, since it references `HTMLElement`). See [Server rendering in React](./react#server-rendering-nextjs-react-router-tanstack-start-astro) for the client-only loading pattern.
+In Next.js, Nuxt, Angular SSR, or SvelteKit, the server sends an empty `<mailquilt-editor>`, and the editor imports and starts in the browser (never import `@mailquilt/editor` at the top level of a module evaluated on the server, since it references `HTMLElement`). Follow the dedicated SSR guide for your framework: [Next.js](./nextjs), [Vue & Nuxt](./vue), [Svelte & SvelteKit](./svelte), [Angular](./angular), or [React](./react#server-rendering-nextjs-react-router-tanstack-start-astro).

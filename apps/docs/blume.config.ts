@@ -248,7 +248,15 @@ export default defineConfig({
             label: "Get started",
           },
           {
-            items: ["/docs/html", "/docs/react", "/docs/other-frameworks"],
+            items: [
+              "/docs/html",
+              "/docs/react",
+              "/docs/nextjs",
+              "/docs/vue",
+              "/docs/svelte",
+              "/docs/angular",
+              "/docs/other-frameworks",
+            ],
             label: "Frameworks",
           },
           {
@@ -291,6 +299,16 @@ export default defineConfig({
           },
           {
             items: [
+              "/docs/integrations/resend",
+              "/docs/integrations/aws-ses",
+              "/docs/integrations/sendgrid",
+              "/docs/integrations/postmark",
+              "/docs/integrations/nodemailer",
+            ],
+            label: "Sending integrations",
+          },
+          {
+            items: [
               "/docs/api",
               "/docs/document-format",
               "/docs/theme-tokens",
@@ -315,7 +333,6 @@ export default defineConfig({
   },
   redirects: [
     { from: "/docs/cli-and-mcp", status: 301, to: "/docs/cli" },
-    { from: "/docs/nextjs", status: 301, to: "/docs/react" },
     { from: "/examples", status: 301, to: "/templates" },
     { from: "/examples/product-update", status: 301, to: "/templates" },
     { from: "/examples/receipt", status: 301, to: "/templates" },

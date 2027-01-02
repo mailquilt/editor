@@ -1,0 +1,129 @@
+---
+title: Send with SendGrid
+description: Compile Mailquilt JSON to HTML and plain text with @mailquilt/renderer, configure Handlebars or Jinja Merge Tags, run checkEmail(), and send via SendGrid.
+seo:
+  title: "Send Mailquilt email HTML with SendGrid"
+---
+
+Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text on Node 22+, fill Merge Tags or export SendGrid dynamic template syntax, and send through `@sendgrid/mail`.
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer @sendgrid/mail
+```
+
+## Render, fill Merge Tags, and send
+
+Compile the document to HTML (`renderEmail()`) and plain text (`renderText()`), fill each recipient's Merge Tags on your server, and send both bodies with `sgMail.send()`:
+
+<include meta='title="render.js"'>../_code/render.js</include>
+
+<include meta='title="send-sendgrid.js"'>../_code/send-sendgrid.js</include>
+
+`fillMergeTags()` and `fillTextMergeTags()` come from [`fill-merge-tags.js`](/docs/send-email#fill-merge-tags-yourself). They escape `&`, `<`, `>`, `"`, and `'` in HTML so recipient values cannot inject markup or break out of `href="..."`, keep subject and plain text raw, and throw if any `{{tag}}` is missing a value.
+
+- **Validate link values on your server.** Escaping HTML attributes stops values from breaking out of `href="..."`, but does not block URL schemes like `javascript:`. Construct URL values such as `unsubscribe_url` on your server.
+- **Sync vs. async errors.** `renderEmail()` and `checkEmail()` reject Promises with `MailquiltError` on invalid documents, while `renderText()` throws synchronously.
+
+## Check the email before sending
+
+Run `checkEmail()` before calling `sgMail.send()` to catch missing alt text, placeholder links, unknown Merge Tags, Gmail 102 KB clipping, or a missing unsubscribe link. Pass the pre-rendered `html` string so `checkEmail()` measures it without compiling twice:
+
+```ts title="check-and-send-sendgrid.ts"
+import { loadDocument } from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import sgMail from "@sendgrid/mail";
+
+import { fillMergeTags, fillTextMergeTags } from "./fill-merge-tags.js";
+
+sgMail.setApiKey(process.env.SENDGRID_API_KEY ?? "");
+
+const MERGE_TAGS = [
+  { name: "first_name" },
+  { name: "unsubscribe_url", unsubscribe: true },
+] as const;
+
+export async function checkAndSendWithSendGrid({
+  email,
+  from,
+  subject,
+  to,
+  values,
+}: {
+  email: unknown;
+  from: string;
+  subject: string;
+  to: string;
+  values: Record<string, string>;
+}) {
+  const loaded = loadDocument(email);
+  if (!loaded.ok) {
+    throw new Error(`Invalid email document: ${loaded.reason}`);
+  }
+
+  const rawHtml = await renderEmail(loaded.document);
+  const findings = await checkEmail(loaded.document, {
+    compatibility: true,
+    html: rawHtml,
+    mergeTags: MERGE_TAGS,
+    subject,
+  });
+  const blocking = findings.filter((item) => item.severity !== "advisory");
+  if (blocking.length > 0) {
+    throw new Error(
+      `Blocked send (${blocking.map((item) => item.code).join(", ")})`
+    );
+  }
+
+  return sgMail.send({
+    from,
+    html: fillMergeTags(rawHtml, values),
+    subject: fillTextMergeTags(subject, values),
+    text: fillTextMergeTags(renderText(loaded.document), values),
+    to,
+  });
+}
+```
+
+When `compatibility: true` is enabled, offline Can I email advisories carry `severity: "advisory"`. Filter on `item.severity !== "advisory"` before blocking a send.
+
+## SendGrid dynamic templates and `mergeTagSyntax`
+
+[SendGrid dynamic templates](https://www.twilio.com/docs/sendgrid/for-developers/sending-email/using-handlebars) use Handlebars (`{{name}}`) and HTML-escape double-brace values automatically, while triple braces (`{{{name}}}`) skip escaping. Mailquilt's default `mergeTagSyntax` is `"handlebars"`, so compiled HTML already uses `{{name}}` tags, `{{#if}}` conditions, and `{{#each}}` loops:
+
+```ts title="export-sendgrid-template.ts"
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+// Default Handlebars output for SendGrid dynamic templates
+const templateHtml = await renderEmail(email, {
+  mergeTagSyntax: "handlebars",
+});
+const templateText = renderText(email, {
+  mergeTagSyntax: "handlebars",
+});
+```
+
+Keep these details in mind when letting SendGrid's stored templates fill tags:
+
+- **Use two braces for untrusted values.** Mailquilt leaves `{{{first_name}}}` in text as typed, and SendGrid fills triple braces without HTML escaping. Tell authors to use `{{first_name}}`.
+- **Test URLs containing `&`.** Link and image URLs cannot start with triple braces, so SendGrid escapes `&` to `&amp;` in URLs — valid in HTML, but test a link with query parameters before shipping.
+- **Check helper syntax on dynamic Conditions.** Mailquilt's `"handlebars"` output compiles Display Conditions with `equals` into `{{#if (eq plan "pro")}}…{{/if}}` and Loops into `{{#each order.items as |item|}}…{{/each}}`. If your SendGrid template setup requires SendGrid's `{{#equals}}` block helper syntax or you want identical output across providers, evaluate a `persona` on your server with `renderEmail(email, { persona })` and send the finished HTML via `sgMail.send()`.
+
+See [Dynamic emails](/docs/dynamic-emails) for the full `mergeTagSyntax` table (`"handlebars"`, `"liquid"`, `"jinja"`, `"mailchimp"`, or `{ open, close }`).
+
+## High-throughput batch sends
+
+When sending to many recipients in one process, call `createRenderer()` once at startup to preload the compiler and use synchronous `renderEmail()` and `renderText()`:
+
+```ts title="sendgrid-renderer.ts"
+import { createRenderer } from "@mailquilt/renderer";
+
+const renderer = await createRenderer();
+const baseHtml = renderer.renderEmail(email);
+const baseText = renderer.renderText(email);
+```
+
+## Next
+
+- [Send an email](/docs/send-email): comparison of Merge Tag escaping across ESPs and the full `fill-merge-tags.js` helper.
+- [Render on a server](/docs/render-on-a-server): all `renderEmail()`, `renderText()`, and `checkEmail()` options.
+- [Dynamic emails](/docs/dynamic-emails): Display Conditions, repeating Loops, and Test Personas.

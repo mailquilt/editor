@@ -1,0 +1,142 @@
+---
+title: Send with Nodemailer
+description: Compile Mailquilt Format v7 JSON to HTML and plain text with @mailquilt/renderer, fill Merge Tags on your server, run checkEmail(), and send over SMTP.
+seo:
+  title: "Send Mailquilt email HTML with Nodemailer"
+---
+
+Use `@mailquilt/renderer` to compile a saved Mailquilt Format `v7` JSON document (`BlocksDocument` or `HtmlDocument`) into email-client HTML and plain text on Node 22+, fill Merge Tags on your server, and send over any SMTP server with [Nodemailer](https://nodemailer.com/).
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer nodemailer
+```
+
+## Render, fill Merge Tags, and send over SMTP
+
+Nodemailer sends directly over SMTP and has no stored template engine. Compile the document to HTML (`renderEmail()`) and plain text (`renderText()`), fill each recipient's Merge Tags on your server, and pass both bodies to `transport.sendMail()`:
+
+<include meta='title="render.js"'>../_code/render.js</include>
+
+<include meta='title="send-nodemailer.js"'>../_code/send-nodemailer.js</include>
+
+`fillMergeTags()` and `fillTextMergeTags()` come from [`fill-merge-tags.js`](/docs/send-email#fill-merge-tags-yourself). They escape `&`, `<`, `>`, `"`, and `'` in HTML so recipient values cannot add markup or close `href="..."`, leave subject and plain text raw, and throw if any `{{tag}}` has no value.
+
+- **Keep `requireTLS: true` on port 587** (or use `secure: true` on port 465) so credentials and message bodies never fall back to unencrypted SMTP.
+- **Validate link values on your server.** HTML attribute escaping prevents breaking out of `href="..."`, but does not block URL schemes such as `javascript:`. Generate link values like `unsubscribe_url` on your server.
+- **Sync vs. async errors.** `renderEmail()` and `checkEmail()` reject Promises with `MailquiltError` when a document fails `loadDocument()`, whereas `renderText()` throws synchronously.
+
+## Check the email before sending
+
+Run `checkEmail()` before sending to catch missing alt text, placeholder links, unknown Merge Tags, Gmail 102 KB clipping, or a missing unsubscribe link. Pass the already-rendered `html` string so `checkEmail()` measures it without compiling twice:
+
+```ts title="check-and-send-nodemailer.ts"
+import { loadDocument } from "@mailquilt/core";
+import { checkEmail, renderEmail, renderText } from "@mailquilt/renderer";
+import nodemailer from "nodemailer";
+
+import { fillMergeTags, fillTextMergeTags } from "./fill-merge-tags.js";
+
+const transport = nodemailer.createTransport({
+  auth: {
+    pass: process.env.SMTP_PASS,
+    user: process.env.SMTP_USER,
+  },
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT || 587),
+  requireTLS: true,
+});
+
+const MERGE_TAGS = [
+  { name: "first_name" },
+  { name: "unsubscribe_url", unsubscribe: true },
+] as const;
+
+export async function checkAndSendWithNodemailer({
+  email,
+  from,
+  subject,
+  to,
+  values,
+}: {
+  email: unknown;
+  from: string;
+  subject: string;
+  to: string;
+  values: Record<string, string>;
+}) {
+  const loaded = loadDocument(email);
+  if (!loaded.ok) {
+    throw new Error(`Invalid email document: ${loaded.reason}`);
+  }
+
+  const rawHtml = await renderEmail(loaded.document);
+  const findings = await checkEmail(loaded.document, {
+    compatibility: true,
+    html: rawHtml,
+    mergeTags: MERGE_TAGS,
+    subject,
+  });
+  const blocking = findings.filter((item) => item.severity !== "advisory");
+  if (blocking.length > 0) {
+    throw new Error(
+      `Blocked send (${blocking.map((item) => item.code).join(", ")})`
+    );
+  }
+
+  return transport.sendMail({
+    from,
+    html: fillMergeTags(rawHtml, values),
+    subject: fillTextMergeTags(subject, values),
+    text: fillTextMergeTags(renderText(loaded.document), values),
+    to,
+  });
+}
+```
+
+When `compatibility: true` is passed, offline Can I email advisories carry `severity: "advisory"`. Filter on `item.severity !== "advisory"` so client notes do not block sends.
+
+## Personalizing Conditions, Loops, and translations per recipient
+
+Because SMTP relays do not evaluate template logic, evaluate Mailquilt's Format `v7` Display Conditions, repeating Loops, Merge Tag fallbacks, and translations directly on your server using `persona` and `locale`:
+
+```ts title="render-dynamic-smtp.ts"
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+const persona = {
+  id: "recipient-4012",
+  name: "Maya",
+  values: {
+    first_name: "Maya",
+    order: {
+      items: [
+        { price: "$24", title: "Linen Scarf" },
+        { price: "$48", title: "Wool Throw" },
+      ],
+    },
+    plan: "pro",
+  },
+};
+
+const html = await renderEmail(email, { locale: "en", persona });
+const text = renderText(email, { locale: "en", persona });
+```
+
+If an email has no Conditions or Loops and you only need simple tag replacement, `sampleValues` also substitutes known `{{name}}` tags (HTML-escaped in `renderEmail()`, raw in `renderText()`) — though unlike `fillMergeTags()`, `sampleValues` leaves unknown tags untouched rather than throwing. Use `fillMergeTags()` when you want missing tags to fail fast before sending.
+
+## High-throughput SMTP queues
+
+For queue workers sending to many recipients over a pooled Nodemailer transport (`pool: true`), call `createRenderer()` once at startup to preload the compiler and render synchronously per recipient:
+
+```ts title="smtp-queue-renderer.ts"
+import { createRenderer } from "@mailquilt/renderer";
+
+const renderer = await createRenderer();
+const html = renderer.renderEmail(email, { persona });
+const text = renderer.renderText(email, { persona });
+```
+
+## Next
+
+- [Send an email](/docs/send-email): comparison of Merge Tag escaping across ESPs and the full `fill-merge-tags.js` helper.
+- [Render on a server](/docs/render-on-a-server): all `renderEmail()`, `renderText()`, and `checkEmail()` options.
+- [Dynamic emails](/docs/dynamic-emails): Display Conditions, repeating Loops, and Test Personas.

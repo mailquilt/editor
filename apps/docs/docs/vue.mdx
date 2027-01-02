@@ -1,0 +1,184 @@
+---
+title: Vue email editor
+description: Use the Mailquilt Web Component email editor in Vue 3.5 and Nuxt with custom-element compiler config, @mailquilt/editor/vue types, and SSR rendering.
+seo:
+  title: "Vue 3 & Nuxt drag-and-drop email editor"
+---
+
+There's no separate Vue wrapper package. `<mailquilt-editor>` and `<mailquilt-shell>` are Web Components that Vue 3.5 binds directly in templates. Mailquilt's tests build the Vue component and Vite config on this page with Vue 3.5, check them with `vue-tsc` (strict mode, `skipLibCheck: false`), and run them in a browser.
+
+```package-install
+npm install @mailquilt/editor
+```
+
+## Configure Vue's custom element check
+
+Tell Vue's template compiler that tags starting with `mailquilt-` are custom elements, not Vue components, in your Vite config:
+
+<include meta='title="vite.config.js"'>
+  ./_quick-start/vue/vite.config.js
+</include>
+
+In Nuxt, add the same compiler option in `nuxt.config.ts`:
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  vue: {
+    compilerOptions: {
+      isCustomElement: (tag) => tag.startsWith("mailquilt-"),
+    },
+  },
+});
+```
+
+## Add TypeScript template types
+
+Add one declaration file in `src/` so `vue-tsc` checks `<mailquilt-editor>` and `<mailquilt-shell>` props, `$event` payloads on `@mq-change`, `@mq-error`, and `@mq-presence`, and the element returned by `useTemplateRef()`:
+
+<include meta='title="src/mailquilt.d.ts"'>
+  ./_quick-start/vue/src/mailquilt.d.ts
+</include>
+
+Without this reference, `vue-tsc` falls back to untyped custom elements and skips checking prop and event types.
+
+## Use `<mailquilt-editor>` in a component
+
+Create a starter document beside the component (or load one from your server):
+
+<include meta='title="src/starter-email.ts"'>
+  ./_quick-start/starter-email.ts
+</include>
+
+Then bind `.prop` for the `value` object and listen to the editor's custom events:
+
+<include meta='title="src/email-editor.vue"'>
+  ./_quick-start/vue/src/email-editor.vue
+</include>
+
+- **`:value.prop`** sets `value` as a DOM property instead of an HTML attribute (attributes can only hold strings, whereas `value` is a Format `v7` object).
+- **`@mq-change` and `@mq-error`** attach listeners as Vue creates the element, so `@mq-error` is ready before the initial document is validated.
+- **`shallowRef`** keeps the email as the plain object emitted by the editor. Each edit produces a fresh immutable document object, so deep reactivity adds overhead with no benefit.
+- **`useTemplateRef("editor")`** gives typed access to `exportHtml()`, `exportText()`, `apply()`, `select()`, `subscribeOperations()`, `applyRemote()`, `setPresence()`, and `clearPresence()`.
+
+This example stores drafts in `localStorage` so it runs standalone. In production, send `event.detail.document` to your server using the debounced, ordered queue in [Save emails to your server](/docs/save-emails), and never pass stale server responses back into `:value.prop`.
+
+## Pass host properties and use `<mailquilt-shell>`
+
+All host properties — including object arrays like `mergeTags`, `presence`, and `comments`, and callback properties like `uploadImage` and `saveRow` — bind directly in Vue templates:
+
+```vue title="src/configured-editor.vue"
+<script setup lang="ts">
+import "@mailquilt/editor";
+import type { EmailDocument } from "@mailquilt/editor";
+import { shallowRef } from "vue";
+
+const props = defineProps<{ initial: EmailDocument }>();
+const email = shallowRef<EmailDocument>(props.initial);
+
+const mergeTags = [
+  { label: "First name", name: "first_name" },
+  { name: "unsubscribe_url", unsubscribe: true },
+];
+
+const uploadImage = async (file: File) => {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch("/api/uploads", { body: form, method: "POST" });
+  const data = (await res.json()) as { url: string };
+  return { url: data.url };
+};
+</script>
+
+<template>
+  <mailquilt-editor
+    :mergeTags="mergeTags"
+    :uploadImage="uploadImage"
+    :value.prop="email"
+    theme="auto"
+    @mq-change="email = $event.detail.document"
+  />
+</template>
+```
+
+For a complete editor page with header, Import/Export controls, and browser saving, use `<mailquilt-shell>` inside a container with an explicit height:
+
+```vue title="src/email-page.vue"
+<template>
+  <div style="height: 100dvh">
+    <mailquilt-shell
+      :value.prop="email"
+      actions="export-html"
+      heading="Newsletter"
+      save-key="my-app:user-1:email-1"
+      theme="auto"
+      @mq-change="email = $event.detail.document"
+    />
+  </div>
+</template>
+```
+
+`@mailquilt/editor/vue` types `<mailquilt-shell>` alongside `<mailquilt-editor>`. See [The Shell](/docs/shell) for all Shell options.
+
+## Client-only loading in Nuxt and Vue SSR
+
+`@mailquilt/editor` references `HTMLElement` and calls `customElements.define()`, so never import it at the top level of a component rendered on the server. In Nuxt, wrap the element in `<ClientOnly>` and dynamically import `@mailquilt/editor` inside `onMounted()`:
+
+```vue title="components/NuxtEmailEditor.vue"
+<script setup lang="ts">
+import type { EmailDocument } from "@mailquilt/editor";
+import { onMounted, ref, shallowRef } from "vue";
+
+const props = defineProps<{ initial: EmailDocument }>();
+const email = shallowRef<EmailDocument>(props.initial);
+const ready = ref(false);
+
+onMounted(async () => {
+  await import("@mailquilt/editor");
+  ready.value = true;
+});
+</script>
+
+<template>
+  <ClientOnly>
+    <mailquilt-editor
+      v-if="ready"
+      :value.prop="email"
+      @mq-change="email = $event.detail.document"
+    />
+    <mailquilt-editor v-else aria-busy="true" />
+  </ClientOnly>
+</template>
+```
+
+Waiting for `ready` ensures `mailquilt-editor` is registered before Vue sets `:value.prop`.
+
+## Render email HTML on the server
+
+Compile saved Format `v7` JSON on your server (such as a Nuxt Nitro route) using [`@mailquilt/renderer`](/docs/render-on-a-server). It runs on Node 22+ without Vue or a browser DOM:
+
+```package-install
+npm install @mailquilt/core @mailquilt/renderer
+```
+
+```ts title="server/api/emails/render.post.ts"
+import { loadDocument } from "@mailquilt/core";
+import { renderEmail, renderText } from "@mailquilt/renderer";
+
+export default defineEventHandler(async (event) => {
+  const body = await readBody(event);
+  const loaded = loadDocument(body);
+  if (!loaded.ok) {
+    throw createError({ statusCode: 400, statusMessage: loaded.reason });
+  }
+
+  const html = await renderEmail(loaded.document);
+  const text = renderText(loaded.document);
+  return { html, text };
+});
+```
+
+## Next
+
+- [Editor API](/docs/api): every host property, event, slot, and Content Security Policy directive.
+- [Save emails to your server](/docs/save-emails): debounced, ordered saves without losing edits.
+- [Send an email](/docs/send-email): fill Merge Tags on your server and send through Resend, Amazon SES, SendGrid, Postmark, or Nodemailer.
