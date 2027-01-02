@@ -1,4 +1,8 @@
-export { AiAdapterError, createFetchAiAdapter } from "./adapter.js";
+export {
+  AI_TASK_KINDS,
+  AiAdapterError,
+  createFetchAiAdapter,
+} from "./adapter.js";
 export type {
   AiAdapter,
   AiAdapterCallOptions,
@@ -8,6 +12,7 @@ export type {
   AiTaskKind,
   AiUsage,
   FetchAiAdapterOptions,
+  FetchLike,
 } from "./adapter.js";
 export {
   createAiClient,
