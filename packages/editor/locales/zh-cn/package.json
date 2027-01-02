@@ -1,0 +1,4 @@
+{
+  "main": "../../dist/locales/zh-cn.js",
+  "types": "../../dist/locales/zh-cn.d.ts"
+}

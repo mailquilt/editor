@@ -50,7 +50,7 @@ Check the app's framework and needs before installing anything:
 | Multi-ESP Merge Tags, Conditions, Loops, Personas | `mergeTags`, `mergeTagSyntax`, `condition`, `loop`, `personas` | [dynamic-emails.md](https://editor.mailquilt.com/docs/dynamic-emails.md) |
 | Locks, Synced Rows, RTL, translated emails | `lock`, `canLock`, `canUnlock`, `updateSyncedRow`, `applySyncedRowUpdate()`, `availableLocales` | [governance.md](https://editor.mailquilt.com/docs/governance.md) |
 | Real-time collaboration & review comments | `applyRemote()`, `loadOperations()`, `presence`, `mq-presence`, `comments`, `richTextPlugins` | [collaboration.md](https://editor.mailquilt.com/docs/collaboration.md) |
-| 8 built-in UI locales & custom strings | `@mailquilt/editor/locales/*` (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`), `getLocale()`, `strings` | [localization.md](https://editor.mailquilt.com/docs/localization.md) |
+| 16 built-in UI locales & custom strings | `@mailquilt/editor/locales/*` (`en`, `es`, `fr`, `de`, `pt-br`, `ja`, `ar`, `he`, `it`, `nl`, `pl`, `ko`, `zh-cn`, `zh-tw`, `tr`, `sv`), `getLocale()`, `mergeStrings()`, `strings` | [localization.md](https://editor.mailquilt.com/docs/localization.md) |
 | Starter emails & Saved Rows | `STARTER_EMAILS`, `SAVED_ROWS`, `TEMPLATE_MERGE_TAGS`, `saveRow` | [templates.md](https://editor.mailquilt.com/docs/templates.md) |
 | Opt-in BYO AI inside editor or `translateEmail()` | `createAiClient(adapter, options)`, `createFetchAiAdapter("/api/ai")`, `editor.ai` | [ai-assistant.md](https://editor.mailquilt.com/docs/ai-assistant.md) |
 | Editor CLI (`render`, `check`, `import`, `dev`) | `npx @mailquilt/editor-cli` | [cli.md](https://editor.mailquilt.com/docs/cli.md) |
