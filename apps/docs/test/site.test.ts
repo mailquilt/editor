@@ -10,6 +10,8 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { promisify } from "node:util";
 
+import { GMAIL_CLIP_BYTES } from "@mailquilt/renderer";
+
 import { starterEmail as fromJavaScript } from "../docs/_quick-start/starter-email.js";
 import { starterEmail as fromTypeScript } from "../docs/_quick-start/starter-email.ts";
 import {
@@ -17,6 +19,16 @@ import {
   convertEmailInput,
   MAX_IMPORT_BYTES,
 } from "../site/converter.ts";
+import { buildPreviewSrcdoc, simulateDarkModeHtml } from "../site/dark-sim.ts";
+import {
+  checkEmailHtmlInput,
+  EMAIL_CHECKER_SAMPLES,
+} from "../site/email-checker.ts";
+import {
+  convertHtmlToPlainText,
+  countMergeTags,
+  HTML_TO_TEXT_SAMPLES,
+} from "../site/html-to-text.ts";
 import {
   buildIndexNowPayloads,
   DEFAULT_SITE_URL,
@@ -482,5 +494,112 @@ describe("docs site Node checks", () => {
     } finally {
       await promisify(server.close.bind(server))();
     }
+  });
+
+  it("checkEmailHtmlInput runs real checkEmail() on clean, clipped >102 KB, and outlook samples plus guards >2 MB", async () => {
+    const clean = await checkEmailHtmlInput(EMAIL_CHECKER_SAMPLES.clean.html);
+    assert.equal(clean.ok, true);
+    if (clean.ok) {
+      assert.equal(clean.gmailState, "ok");
+      assert.equal(clean.blocking.length, 0);
+      assert.equal(clean.clientNotes.length, 0);
+      assert.ok(clean.document !== null);
+    }
+
+    const clipped = await checkEmailHtmlInput(
+      EMAIL_CHECKER_SAMPLES.clipped.html
+    );
+    assert.equal(clipped.ok, true);
+    if (clipped.ok) {
+      assert.equal(clipped.gmailState, "over");
+      assert.ok(clipped.bytes > GMAIL_CLIP_BYTES);
+      const blockingCodes = new Set(clipped.blocking.map((f) => f.code));
+      assert.ok(blockingCodes.has("html-too-large"));
+      assert.ok(blockingCodes.has("image-without-alt"));
+      assert.ok(blockingCodes.has("low-text-contrast"));
+      const advisoryFeatures = new Set(
+        clipped.clientNotes.map((f) => f.feature)
+      );
+      assert.ok(advisoryFeatures.has("rgba-background"));
+      assert.ok(advisoryFeatures.has("border-radius"));
+      assert.ok(advisoryFeatures.has("image-format"));
+      assert.ok(advisoryFeatures.has("dark-mode-contrast"));
+    }
+
+    const outlook = await checkEmailHtmlInput(
+      EMAIL_CHECKER_SAMPLES.outlook.html
+    );
+    assert.equal(outlook.ok, true);
+    if (outlook.ok) {
+      assert.ok(outlook.blocking.length > 0);
+      assert.ok(outlook.clientNotes.length >= 3);
+    }
+
+    const tooLarge = await checkEmailHtmlInput(
+      "a".repeat(MAX_IMPORT_BYTES + 1)
+    );
+    assert.equal(tooLarge.ok, false);
+    if (!tooLarge.ok) {
+      assert.equal(tooLarge.code, "too-large");
+    }
+  });
+
+  it("convertHtmlToPlainText toggles link URLs, strips scripts, and preserves Merge Tags", () => {
+    const withLinks = convertHtmlToPlainText(
+      HTML_TO_TEXT_SAMPLES["password-reset"].html,
+      { includeLinks: true }
+    );
+    assert.equal(withLinks.ok, true);
+    if (withLinks.ok) {
+      assert.ok(withLinks.text.includes("({{reset_url}})"));
+      assert.ok(withLinks.text.includes("{{user_email}}"));
+      assert.equal(withLinks.inputMergeTags, 6);
+      assert.equal(withLinks.outputMergeTags, 6);
+    }
+
+    const withoutLinks = convertHtmlToPlainText(
+      HTML_TO_TEXT_SAMPLES["password-reset"].html,
+      { includeLinks: false }
+    );
+    assert.equal(withoutLinks.ok, true);
+    if (withoutLinks.ok) {
+      assert.equal(withoutLinks.text.includes("({{reset_url}})"), false);
+      assert.ok(withoutLinks.text.includes("Choose a new password"));
+      assert.ok(withoutLinks.text.includes("{{user_email}}"));
+    }
+
+    const stripped = convertHtmlToPlainText(
+      "<script>alert(1)</script><p>Hello {{first_name}}</p>"
+    );
+    assert.equal(stripped.ok, true);
+    if (stripped.ok) {
+      assert.equal(stripped.text, "Hello {{first_name}}");
+    }
+
+    assert.equal(
+      countMergeTags("Hi {{ first_name }} and {{first_name}} and {{plan}}"),
+      2
+    );
+  });
+
+  it("simulateDarkModeHtml and buildPreviewSrcdoc harden preview head tags without mutating light mode", () => {
+    const html =
+      '<!doctype html><html><head></head><body style="background-color:#ffffff;color:#111113;"><p>Hi</p></body></html>';
+    assert.equal(simulateDarkModeHtml(html, "light"), html);
+    const darkened = simulateDarkModeHtml(html, "darken");
+    assert.ok(darkened.includes('data-mq-dark-sim="darken"'));
+    assert.equal(darkened.includes("background-color:#ffffff"), false);
+    const inverted = simulateDarkModeHtml(html, "invert");
+    assert.ok(inverted.includes('data-mq-dark-sim="invert"'));
+
+    const untrusted =
+      '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://evil.example"><meta name="referrer" content="unsafe-url"><base href="https://evil.example/"></head><body><p>Safe</p></body></html>';
+    const preview = buildPreviewSrcdoc(untrusted, "light");
+    assert.equal(/http-equiv\s*=\s*["']?refresh/iu.test(preview), false);
+    assert.equal(/unsafe-url/iu.test(preview), false);
+    assert.equal(/<base\b/iu.test(preview), false);
+    assert.ok(
+      preview.includes('<meta name="referrer" content="no-referrer"></head>')
+    );
   });
 });

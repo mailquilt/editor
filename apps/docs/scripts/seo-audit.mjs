@@ -141,7 +141,15 @@ const hasType = (node, expected) => {
     : rawType === expected;
 };
 
-for (const route of ["convert", "playground"]) {
+for (const route of [
+  "convert",
+  "convert/beefree-to-html",
+  "convert/mjml-to-html",
+  "convert/unlayer-to-html",
+  "playground",
+  "tools/email-checker",
+  "tools/html-to-text",
+]) {
   const html = readFileSync(path.join(distDir, route, "index.html"), "utf-8");
   const scripts = [
     ...html.matchAll(

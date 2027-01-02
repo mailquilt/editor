@@ -20,12 +20,27 @@ const PAGE_DEPENDENCIES: Record<string, readonly string[]> = {
     "site/project.ts",
   ],
   "/convert": [
+    "components/convert-workbench.astro",
     "site/convert-bench.ts",
     "site/converter.ts",
     "site/copy-button.ts",
     "site/measure.ts",
     "site/paint.ts",
     "site/playground-handoff.ts",
+  ],
+  "/tools": ["site/copy-button.ts", "site/project.ts"],
+  "/tools/email-checker": [
+    "site/copy-button.ts",
+    "site/dark-sim.ts",
+    "site/email-checker-page.ts",
+    "site/email-checker.ts",
+    "site/playground-handoff.ts",
+  ],
+  "/tools/html-to-text": [
+    "site/copy-button.ts",
+    "site/email-checker.ts",
+    "site/html-to-text-page.ts",
+    "site/html-to-text.ts",
   ],
   "/index": [
     "components/finale.astro",
@@ -97,13 +112,32 @@ const dependenciesFor = (name: string): readonly string[] => {
       "site/project.ts",
     ];
   }
+  if (name.startsWith("/convert/")) {
+    return PAGE_DEPENDENCIES["/convert"] ?? [];
+  }
   return PAGE_DEPENDENCIES[name] ?? [];
 };
 
-const pageFileFor = (name: string) =>
-  name.startsWith("/templates/")
-    ? path.join(SITE_IN_REPO, "pages", "templates", "[slug].astro")
-    : path.join(SITE_IN_REPO, "pages", `${name}.astro`);
+const resolvePageFile = (root: string, name: string): string | undefined => {
+  if (name.startsWith("/templates/")) {
+    const templateSlug = path.join(
+      SITE_IN_REPO,
+      "pages",
+      "templates",
+      "[slug].astro"
+    );
+    return existsSync(path.join(root, templateSlug)) ? templateSlug : undefined;
+  }
+  const direct = path.join(SITE_IN_REPO, "pages", `${name}.astro`);
+  if (existsSync(path.join(root, direct))) {
+    return direct;
+  }
+  const nestedIndex = path.join(SITE_IN_REPO, "pages", name, "index.astro");
+  if (existsSync(path.join(root, nestedIndex))) {
+    return nestedIndex;
+  }
+  return undefined;
+};
 
 /**
  * The date of the last commit that changed the page served at `route`, such as
@@ -114,14 +148,14 @@ const pageFileFor = (name: string) =>
  */
 export const pageLastModified = (route: string) => {
   const name = route.replace(/\/$/u, "") || "/index";
-  const file = pageFileFor(name);
   let root: string;
   try {
     root = git(["rev-parse", "--show-toplevel"], process.cwd());
   } catch {
     return;
   }
-  if (!existsSync(path.join(root, file))) {
+  const file = resolvePageFile(root, name);
+  if (!file) {
     return;
   }
   // A shallow clone has one commit, which `git log` gives for every file.
@@ -150,14 +184,14 @@ export const pageLastModified = (route: string) => {
  */
 export const pagePublished = (route: string) => {
   const name = route.replace(/\/$/u, "") || "/index";
-  const file = pageFileFor(name);
   let root: string;
   try {
     root = git(["rev-parse", "--show-toplevel"], process.cwd());
   } catch {
     return;
   }
-  if (!existsSync(path.join(root, file))) {
+  const file = resolvePageFile(root, name);
+  if (!file) {
     return;
   }
   try {

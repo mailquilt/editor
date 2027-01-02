@@ -1,0 +1,727 @@
+---
+// Browser-local HTML Email to Plain Text converter (/tools/html-to-text).
+// Generates a clean multipart/alternative plain-text email locally using
+// @mailquilt/renderer + @mailquilt/core while preserving Merge Tags.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import SitePage from "../../components/site-page.astro";
+import { SITE_URL } from "../../site/project.ts";
+
+const sampleList = [
+  { key: "password-reset", label: "Password reset" },
+  { key: "newsletter", label: "Newsletter" },
+] as const;
+
+const nodeSnippet = `import { createHtmlEmail } from "@mailquilt/core";
+import { renderEmail, renderText } from "@mailquilt/renderer";
+import { passwordReset } from "@mailquilt/templates";
+
+// Format v7 document -> HTML + plain text
+const html = await renderEmail(passwordReset.email);
+const text = renderText(passwordReset.email);
+
+// Raw email HTML -> sanitized plain text
+const fromRaw = renderText(createHtmlEmail({ html }));`;
+
+const htmlToTextAppSchema = {
+  "@id": `${SITE_URL}/tools/html-to-text#app`,
+  "@type": "WebApplication",
+  applicationCategory: "DeveloperApplication",
+  browserRequirements: "Chrome 111+, Firefox 121+, Safari 16.4+",
+  description:
+    "Browser-local converter turning HTML email markup into a clean multipart/alternative plain-text part while sanitizing scripts and preserving Merge Tags.",
+  isAccessibleForFree: true,
+  name: "Mailquilt HTML Email to Plain Text Converter",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  operatingSystem: "Web",
+  publisher: { "@id": "https://mailquilt.com#organization" },
+  url: `${SITE_URL}/tools/html-to-text`,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/tools", label: "Tools" },
+    { href: "/tools/html-to-text", label: "HTML to Plain Text" },
+  ]}
+  description="Convert HTML emails to clean multipart/alternative plain text locally in your browser. Strips scripts, preserves Merge Tags, and toggles link URLs."
+  extraJsonLd={[htmlToTextAppSchema]}
+  structuredDataType="WebPage"
+  title="HTML Email to Plain Text Converter — Mailquilt Editor"
+>
+  <header class="site-intro h2t-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Convert HTML email to plain text</h1>
+      <p class="site-lead">
+        Generate a clean <code>multipart/alternative</code> plain-text part from
+        email HTML with <code>renderText()</code>. Sanitizes markup and keeps
+        Merge Tags intact locally in your browser.
+      </p>
+    </div>
+  </header>
+
+  <section class="site-section h2t-section" data-h2t-root>
+    <span class="site-visually-hidden" data-h2t-live role="status"></span>
+
+    <input
+      accept=".html,.htm,text/html,text/plain"
+      aria-label="Upload HTML email file"
+      class="site-visually-hidden"
+      data-h2t-file
+      hidden
+      tabindex="-1"
+      type="file"
+    />
+
+    <div class="h2t-split" data-h2t-split>
+      <!-- Left Pane: HTML input -->
+      <div class="h2t-pane is-input">
+        <div class="h2t-pane-head">
+          <span class="h2t-pane-title">HTML input</span>
+          <div class="h2t-head-group">
+            <button
+              class="h2t-ctrl-btn is-ghost"
+              data-h2t-clear
+              hidden
+              type="button"
+            >
+              Clear
+            </button>
+            <button class="h2t-ctrl-btn" data-h2t-upload type="button">
+              Upload .html
+            </button>
+          </div>
+        </div>
+
+        <div aria-label="Load an example email" class="h2t-subbar" role="group">
+          <span class="h2t-subbar-label">Examples</span>
+          <div class="h2t-samples-list">
+            {sampleList.map(({ key, label }) => (
+              <button
+                class="h2t-sample-btn"
+                data-h2t-sample={key}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label class="h2t-textarea-wrap">
+          <span class="site-visually-hidden">HTML email markup</span>
+          <textarea
+            autocapitalize="off"
+            autocomplete="off"
+            class="h2t-textarea"
+            data-h2t-input
+            placeholder="Paste email HTML or drop an .html file anywhere here."
+            spellcheck="false"
+          ></textarea>
+        </label>
+
+        <div
+          class="h2t-error"
+          data-h2t-error
+          hidden
+          id="h2t-error"
+          role="alert"
+        >
+          <strong data-h2t-error-title></strong>
+          <p data-h2t-error-detail></p>
+        </div>
+
+        <div class="h2t-foot-bar">
+          <span data-h2t-input-meta>0 bytes</span>
+          <span data-h2t-input-tags></span>
+        </div>
+      </div>
+
+      <!-- Right Pane: Plain text output -->
+      <div class="h2t-pane is-output">
+        <div class="h2t-pane-head">
+          <span class="h2t-pane-title">Plain text output</span>
+          <div class="h2t-head-group">
+            <button
+              class="h2t-ctrl-btn"
+              data-h2t-download
+              disabled
+              type="button"
+            >
+              Download .txt
+            </button>
+            <button
+              class="site-button h2t-copy-btn"
+              data-copy-label="Copy text"
+              data-h2t-copy
+              disabled
+              type="button"
+            >
+              Copy text
+            </button>
+            <span class="site-visually-hidden" role="status"></span>
+          </div>
+        </div>
+
+        <div class="h2t-subbar is-options">
+          <label class="h2t-checkbox-label">
+            <input
+              checked
+              class="h2t-checkbox"
+              data-h2t-include-links
+              type="checkbox"
+            />
+            <span>Include link URLs</span>
+          </label>
+          <span class="h2t-subbar-note">Merge Tags stay intact</span>
+        </div>
+
+        <div class="h2t-output-body">
+          <div class="h2t-empty" data-h2t-empty hidden>
+            <p class="site-small site-muted">
+              Paste or drop email HTML into the HTML input to generate plain
+              text.
+            </p>
+          </div>
+          <pre
+            aria-label="Plain text email output"
+            class="h2t-output-pre"
+            data-h2t-output
+            tabindex="0"
+          ></pre>
+        </div>
+
+        <div class="h2t-foot-bar">
+          <span data-h2t-output-meta>0 bytes</span>
+          <a
+            class="site-link h2t-checker-link"
+            data-h2t-checker-link
+            href={withBase("/tools/email-checker")}
+          >
+            Check HTML in Email Checker
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <noscript>
+      <style is:inline>
+        section[data-h2t-root] [data-h2t-split],
+        .site-command button {
+          display: none !important;
+        }
+        section[data-h2t-root] [data-h2t-noscript] {
+          display: block !important;
+        }
+      </style>
+    </noscript>
+
+    <div class="site-wrap h2t-noscript" data-h2t-noscript>
+      <div class="h2t-noscript-slot">
+        <h2 class="site-h3">
+          Turn on JavaScript to convert HTML in your browser
+        </h2>
+        <p class="site-small site-muted">
+          Without JavaScript, run{" "}
+          <code>npx @mailquilt/editor-cli render email.json --text</code> or use{" "}
+          <code>renderText()</code> from <code>@mailquilt/renderer</code> in
+          Node 22+.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <div>
+        <h2 class="site-h2">Generate plain text in Node 22+</h2>
+        <p>
+          Convert raw HTML with <code>createHtmlEmail()</code> and{" "}
+          <code>renderText()</code>, or write both HTML and plain text from one
+          Format v7 document with <code>renderEmail()</code> and{" "}
+          <code>renderText()</code>.
+        </p>
+        <p class="site-small h2t-ref-links">
+          <a class="site-link" href={withBase("/docs/render-on-a-server")}>
+            Server rendering guide
+          </a>
+          <a class="site-link" href={withBase("/tools/email-checker")}>
+            Email Checker
+          </a>
+          <a class="site-link" href={withBase("/tools")}>
+            All browser tools
+          </a>
+        </p>
+      </div>
+
+      <div class="h2t-code-col">
+        <div class="site-card">
+          <div class="site-card-head">
+            <span>@mailquilt/renderer</span>
+            <span>Node 22+ · ESM</span>
+          </div>
+          <pre
+            class="site-code h2t-snippet-pre"
+            tabindex="0"
+          ><code>{nodeSnippet}</code></pre>
+        </div>
+
+        <div class="site-command h2t-install-cmd">
+          <code tabindex="0">
+            npm install @mailquilt/renderer @mailquilt/core
+          </code>
+          <button
+            data-copy="npm install @mailquilt/renderer @mailquilt/core"
+            data-copy-label="Copy"
+            type="button"
+          >
+            Copy
+          </button>
+          <span class="site-visually-hidden" role="status"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</SitePage>
+
+<script>
+  import "../../site/html-to-text-page.ts";
+</script>
+
+<style>
+  .site-section.h2t-section {
+    padding: 0;
+  }
+
+  .site-intro.h2t-intro {
+    padding-block: 2.5rem 2rem;
+  }
+
+  @media (min-width: 60rem) {
+    .site-intro.h2t-intro {
+      padding-block: 3.25rem 2.25rem;
+    }
+  }
+
+  /* ---------- Split Workbench (50% / 50% from 60rem, stacked below) ---------- */
+  .h2t-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .h2t-split[data-dragging="true"] {
+    outline: 2px dashed var(--site-accent);
+    outline-offset: -4px;
+  }
+
+  @media (min-width: 60rem) {
+    .h2t-split {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      min-height: 31rem;
+    }
+  }
+
+  .h2t-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--blume-background);
+  }
+
+  .h2t-pane.is-input {
+    border-bottom: 1px solid var(--blume-border);
+  }
+
+  @media (min-width: 60rem) {
+    .h2t-pane.is-input {
+      border-inline-end: 1px solid var(--blume-border);
+      border-bottom: 0;
+    }
+  }
+
+  .h2t-pane.is-output {
+    background: var(--site-surface);
+  }
+
+  /* ---------- Pane Header Rails ---------- */
+  .h2t-pane-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0.5rem 0.875rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 48rem) {
+    .h2t-pane-head {
+      flex-wrap: nowrap;
+      padding: 0 1rem;
+    }
+  }
+
+  .h2t-pane-title {
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .h2t-head-group {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .h2t-ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.125rem;
+    padding: 0 0.6875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.4375rem;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  @media (min-width: 60rem) {
+    .h2t-ctrl-btn {
+      min-height: 2rem;
+    }
+  }
+
+  .h2t-ctrl-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .h2t-ctrl-btn:not(:disabled):active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .h2t-ctrl-btn:not(:disabled):hover {
+      border-color: var(--blume-foreground);
+    }
+  }
+
+  .h2t-ctrl-btn.is-ghost {
+    padding: 0 0.5rem;
+    border-color: transparent;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .h2t-ctrl-btn.is-ghost:hover {
+      border-color: transparent;
+      color: var(--blume-foreground);
+    }
+  }
+
+  .site-button.h2t-copy-btn {
+    min-height: 2.125rem;
+    padding: 0.25rem 0.875rem;
+    border-radius: 0.4375rem;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 60rem) {
+    .site-button.h2t-copy-btn {
+      min-height: 2rem;
+    }
+  }
+
+  .site-button.h2t-copy-btn:disabled {
+    border-color: var(--blume-border);
+    background: var(--blume-background);
+    color: var(--blume-muted-foreground);
+    opacity: 0.72;
+    cursor: not-allowed;
+  }
+
+  /* ---------- Sub-bars (Examples / Include link URLs) ---------- */
+  .h2t-subbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-height: 2.625rem;
+    padding: 0.25rem 1rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--site-surface);
+  }
+
+  .h2t-subbar.is-options {
+    justify-content: space-between;
+  }
+
+  .h2t-subbar-label,
+  .h2t-subbar-note {
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+  }
+
+  .h2t-samples-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem 0.5rem;
+  }
+
+  .h2t-sample-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: var(--site-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .h2t-sample-btn:active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .h2t-sample-btn:hover {
+      color: var(--blume-foreground);
+      text-decoration: underline 1.5px var(--blume-border);
+      text-underline-offset: 0.25em;
+    }
+  }
+
+  .h2t-sample-btn[data-active="true"] {
+    color: var(--blume-foreground);
+    font-weight: 600;
+    text-decoration: underline 1.5px var(--blume-foreground);
+    text-underline-offset: 0.25em;
+  }
+
+  .h2t-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .h2t-checkbox {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--blume-foreground);
+    cursor: pointer;
+  }
+
+  /* ---------- Editor & Output Areas ---------- */
+  .h2t-textarea-wrap {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .h2t-textarea {
+    width: 100%;
+    min-height: 16rem;
+    padding: 1rem 1.125rem;
+    border: 0;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-mono);
+    /* 16px on phones prevents iOS Safari zoom. */
+    font-size: 1rem;
+    line-height: 1.65;
+    resize: vertical;
+  }
+
+  .h2t-textarea::placeholder {
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-body);
+    font-size: 0.9375rem;
+  }
+
+  @media (min-width: 60rem) {
+    .h2t-textarea {
+      min-height: 22rem;
+      font-size: 0.8125rem;
+      resize: none;
+    }
+  }
+
+  .h2t-textarea:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: -2px;
+  }
+
+  .h2t-error {
+    padding: 0.75rem 1.125rem;
+    border-top: 1px solid var(--blume-border);
+    border-inline-start: 3px solid var(--site-err);
+    background: var(--site-err-surface);
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .h2t-error strong {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--site-err);
+    font-weight: 600;
+  }
+
+  .h2t-error p {
+    margin: 0;
+    color: var(--site-body);
+  }
+
+  .h2t-output-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 16rem;
+  }
+
+  @media (min-width: 60rem) {
+    .h2t-output-body {
+      min-height: 22rem;
+    }
+  }
+
+  .h2t-empty {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    text-align: center;
+  }
+
+  .h2t-empty[hidden] {
+    display: none;
+  }
+
+  .h2t-output-pre {
+    flex: 1;
+    margin: 0;
+    padding: 1rem 1.125rem;
+    overflow: auto;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.84375rem;
+    line-height: 1.68;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .h2t-output-pre[hidden] {
+    display: none;
+  }
+
+  .h2t-output-pre:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: -2px;
+  }
+
+  /* ---------- Bottom Stats & Links ---------- */
+  .h2t-foot-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--blume-border);
+    background: var(--blume-background);
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.78125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .h2t-checker-link {
+    font-family: var(--blume-font-body);
+    font-size: 0.8125rem;
+  }
+
+  /* ---------- Below-the-fold Node section ---------- */
+  .h2t-code-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .h2t-snippet-pre {
+    margin: 0;
+    padding: 1.125rem 1.25rem;
+  }
+
+  .h2t-install-cmd {
+    align-self: flex-start;
+  }
+
+  .h2t-ref-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.5rem;
+  }
+
+  /* ---------- No-JS Fallback ---------- */
+  .h2t-noscript {
+    display: none;
+    padding-block: 2.5rem;
+  }
+
+  .h2t-noscript-slot {
+    max-width: 38rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+    text-align: center;
+  }
+
+  @media (scripting: none) {
+    .h2t-split,
+    .site-command button {
+      display: none;
+    }
+
+    .h2t-noscript {
+      display: block;
+    }
+  }
+</style>

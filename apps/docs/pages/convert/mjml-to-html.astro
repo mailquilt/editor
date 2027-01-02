@@ -1,0 +1,268 @@
+---
+// Dedicated MJML to HTML converter (/convert/mjml-to-html).
+// Element mapping table and caveats verified against packages/importers/src/mjml.ts.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import ConvertWorkbench from "../../components/convert-workbench.astro";
+import SitePage from "../../components/site-page.astro";
+import { SITE_URL } from "../../site/project.ts";
+
+const mappings = [
+  {
+    notes:
+      "Reads <mj-preview> as preheader, <mj-font> into settings.fonts, and <mj-attributes> defaults (<mj-all>, <mj-text>, <mj-button>) across elements.",
+    source: "<mj-head>, <mj-preview>, <mj-font>, <mj-attributes>",
+    target: "settings (preheader, fonts, style defaults)",
+  },
+  {
+    notes:
+      "Maps section padding, background-color, and 1–4 <mj-column> children. <mj-group> disables phone stacking (stackOnPhone: false); <mj-wrapper> unwraps nested sections.",
+    source: "<mj-section>, <mj-column>, <mj-group>, <mj-wrapper>",
+    target: "Row & Column (with proportional widths)",
+  },
+  {
+    notes:
+      "A single h1–h6 heading inside <mj-text> maps to a Heading Block (levels 1–3); all other rich HTML maps to a Text Block with bold, italic, underline, lists, links, and Merge Tags.",
+    source: "<mj-text>",
+    target: "Text Block or Heading Block",
+  },
+  {
+    notes:
+      "Preserves label, href, background-color, color, border-radius, alignment, and padding.",
+    source: "<mj-button>",
+    target: "Button Block",
+  },
+  {
+    notes:
+      "Preserves src, alt, href, title, width, align, padding, and container-background-color.",
+    source: "<mj-image>",
+    target: "Image Block",
+  },
+  {
+    notes:
+      "Maps border-color and border-width to Divider color and thickness, and height to Spacer height.",
+    source: "<mj-divider>, <mj-spacer>",
+    target: "Divider Block, Spacer Block",
+  },
+  {
+    notes:
+      "Maps supported <mj-social-element> networks and <mj-navbar-link> items into Social and Menu Blocks.",
+    source: "<mj-social>, <mj-navbar>",
+    target: "Social Block, Menu Block",
+  },
+  {
+    notes:
+      "Maps rectangular tables (1–8 columns, up to 50 rows, with optional <th> header row) into a Table Block; ragged or wider tables fall back to a sanitized HTML Block.",
+    source: "<mj-table>",
+    target: "Table Block (or sanitized HTML Block)",
+  },
+  {
+    notes:
+      "Preserved as a sanitized HTML Block when allowHtmlFallback is true, with a plain-English warning.",
+    source: "<mj-raw>",
+    target: "HTML Block (sanitized)",
+  },
+] as const;
+
+const caveats = [
+  "Custom <mj-style> blocks are skipped during Blocks import and reported as an unsupported-feature warning.",
+  "<mj-hero> is flattened into a standard single-column Row with a lossy-layout warning rather than VML hero positioning.",
+  "Interactive MJML widgets such as <mj-carousel> and <mj-accordion> are not native Mailquilt Blocks; inner markup falls back to a sanitized HTML Block (or plain text with allowHtmlFallback: false).",
+  "Rows with more than 4 columns are clamped to Mailquilt's 4-column limit and flagged with a lossy-layout warning.",
+] as const;
+
+const nodeSnippet = `import { importMjml } from "@mailquilt/importers";
+import { renderEmail } from "@mailquilt/renderer";
+
+const { document, warnings } = importMjml(mjmlSource, {
+  allowHtmlFallback: true,
+  defaultLanguage: "en",
+});
+
+const html = await renderEmail(document);`;
+
+const appSchema = {
+  "@id": `${SITE_URL}/convert/mjml-to-html#app`,
+  "@type": "WebApplication",
+  applicationCategory: "DeveloperApplication",
+  browserRequirements: "Chrome 111+, Firefox 121+, Safari 16.4+",
+  description:
+    "Browser-local MJML to HTML converter powered by @mailquilt/importers and @mailquilt/renderer. Outputs email-client HTML and editable Format v7 JSON.",
+  isAccessibleForFree: true,
+  name: "Mailquilt MJML to HTML Converter",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  operatingSystem: "Web",
+  publisher: { "@id": "https://mailquilt.com#organization" },
+  url: `${SITE_URL}/convert/mjml-to-html`,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/convert", label: "Convert" },
+    { href: "/convert/mjml-to-html", label: "MJML to HTML" },
+  ]}
+  description="Convert MJML markup to responsive email HTML and editable Format v7 JSON locally in your browser. Maps sections, columns, buttons, and tables."
+  extraJsonLd={[appSchema]}
+  structuredDataType="WebPage"
+  title="Convert MJML to HTML Online — Mailquilt Editor"
+>
+  <header class="site-intro format-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Convert MJML to HTML</h1>
+      <p class="site-lead">
+        Paste or drop an <code>.mjml</code> template to compile responsive email
+        HTML and editable Mailquilt Format v7 JSON locally in your browser. No
+        MJML server or runtime required — nothing is uploaded.
+      </p>
+    </div>
+  </header>
+
+  <ConvertWorkbench
+    cliExample="npx @mailquilt/editor-cli import campaign.mjml --from mjml -o email.json"
+    initialFormat="mjml"
+    placeholder="Paste <mjml> markup or drop an .mjml file anywhere here."
+  />
+
+  <section class="site-section">
+    <div class="site-wrap">
+      <h2 class="site-h2">MJML element mapping</h2>
+      <p class="site-lead">
+        Verified directly against <code>importMjml()</code> in{" "}
+        <code>@mailquilt/importers</code>. Every parsed document validates
+        against the Format v7 JSON Schema before rendering.
+      </p>
+      <div class="site-scroll format-table-wrap" tabindex="0">
+        <table class="site-table">
+          <thead>
+            <tr>
+              <th scope="col">MJML element</th>
+              <th scope="col">Mailquilt target</th>
+              <th scope="col">Behavior</th>
+            </tr>
+          </thead>
+          <tbody>
+            {mappings.map((row) => (
+              <tr>
+                <td>
+                  <code>{row.source}</code>
+                </td>
+                <td>{row.target}</td>
+                <td>{row.notes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <div>
+        <h2 class="site-h2">Automate MJML migration in Node 22+ or CI</h2>
+        <p>
+          Call <code>importMjml()</code> from <code>@mailquilt/importers</code>{" "}
+          to convert templates programmatically, or batch-import folders with{" "}
+          <code>@mailquilt/editor-cli</code>.
+        </p>
+        <h3 class="site-h3 format-caveats-head">Known MJML caveats</h3>
+        <ul class="site-list format-caveats">
+          {caveats.map((item) => (
+            <li class="site-small">{item}</li>
+          ))}
+        </ul>
+        <p class="site-small format-ref-links">
+          <a class="site-link" href={withBase("/compare/mjml")}>
+            Compare Mailquilt with MJML
+          </a>
+          <a class="site-link" href={withBase("/tools/email-checker")}>
+            Check compiled HTML
+          </a>
+          <a class="site-link" href={withBase("/tools")}>
+            All browser tools
+          </a>
+          <a class="site-link" href={withBase("/docs/importers")}>
+            Importers reference
+          </a>
+        </p>
+      </div>
+
+      <div class="format-code-col">
+        <div class="site-card">
+          <div class="site-card-head">
+            <span>importMjml()</span>
+            <span>Node 22+ · ESM</span>
+          </div>
+          <pre
+            class="site-code format-snippet-pre"
+            tabindex="0"
+          ><code>{nodeSnippet}</code></pre>
+        </div>
+
+        <div class="site-command">
+          <code tabindex="0">
+            npx @mailquilt/editor-cli import campaign.mjml --from mjml -o
+            email.json
+          </code>
+          <button
+            data-copy="npx @mailquilt/editor-cli import campaign.mjml --from mjml -o email.json"
+            data-copy-label="Copy"
+            type="button"
+          >
+            Copy
+          </button>
+          <span class="site-visually-hidden" role="status"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</SitePage>
+
+<style>
+  .site-intro.format-intro {
+    padding-block: 2.5rem 2rem;
+  }
+
+  @media (min-width: 60rem) {
+    .site-intro.format-intro {
+      padding-block: 3.25rem 2.25rem;
+    }
+  }
+
+  .format-table-wrap {
+    margin-top: 2.25rem;
+  }
+
+  .format-caveats-head {
+    margin-top: 2rem;
+  }
+
+  .format-caveats {
+    margin-top: 0.75rem;
+  }
+
+  .format-code-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .format-snippet-pre {
+    margin: 0;
+    padding: 1.125rem 1.25rem;
+  }
+
+  .format-ref-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.5rem;
+  }
+</style>

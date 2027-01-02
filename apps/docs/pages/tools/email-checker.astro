@@ -1,0 +1,1187 @@
+---
+// Browser-local HTML Email Checker (/tools/email-checker).
+// Runs @mailquilt/renderer checkEmail({ compatibility: true }) + @mailquilt/importers
+// locally in the browser with exact Gmail 102 KB byte measurement, Light/Darken/Invert
+// dark-mode simulation, centered desktop/phone sandboxed previews, and Playground handoff.
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import SitePage from "../../components/site-page.astro";
+import { SITE_URL } from "../../site/project.ts";
+
+const sampleList = [
+  { key: "clean", label: "Clean email" },
+  { key: "clipped", label: "Clipped >102 KB" },
+  { key: "outlook", label: "Outlook issues" },
+] as const;
+
+const checkerAppSchema = {
+  "@id": `${SITE_URL}/tools/email-checker#app`,
+  "@type": "WebApplication",
+  applicationCategory: "DeveloperApplication",
+  browserRequirements: "Chrome 111+, Firefox 121+, Safari 16.4+",
+  description:
+    "Browser-local HTML email checker measuring Gmail 102 KB clipping, WCAG AA contrast, Outlook compatibility, and Light/Darken/Invert dark-mode rendering.",
+  isAccessibleForFree: true,
+  name: "Mailquilt HTML Email Checker",
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+  },
+  operatingSystem: "Web",
+  publisher: { "@id": "https://mailquilt.com#organization" },
+  url: `${SITE_URL}/tools/email-checker`,
+};
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/tools", label: "Tools" },
+    { href: "/tools/email-checker", label: "Email Checker" },
+  ]}
+  description="Check email HTML for Gmail 102 KB clipping, WCAG contrast, dark-mode rendering, and Outlook issues locally in your browser. Nothing is uploaded."
+  extraJsonLd={[checkerAppSchema]}
+  structuredDataType="WebPage"
+  title="Free HTML Email Checker & 102 KB Clip Test — Mailquilt"
+>
+  <header class="site-intro checker-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Check email HTML before you send</h1>
+      <p class="site-lead">
+        Inspect Gmail 102 KB clipping, dark-mode rendering, WCAG contrast, and
+        Outlook compatibility locally in this browser. Powered by{" "}
+        <code>checkEmail()</code> — nothing is uploaded.
+      </p>
+    </div>
+  </header>
+
+  <section class="site-section checker-section" data-checker-root>
+    <span class="site-visually-hidden" data-checker-live role="status"></span>
+
+    <input
+      accept=".html,.htm,text/html,text/plain"
+      aria-label="Upload HTML email file"
+      class="site-visually-hidden"
+      data-checker-file
+      hidden
+      tabindex="-1"
+      type="file"
+    />
+
+    <div class="checker-split" data-checker-split>
+      <!-- Left Pane: Input + Gmail 102 KB gauge + Findings -->
+      <div class="checker-left-pane">
+        <div class="checker-pane-head">
+          <span class="checker-pane-title">Email HTML</span>
+          <div class="checker-head-group">
+            <button
+              class="checker-ctrl-btn is-ghost"
+              data-checker-clear
+              hidden
+              type="button"
+            >
+              Clear
+            </button>
+            <button class="checker-ctrl-btn" data-checker-upload type="button">
+              Upload .html
+            </button>
+          </div>
+        </div>
+
+        <div
+          aria-label="Load an example email"
+          class="checker-samples"
+          role="group"
+        >
+          <span class="checker-samples-label">Examples</span>
+          <div class="checker-samples-list">
+            {sampleList.map(({ key, label }) => (
+              <button
+                class="checker-sample-btn"
+                data-checker-sample={key}
+                type="button"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label class="checker-textarea-wrap">
+          <span class="site-visually-hidden">Email HTML to check</span>
+          <textarea
+            autocapitalize="off"
+            autocomplete="off"
+            class="checker-textarea"
+            data-checker-input
+            placeholder="Paste compiled email HTML or drop an .html file anywhere here."
+            spellcheck="false"
+          ></textarea>
+        </label>
+
+        <div
+          class="checker-error"
+          data-checker-error
+          hidden
+          id="checker-error"
+          role="alert"
+        >
+          <strong data-checker-error-title></strong>
+          <p data-checker-error-detail></p>
+        </div>
+
+        <div class="checker-meta-bar">
+          <span class="checker-meta-size" data-checker-input-meta>
+            0 bytes
+          </span>
+          <span class="checker-meta-local">Local check</span>
+        </div>
+
+        <!-- Idle empty footer note (no duplicate sample buttons) -->
+        <div class="checker-idle-note" data-checker-idle-note>
+          <h2>What gets checked</h2>
+          <p>
+            Gmail 102 KB byte limit, missing image alt text, WCAG AA contrast,
+            malformed links, Outlook <code>rgba()</code> / WebP /{" "}
+            <code>border-radius</code> advisories, and desktop or phone
+            dark-mode rendering.
+          </p>
+        </div>
+
+        <!-- Active Check Results -->
+        <div class="checker-results" data-checker-results hidden>
+          <div class="checker-gauge" data-checker-gauge data-state="ok">
+            <h2 class="checker-block-heading">Gmail 102 KB limit</h2>
+            <p class="checker-gauge-summary" data-checker-gauge-summary></p>
+            <div aria-hidden="true" class="checker-gauge-track">
+              <div class="checker-gauge-fill" data-checker-gauge-bar></div>
+              <span class="checker-gauge-tick"></span>
+            </div>
+            <p class="checker-gauge-note" data-checker-gauge-note></p>
+          </div>
+
+          <div class="checker-findings-group">
+            <h2 class="checker-section-head">
+              To fix{" "}
+              <span class="checker-dot" aria-hidden="true">
+                ·
+              </span>
+              <span class="checker-count" data-checker-problems-count>
+                0
+              </span>
+            </h2>
+            <ul class="checker-finding-list" data-checker-problems-list></ul>
+          </div>
+
+          <details
+            class="checker-notes-details"
+            data-checker-notes-details
+            open
+          >
+            <summary class="checker-notes-summary">
+              <span>
+                Client notes{" "}
+                <span class="checker-dot" aria-hidden="true">
+                  ·
+                </span>{" "}
+                <span class="checker-count" data-checker-notes-count>
+                  0
+                </span>
+              </span>
+              <svg
+                aria-hidden="true"
+                class="checker-chevron"
+                fill="none"
+                height="16"
+                viewBox="0 0 16 16"
+                width="16"
+              >
+                <path
+                  d="M4 6l4 4 4-4"
+                  stroke="currentColor"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="1.5"
+                />
+              </svg>
+            </summary>
+            <ul class="checker-finding-list" data-checker-notes-list></ul>
+          </details>
+        </div>
+      </div>
+
+      <!-- Right Pane: Preview Stage + Dark Mode Simulator -->
+      <div class="checker-right-pane" data-checker-output-pane>
+        <div class="checker-pane-head is-output">
+          <div class="checker-preview-controls">
+            <div
+              aria-label="Preview width"
+              class="checker-seg-group is-width"
+              role="group"
+            >
+              <button
+                aria-pressed="true"
+                class="checker-seg-btn"
+                data-checker-width="desktop"
+                disabled
+                type="button"
+              >
+                Desktop 600px
+              </button>
+              <button
+                aria-pressed="false"
+                class="checker-seg-btn"
+                data-checker-width="phone"
+                disabled
+                type="button"
+              >
+                Phone 375px
+              </button>
+            </div>
+
+            <div
+              aria-label="Dark mode simulation"
+              class="checker-seg-group"
+              role="group"
+            >
+              <button
+                aria-pressed="true"
+                class="checker-seg-btn"
+                data-checker-sim="light"
+                disabled
+                type="button"
+              >
+                Light
+              </button>
+              <button
+                aria-pressed="false"
+                class="checker-seg-btn"
+                data-checker-sim="darken"
+                disabled
+                type="button"
+              >
+                Darken
+              </button>
+              <button
+                aria-pressed="false"
+                class="checker-seg-btn"
+                data-checker-sim="invert"
+                disabled
+                type="button"
+              >
+                Invert
+              </button>
+            </div>
+          </div>
+
+          <button
+            class="site-button checker-playground-btn"
+            data-checker-playground
+            data-playground-href={withBase("/playground")}
+            data-tone="accent"
+            disabled
+            type="button"
+          >
+            Edit in Playground
+          </button>
+        </div>
+
+        <div class="checker-preview-stage">
+          <div class="checker-preview-meta" data-checker-preview-meta hidden>
+            <span class="checker-legend" data-checker-legend></span>
+            <span class="checker-width-label" data-checker-width-label></span>
+          </div>
+
+          <div class="checker-empty" data-checker-empty>
+            <div class="checker-empty-slot">
+              <p class="checker-empty-title">The email preview appears here.</p>
+              <p class="site-small site-muted">
+                Paste or drop email HTML in the editor to inspect clipping, dark
+                mode, and client compatibility.
+              </p>
+            </div>
+          </div>
+
+          <div class="checker-preview-wrap" data-checker-preview-wrap hidden>
+            <div
+              class="checker-proof-slot"
+              data-checker-slot
+              data-sim="light"
+              data-width="desktop"
+            >
+              <div class="checker-proof-sheet">
+                <iframe
+                  data-checker-frame
+                  referrerpolicy="no-referrer"
+                  sandbox="allow-same-origin"
+                  title="Checked email preview"
+                ></iframe>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="checker-cli-foot">
+          <div class="site-command checker-cli-cmd">
+            <code tabindex="0">npx @mailquilt/editor-cli check email.html</code>
+            <button
+              data-copy="npx @mailquilt/editor-cli check email.html"
+              data-copy-label="Copy"
+              type="button"
+            >
+              Copy
+            </button>
+            <span class="site-visually-hidden" role="status"></span>
+          </div>
+          <a
+            class="site-link checker-docs-link"
+            href={withBase("/docs/check-studio")}
+          >
+            Check Studio &amp; CI docs
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <noscript>
+      <style is:inline>
+        section[data-checker-root] [data-checker-split],
+        .site-command button {
+          display: none !important;
+        }
+        section[data-checker-root] [data-checker-noscript] {
+          display: block !important;
+        }
+      </style>
+    </noscript>
+
+    <div class="site-wrap checker-noscript" data-checker-noscript>
+      <div class="checker-noscript-slot">
+        <h2 class="site-h3">Turn on JavaScript to check email HTML here</h2>
+        <p class="site-small site-muted">
+          Without JavaScript, run{" "}
+          <code>
+            npx @mailquilt/editor-cli check email.json --compatibility
+          </code>{" "}
+          locally or read the{" "}
+          <a class="site-link" href={withBase("/docs/check-studio")}>
+            Check Studio guide
+          </a>
+          .
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section">
+    <div class="site-wrap site-split">
+      <h2 class="site-h2">Automate in CI or your app</h2>
+      <div class="site-measure">
+        <p>
+          Every check on this page runs from <code>checkEmail()</code> in{" "}
+          <code>@mailquilt/renderer</code> with <code>compatibility: true</code>
+          . Run the same rules in Node 22+ or fail pull requests with{" "}
+          <code>@mailquilt/editor-cli check</code>.
+        </p>
+        <p class="site-small checker-ref-links">
+          <a class="site-link" href={withBase("/tools/html-to-text")}>
+            HTML to plain-text tool
+          </a>
+          <a class="site-link" href={withBase("/convert")}>
+            Convert Unlayer, Beefree &amp; MJML
+          </a>
+          <a class="site-link" href={withBase("/docs/cli")}>
+            Editor CLI reference
+          </a>
+          <a class="site-link" href={withBase("/tools")}>
+            All browser tools
+          </a>
+        </p>
+      </div>
+    </div>
+  </section>
+</SitePage>
+
+<script>
+  import "../../site/email-checker-page.ts";
+</script>
+
+<style>
+  .site-section.checker-section {
+    padding: 0;
+  }
+
+  .site-intro.checker-intro {
+    padding-block: 2.5rem 2rem;
+  }
+
+  @media (min-width: 60rem) {
+    .site-intro.checker-intro {
+      padding-block: 3.25rem 2.25rem;
+    }
+  }
+
+  /* ---------- Split Workbench (40% / 60% from 75rem / 1200px, stacked below) ---------- */
+  .checker-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .checker-split[data-dragging="true"] {
+    outline: 2px dashed var(--site-accent);
+    outline-offset: -4px;
+  }
+
+  .checker-split[data-dragging="true"] iframe {
+    pointer-events: none;
+  }
+
+  @media (min-width: 75rem) {
+    .checker-split {
+      grid-template-columns: minmax(0, 40%) minmax(0, 60%);
+      min-height: 38rem;
+    }
+  }
+
+  .checker-left-pane,
+  .checker-right-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .checker-left-pane {
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  @media (min-width: 75rem) {
+    .checker-left-pane {
+      border-inline-end: 1px solid var(--blume-border);
+      border-bottom: 0;
+    }
+  }
+
+  .checker-right-pane {
+    background: var(--site-surface);
+  }
+
+  .checker-right-pane[data-busy="true"] .checker-proof-sheet,
+  .checker-right-pane[data-busy="true"] .checker-empty-slot {
+    opacity: 0.6;
+  }
+
+  /* ---------- Pane Header Rails ---------- */
+  .checker-pane-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3.25rem;
+    padding: 0 0.875rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  .checker-pane-head.is-output {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+  }
+
+  @media (min-width: 48rem) {
+    .checker-pane-head {
+      padding: 0 1rem;
+    }
+
+    .checker-pane-head.is-output {
+      flex-wrap: nowrap;
+      padding: 0 1rem;
+    }
+  }
+
+  .checker-pane-title {
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .checker-head-group {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .checker-ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.125rem;
+    padding: 0 0.6875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.4375rem;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  @media (min-width: 75rem) {
+    .checker-ctrl-btn {
+      min-height: 2rem;
+    }
+  }
+
+  .checker-ctrl-btn:active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .checker-ctrl-btn:hover {
+      border-color: var(--blume-foreground);
+    }
+  }
+
+  .checker-ctrl-btn.is-ghost {
+    padding: 0 0.5rem;
+    border-color: transparent;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .checker-ctrl-btn.is-ghost:hover {
+      border-color: transparent;
+      color: var(--blume-foreground);
+    }
+  }
+
+  /* ---------- Quiet Example Strip ---------- */
+  .checker-samples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.375rem 1rem;
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--site-surface);
+  }
+
+  .checker-samples-label {
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+  }
+
+  .checker-samples-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem 0.5rem;
+  }
+
+  .checker-sample-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: 0.25rem;
+    background: transparent;
+    color: var(--site-body);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      color 120ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .checker-sample-btn:active {
+    scale: 0.97;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .checker-sample-btn:hover {
+      color: var(--blume-foreground);
+      text-decoration: underline 1.5px var(--blume-border);
+      text-underline-offset: 0.25em;
+    }
+  }
+
+  .checker-sample-btn[data-active="true"] {
+    color: var(--blume-foreground);
+    font-weight: 600;
+    text-decoration: underline 1.5px var(--blume-foreground);
+    text-underline-offset: 0.25em;
+  }
+
+  /* ---------- Live Textarea + Error + Meta Bar ---------- */
+  .checker-textarea-wrap {
+    display: flex;
+  }
+
+  .checker-textarea {
+    width: 100%;
+    min-height: 11rem;
+    padding: 0.875rem 1rem;
+    border: 0;
+    background: var(--blume-background);
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-mono);
+    /* 16px on phones prevents iOS Safari zoom. */
+    font-size: 1rem;
+    line-height: 1.55;
+    resize: vertical;
+  }
+
+  .checker-textarea::placeholder {
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-body);
+    font-size: 0.9375rem;
+  }
+
+  @media (min-width: 75rem) {
+    .checker-textarea {
+      min-height: 12.5rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  .checker-textarea:focus-visible {
+    outline: 2px solid var(--site-accent);
+    outline-offset: -2px;
+  }
+
+  .checker-error {
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--blume-border);
+    border-inline-start: 3px solid var(--site-err);
+    background: var(--site-err-surface);
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .checker-error strong {
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--site-err);
+    font-weight: 600;
+  }
+
+  .checker-error p {
+    margin: 0;
+    color: var(--site-body);
+  }
+
+  .checker-meta-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.375rem;
+    padding: 0.375rem 1rem;
+    border-top: 1px solid var(--blume-border);
+    border-bottom: 1px solid var(--blume-border);
+    background: var(--site-surface);
+    color: var(--blume-muted-foreground);
+    font-family: var(--blume-font-mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .checker-meta-local {
+    font-family: var(--blume-font-body);
+  }
+
+  /* ---------- Empty Idle Note ---------- */
+  .checker-idle-note {
+    padding: 1.125rem 1rem 1.5rem;
+  }
+
+  .checker-idle-note[hidden] {
+    display: none;
+  }
+
+  .checker-idle-note h2 {
+    margin: 0 0 0.375rem;
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .checker-idle-note p {
+    margin: 0;
+    color: var(--blume-muted-foreground);
+    font-size: 0.84375rem;
+    line-height: 1.55;
+  }
+
+  /* ---------- Active Results: 2px Hairline Gmail Gauge + Hairline Findings ---------- */
+  .checker-results[hidden] {
+    display: none;
+  }
+
+  .checker-gauge {
+    padding: 1rem 1rem 1.125rem;
+    border-bottom: 1px solid var(--blume-border);
+  }
+
+  .checker-block-heading {
+    margin: 0 0 0.375rem;
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .checker-gauge-summary {
+    margin: 0 0 0.625rem;
+    font-family: var(--blume-font-mono);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .checker-gauge[data-state="ok"] .checker-gauge-summary {
+    color: var(--site-ok);
+  }
+
+  .checker-gauge[data-state="warn"] .checker-gauge-summary {
+    color: var(--site-warn);
+  }
+
+  .checker-gauge[data-state="over"] .checker-gauge-summary {
+    color: var(--site-err);
+  }
+
+  .checker-gauge-track {
+    position: relative;
+    height: 2px;
+    margin-block: 0.5rem 0.625rem;
+    background: var(--blume-border);
+  }
+
+  .checker-gauge-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--blume-foreground);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .checker-gauge-fill {
+      transition: transform 180ms var(--site-ease);
+    }
+  }
+
+  .checker-gauge[data-state="ok"] .checker-gauge-fill {
+    background: var(--site-ok);
+  }
+
+  .checker-gauge[data-state="warn"] .checker-gauge-fill {
+    background: var(--site-warn);
+  }
+
+  .checker-gauge[data-state="over"] .checker-gauge-fill {
+    background: var(--site-err);
+  }
+
+  /* 102 KB cut-off hairline tick (102 / (102 * 1.15) = 86.96%). */
+  .checker-gauge-tick {
+    position: absolute;
+    top: -4px;
+    left: 86.96%;
+    width: 1px;
+    height: 10px;
+    background: var(--blume-muted-foreground);
+  }
+
+  .checker-gauge-note {
+    margin: 0;
+    color: var(--blume-muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  .checker-findings-group {
+    padding: 0.875rem 1rem 0;
+    border-bottom: 1px solid var(--blume-border);
+  }
+
+  .checker-section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    margin: 0 0 0.5rem;
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .checker-dot,
+  .checker-count {
+    color: var(--blume-muted-foreground);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .checker-notes-details {
+    padding: 0 1rem 0.5rem;
+  }
+
+  .checker-notes-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    color: var(--blume-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .checker-notes-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .checker-chevron {
+    flex: none;
+    color: var(--blume-muted-foreground);
+    transition: transform 160ms var(--site-ease);
+  }
+
+  .checker-notes-details:not([open]) .checker-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .checker-finding-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .checker-finding-list > :global(.checker-finding) {
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--blume-border);
+  }
+
+  .checker-finding-list > :global(.checker-finding.is-ok) {
+    color: var(--site-ok);
+    font-size: 0.84375rem;
+    font-weight: 500;
+  }
+
+  :global(.checker-finding-head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+  }
+
+  :global(.checker-finding-title) {
+    color: var(--blume-foreground);
+    font-size: 0.84375rem;
+    font-weight: 600;
+  }
+
+  :global(.checker-finding-meta) {
+    color: var(--blume-muted-foreground);
+    font-size: 0.75rem;
+  }
+
+  :global(.checker-finding-detail) {
+    margin: 0.25rem 0 0;
+    color: var(--site-body);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- Right Pane Controls ---------- */
+  .checker-preview-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .checker-seg-group {
+    display: inline-flex;
+    padding: 0.1875rem;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.5rem;
+    background: var(--site-surface);
+  }
+
+  /* Hide 600px vs 375px toggle below 48rem where viewport cannot show the difference. */
+  .checker-seg-group.is-width {
+    display: none;
+  }
+
+  @media (min-width: 48rem) {
+    .checker-seg-group.is-width {
+      display: inline-flex;
+    }
+  }
+
+  .checker-seg-btn {
+    min-height: 1.75rem;
+    padding: 0.1875rem 0.625rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--blume-muted-foreground);
+    font-size: 0.78125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      scale 120ms var(--site-ease);
+  }
+
+  .checker-seg-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .checker-seg-btn:not(:disabled)[aria-pressed="false"]:hover {
+      color: var(--blume-foreground);
+    }
+  }
+
+  .checker-seg-btn:not(:disabled):active {
+    scale: 0.97;
+  }
+
+  .checker-seg-btn:not(:disabled)[aria-pressed="true"] {
+    background: var(--blume-foreground);
+    color: var(--blume-background);
+  }
+
+  .site-button.checker-playground-btn {
+    margin-inline-start: auto;
+    min-height: 2.125rem;
+    padding: 0.375rem 0.875rem;
+    border-radius: 0.5625rem;
+    font-size: 0.84375rem;
+  }
+
+  .site-button.checker-playground-btn:disabled {
+    border-color: var(--blume-border);
+    background: var(--blume-background);
+    color: var(--blume-muted-foreground);
+    opacity: 0.72;
+    cursor: not-allowed;
+  }
+
+  .site-button.checker-playground-btn:disabled:active {
+    scale: 1;
+  }
+
+  /* ---------- Centered Preview Stage (both dashed bed and email iframe centered) ---------- */
+  .checker-preview-stage {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 1rem 1rem 1.5rem;
+  }
+
+  @media (min-width: 48rem) {
+    .checker-preview-stage {
+      padding: 1.125rem 1.5rem 2rem;
+    }
+  }
+
+  .checker-preview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.375rem 1rem;
+    margin-bottom: 1rem;
+    color: var(--blume-muted-foreground);
+    font-size: 0.78125rem;
+  }
+
+  .checker-preview-meta[hidden] {
+    display: none;
+  }
+
+  .checker-width-label {
+    font-family: var(--blume-font-mono);
+    font-size: 0.75rem;
+  }
+
+  .checker-empty {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 0;
+  }
+
+  .checker-empty[hidden] {
+    display: none;
+  }
+
+  .checker-empty-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    max-width: 600px;
+    min-height: 22rem;
+    margin-inline: auto;
+    padding: 2.5rem 1.75rem;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+    text-align: center;
+    transition: opacity 140ms ease;
+  }
+
+  .checker-empty-title {
+    margin: 0;
+    color: var(--blume-foreground);
+    font-family: var(--blume-font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .checker-empty-slot .site-small {
+    max-width: 24rem;
+    margin: 0;
+  }
+
+  .checker-preview-wrap {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .checker-preview-wrap[hidden] {
+    display: none;
+  }
+
+  .checker-proof-slot {
+    width: 100%;
+    max-width: 600px;
+    margin-inline: auto;
+    padding: 0.625rem;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+  }
+
+  @media (min-width: 48rem) {
+    .checker-proof-slot[data-width="phone"] {
+      max-width: 375px;
+    }
+  }
+
+  .checker-proof-sheet {
+    width: 100%;
+    margin-inline: auto;
+    overflow: hidden;
+    border: 1px solid var(--blume-border);
+    border-radius: 0.5rem;
+    background: #ffffff;
+    transition: opacity 140ms ease;
+  }
+
+  .checker-proof-slot[data-sim="darken"] .checker-proof-sheet {
+    background: #16181c;
+  }
+
+  .checker-proof-slot[data-sim="invert"] .checker-proof-sheet {
+    background: #111214;
+  }
+
+  .checker-proof-sheet iframe {
+    display: block;
+    width: 100%;
+    min-height: 360px;
+    border: 0;
+    background: transparent;
+  }
+
+  /* ---------- Right Pane Bottom CLI Bar ---------- */
+  .checker-cli-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--blume-border);
+    background: var(--blume-background);
+  }
+
+  .checker-cli-cmd {
+    font-size: 0.8125rem;
+  }
+
+  .checker-docs-link {
+    font-size: 0.84375rem;
+  }
+
+  .checker-ref-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.25rem;
+  }
+
+  /* ---------- No-JS Fallback ---------- */
+  .checker-noscript {
+    display: none;
+    padding-block: 2.5rem;
+  }
+
+  .checker-noscript-slot {
+    max-width: 38rem;
+    margin-inline: auto;
+    padding: 2rem 1.5rem;
+    border: var(--site-slot);
+    border-radius: 0.625rem;
+    text-align: center;
+  }
+
+  @media (scripting: none) {
+    .checker-split,
+    .site-command button {
+      display: none;
+    }
+
+    .checker-noscript {
+      display: block;
+    }
+  }
+</style>

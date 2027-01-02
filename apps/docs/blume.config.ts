@@ -419,6 +419,9 @@ export default defineConfig({
         "/compare/topol": "An MIT alternative to Topol Plugin",
         "/compare/unlayer": "An MIT alternative to Unlayer",
         "/convert": "Convert Unlayer, Beefree & MJML to HTML",
+        "/convert/beefree-to-html": "Convert Beefree JSON to HTML Online",
+        "/convert/mjml-to-html": "Convert MJML to HTML Online",
+        "/convert/unlayer-to-html": "Convert Unlayer JSON to HTML Online",
         "/playground": "Mailquilt Editor Playground — try it live",
         "/solutions/ai-email-builder":
           "BYO AI email builder SDK with validated diffs",
@@ -427,6 +430,9 @@ export default defineConfig({
         "/solutions/white-label-email-editor":
           "White-label email editor for SaaS products",
         "/templates": "24 MIT Starter emails & 20 Saved Rows",
+        "/tools": "Free Browser Email Tools — Mailquilt Editor",
+        "/tools/email-checker": "Free HTML Email Checker & 102 KB Clip Test",
+        "/tools/html-to-text": "HTML Email to Plain Text Converter",
         "/why": "Why Mailquilt Editor — an email editor you own, not rent",
       },
     },
