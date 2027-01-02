@@ -540,9 +540,18 @@ describe("Format v6 — RTL & Translated Emails", () => {
     expect({
       ar: isRtlLanguage("ar"),
       arSa: isRtlLanguage("ar-SA"),
+      ckb: isRtlLanguage("ckb"),
+      ckbIq: isRtlLanguage("ckb-IQ"),
       enUs: isRtlLanguage("en-US"),
       he: isRtlLanguage("he"),
-    }).toStrictEqual({ ar: true, arSa: true, enUs: false, he: true });
+    }).toStrictEqual({
+      ar: true,
+      arSa: true,
+      ckb: true,
+      ckbIq: true,
+      enUs: false,
+      he: true,
+    });
   });
 
   it("manages translations with undo/redo, resolves locales cleanly, and counts progress", () => {

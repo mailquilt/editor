@@ -1,3 +1,5 @@
+export { collectAssetUrls, rewriteAssetUrls } from "./assets.js";
+export type { AssetUrlMapper, AssetUrlOptions } from "./assets.js";
 export { BLOCK_TYPES, getBlockDefaults, phoneValueKeys } from "./blocks.js";
 export type {
   Align,
@@ -72,6 +74,7 @@ export type {
 } from "./create-email.js";
 export {
   DOCUMENT_VERSION,
+  hasDocumentContent,
   isBlocksDocument,
   isHtmlDocument,
 } from "./document.js";
@@ -227,13 +230,17 @@ export type {
 } from "./locked-regions.js";
 export {
   countTranslationProgress,
+  extractTranslationVariant,
   isRtlLanguage,
+  rebaseDefaultLocale,
+  removeTranslationLocale,
   resolveDocumentLocale,
   rewriteCommandsForLocale,
   TEXT_DIRECTIONS,
 } from "./translations.js";
 export type {
   BlockTranslationOverride,
+  RebaseDefaultLocaleOptions,
   TextDirection,
   TranslationProgress,
   TranslationVariant,
