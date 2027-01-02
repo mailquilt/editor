@@ -2,7 +2,7 @@
 
 Command-line interface for Mailquilt Editor (`mailquilt-editor`): render email HTML and plain text, check emails in CI, import Unlayer/Beefree/MJML/HTML templates, and edit a local folder of Git-tracked email JSON files live in your browser.
 
-Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, 10 KB zero-dependency HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
 
 ## Prerequisites
 

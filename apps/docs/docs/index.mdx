@@ -1,11 +1,11 @@
 ---
 title: Introduction
-description: Free, MIT-licensed Web Component email editor, Format v7 JSON model, and zero-dependency HTML renderer for any web app.
+description: Mailquilt Editor — MIT-licensed Web Component email editor, strict JSON document model, and 10 KB zero-dependency HTML compiler for any web app.
 seo:
-  title: "Open-source drag-and-drop email editor docs"
+  title: "Mailquilt Editor docs — MIT Web Component email editor"
 ---
 
-Mailquilt is {{package-count}} core npm packages (plus optional packages for importers, starter templates, BYO AI and the editor CLI) for adding a drag-and-drop email editor to a web app. They're free and MIT-licensed, and they run in your app, with no service to sign up for.
+Mailquilt Editor is {{package-count}} core MIT-licensed npm packages (plus four optional add-ons for importers, starter templates, BYO AI and the editor CLI) for embedding a drag-and-drop email editor in any web app. Every package runs in your app and on Node 22+ with zero MJML dependency, zero monthly fees, and zero dependency on the separate AGPL-3.0 Mailquilt sending platform.
 
 ## What it is
 
@@ -47,8 +47,9 @@ The editor doesn't send email, store emails for you, or run a server. Its packag
 
 ## Before you rely on it
 
-- All 7 packages are at `1.0.0` and follow semantic versioning. Saved emails record their format version and upgrade automatically when loaded.
-- Classic Outlook for Windows shows the exported HTML with a few limits. The [tested email clients](./email-clients) page lists them, and every client it was checked in.
+- All 7 packages are at `1.0.0`, MIT licensed, and follow semantic versioning. Saved emails record their format version and upgrade automatically when loaded.
+- Exported HTML is compiled by a 10 KB gzipped zero-dependency renderer (no MJML) and checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, dark mode, RTL, and classic Outlook for Windows (which has a few documented limits). See [Tested email clients](./email-clients).
+- `<mailquilt-editor>` and `<mailquilt-shell>` meet WCAG 2.2 AA including 320 px phone Reflow. See [Accessibility statement](./accessibility).
 
 ## Where to go next
 

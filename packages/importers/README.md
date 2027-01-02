@@ -2,7 +2,7 @@
 
 Import **Unlayer JSON**, **Beefree JSON**, **MJML**, and **raw HTML** emails into validated Mailquilt Format `v7` `BlocksDocument`s, with structured plain-English warnings for anything that cannot map 1:1. Runs without a DOM in Node and browsers.
 
-Part of the [Mailquilt](https://editor.mailquilt.com/docs/packages) suite — free, MIT-licensed packages for adding a drag-and-drop email editor to any web app.
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, 10 KB zero-dependency HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app. [Test Unlayer, Beefree, MJML, or HTML locally in the browser converter](https://editor.mailquilt.com/convert).
 
 ## Prerequisites
 
