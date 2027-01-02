@@ -17,7 +17,7 @@ const rows: CompareRow[] = [
     label: "License and cost",
     ours: "cost",
     theirs:
-      "A free plan for prototyping (10 unique users), then Essentials (~$350–$400/mo, 100 users), Core (~$1,000–$1,200/mo, 800 users), Superpowers (~$2,500–$3,000/mo, unlimited users), and custom Enterprise. A startup program offers up to 90% off for qualifying teams; free plans can still incur overage fees.",
+      "A free plan for prototyping (10 unique users), then Essentials ($400/mo, 100 users), Core ($1,200/mo, 800 users), Superpowers ($3,000/mo, unlimited users), and custom Enterprise. A startup program offers 90% off Core and Superpowers in year 1 for qualifying teams; free plans can still incur overage fees.",
   },
   {
     label: "Where the editor comes from",
@@ -77,7 +77,7 @@ const differences = [
     title: "Zero server auth handshake",
   },
   {
-    text: "Beefree SDK meters monthly active users (10 on Free, 100 on Essentials around $350–$400/mo, 800 on Core around $1,000–$1,200/mo, unlimited on Superpowers around $2,500–$3,000/mo). Mailquilt Editor has no user counter or overage billing—10 users or 100,000 users cost $0 under MIT.",
+    text: "Beefree SDK meters monthly active users (10 on Free, 100 on Essentials at $400/mo, 800 on Core at $1,200/mo, unlimited on Superpowers at $3,000/mo). Mailquilt Editor has no user counter or overage billing—10 users or 100,000 users cost $0 under MIT.",
     title: "No active-user metering or overages",
   },
   {
@@ -90,7 +90,7 @@ const ours = [
   "You want zero active-user metering, zero overage fees, and zero dependency on Beefree's servers.",
   "You would rather mount a Web Component directly in the browser than run a server-side token exchange before every editor session.",
   "You have existing Beefree JSON designs and want local conversion into validated Format v7 Blocks via importBeefree() or /convert.",
-  "You need verified WCAG 2.2 AA accessibility and 320 px phone Reflow across React 19, Vue, Angular, Svelte, or plain HTML.",
+  "You need WCAG 2.2 AA testing (axe-core + manual VoiceOver) and 320 px phone Reflow across React 19, Vue, Angular, Svelte, or plain HTML.",
 ];
 
 const sources = [
@@ -123,8 +123,8 @@ const sources = [
         Choose Beefree SDK if you need page and pop-up builders, AMP HTML, a
         hosted file manager, or a commercial support contract. Choose Mailquilt
         Editor if you want a pure MIT Web Component with no server auth step, no
-        active-user pricing tiers, WCAG 2.2 AA accessibility, and local Beefree
-        JSON migration.
+        active-user pricing tiers, WCAG 2.2 AA testing, and local Beefree JSON
+        migration.
       </p>
     </div>
   </header>

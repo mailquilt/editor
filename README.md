@@ -1,17 +1,17 @@
 # Mailquilt Editor
 
-**The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), verified WCAG 2.2 AA accessibility, and Unlayer/Beefree JSON migration**, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
+**The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), WCAG 2.2 AA testing (axe-core + manual VoiceOver; NVDA & High Contrast pending), and Unlayer/Beefree JSON migration**, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
 
-All 7 `@mailquilt/*` packages are **MIT licensed** and standalone (zero runtime or license dependency on the separate AGPL-3.0 [Mailquilt](https://github.com/mailquilt/mailquilt) sending platform).
+All 7 `@mailquilt/*` packages are **MIT licensed** and standalone — built by the same author under the `mailquilt` GitHub org, with zero runtime or license dependency on the separate AGPL-3.0 [Mailquilt](https://github.com/mailquilt/mailquilt) sending platform.
 
 [Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Browser Converter](https://editor.mailquilt.com/convert) · [Templates](https://editor.mailquilt.com/templates) · [Compared with Unlayer, Beefree & Templatical](https://editor.mailquilt.com/compare)
 
-[![Using the Mailquilt 1.0 editor: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
+[![Using the Mailquilt Editor 1.0 interface: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
 - **Direct email HTML compiler (no MJML).** Direct table-and-MSO email HTML compilation in Node 22+ and browsers (`+10 KB` gz lazy chunk in the editor CDN build), checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, Classic Outlook 2016–365, dark mode, and Arabic/Hebrew RTL. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
 - **Any framework, or none.** `<mailquilt-editor>` and `<mailquilt-shell>` are white-label Shadow-DOM Web Components used directly in React 19, Vue, Angular, Svelte, or plain HTML via a pinned CDN build, verified by installing packed tarballs into fresh projects in CI.
-- **WCAG 2.2 AA + 320 px phone Reflow.** Every drag action works from the keyboard with screen-reader announcements; Playwright runs in Chromium, Firefox, and WebKit, with automated `axe-core` WCAG 2.2 AA scans in Chromium. See [Accessibility statement](https://editor.mailquilt.com/docs/accessibility).
-- **Migrate off Unlayer, Beefree, MJML, or HTML locally.** Test existing exports in the [browser converter](https://editor.mailquilt.com/convert) (nothing uploaded) or use `@mailquilt/importers` in code.
+- **WCAG 2.2 AA testing + 320 px phone Reflow.** Every drag action works from the keyboard with screen-reader announcements; Playwright runs in Chromium, Firefox, and WebKit, automated `axe-core` WCAG 2.2 AA scans run in Chromium, and manual VoiceOver checks cover versions through 1.0 (NVDA, real browser zoom, and Windows High Contrast are not yet verified by hand). See [Accessibility statement](https://editor.mailquilt.com/docs/accessibility).
+- **Migrate off Unlayer, Beefree, MJML, or HTML locally.** Test existing exports in the [browser converter](https://editor.mailquilt.com/convert) (nothing uploaded; unsupported widgets emit structured warnings) or use `@mailquilt/importers` in code (including `importMarkdown()`).
 - **Your database owns the emails.** Emails save as strict, schema-validated JSON ([JSON Schema](https://editor.mailquilt.com/schema/v7.json)), with no paid tier, no account, and no hosted service.
 
 ## When NOT to use Mailquilt Editor
@@ -59,12 +59,12 @@ All 7 published packages share one lockstep version (`1.0.0`, following semantic
 | Package | What it gives you | README |
 | --- | --- | --- |
 | [`@mailquilt/core`](https://www.npmjs.com/package/@mailquilt/core) | Format `v7` JSON document schemas (`BlocksDocument` & `HtmlDocument`), validated Commands, Operations, undo/redo, Custom Blocks, locks, translations, and collaboration primitives. Runs without a DOM. | [README](packages/core/README.md) |
-| [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) | Turns an email into client-tested HTML (`renderEmail`) and plain text (`renderText`), and runs pre-flight checks (`checkEmail`) with Brand Check, Can I email advisories, and custom rules. Runs without a DOM. | [README](packages/renderer/README.md) |
+| [`@mailquilt/renderer`](https://www.npmjs.com/package/@mailquilt/renderer) | Turns an email into client-tested HTML (`renderEmail`) and plain text (`renderText`, `htmlToPlainText`), and runs pre-flight checks (`checkEmail`) with Brand Check, Can I email advisories, and custom rules. Runs without a DOM. | [README](packages/renderer/README.md) |
 | [`@mailquilt/editor`](https://www.npmjs.com/package/@mailquilt/editor) | `<mailquilt-editor>` and `<mailquilt-shell>` Web Components: Studio & Simple presets, 12 built-in + Custom Blocks, Full HTML mode, Check Studio & Dark-Mode Simulator, Dynamic emails, Governance & RTL, opt-in Collaboration & Comments, Media Library, Save Row, 8 built-in UI locales (`@mailquilt/editor/locales`), React/Vue/Svelte types, and a CDN build. | [README](packages/editor/README.md) |
-| [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) | Pure TypeScript importers for Unlayer JSON, Beefree JSON, MJML, and raw HTML into Format `v7` with structured warnings. Runs without a DOM. | [README](packages/importers/README.md) |
+| [`@mailquilt/importers`](https://www.npmjs.com/package/@mailquilt/importers) | Pure TypeScript importers for Unlayer JSON, Beefree JSON, MJML, raw HTML, and Markdown (`importMarkdown`) into Format `v7` with structured warnings. Runs without a DOM. | [README](packages/importers/README.md) |
 | [`@mailquilt/templates`](https://www.npmjs.com/package/@mailquilt/templates) | 24 MIT Starter emails, 20 Saved Rows, brand hydration (`applyBrand()`), and metadata catalog with zero runtime dependencies. | [README](packages/templates/README.md) |
-| [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) | Provider-agnostic BYO AI engine (`createAiClient`) for prompt-to-email, validated Command diffs, inline rewrite, brand style extraction, Check auto-fix, and `translateEmail()`. | [README](packages/ai/README.md) |
-| [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) | Command-line tool (`mailquilt-editor`) for `import`, `render`, `check`, and localhost `mailquilt-editor dev` live editing. | [README](packages/editor-cli/README.md) |
+| [`@mailquilt/ai`](https://www.npmjs.com/package/@mailquilt/ai) | Provider-agnostic BYO AI engine (`createAiClient`) for prompt-to-email, validated Command diffs, inline rewrite, brand style extraction, Check auto-fix, `translateEmail()`, and OpenAI/Anthropic request/response helpers (`@mailquilt/ai/providers`). | [README](packages/ai/README.md) |
+| [`@mailquilt/editor-cli`](https://www.npmjs.com/package/@mailquilt/editor-cli) | Command-line tool (`mailquilt-editor`) for `import`, `render`, `check`, `copy-icons`, and localhost `mailquilt-editor dev` live editing. | [README](packages/editor-cli/README.md) |
 
 `apps/docs` is the website: landing page, docs, and Playground. `packages/install-checks` packs and installs the built packages into fresh projects across 6 setups and tests them there.
 

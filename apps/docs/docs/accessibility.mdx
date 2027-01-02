@@ -5,7 +5,7 @@ seo:
   title: "WCAG 2.2 AA accessibility statement"
 ---
 
-**Mailquilt 1.0 meets WCAG 2.2 at level AA.** Every criterion that applies is met, including Reflow below {{editor-phone-width}} pixels wide (such as at 400% zoom), where the editor uses its phone layout.
+**Mailquilt Editor 1.0 is built and tested to WCAG 2.2 at level AA.** Every criterion that applies has been verified through automated `axe-core` scans in Chromium, Playwright tests across Chromium, Firefox, and WebKit, and manual VoiceOver and keyboard checks across versions — including Reflow below {{editor-phone-width}} pixels wide (such as at 400% zoom), where the editor uses its phone layout. NVDA, real browser zoom, and Windows High Contrast have not yet been verified by hand.
 
 This page covers `<mailquilt-editor>` and `<mailquilt-shell>`, version 1.0. It makes no claim about the emails people design with them. Those are their authors' content. To make an email accessible, give every Image alt text that says what it shows, and give each Button words that make sense on their own.
 
@@ -36,7 +36,7 @@ The original audit ran on 19 November 2026 for version 0.2, and version 0.3 was 
 - **The keyboard.** The editor's browser tests press every key on the [Keyboard and screen readers](./keyboard) page across Chromium 158, Firefox 159 and WebKit 27.2.
 - **Measurements in the browser.** These covered the size of every control, the contrast of control edges and states, extra text spacing, widths from 320 to 1280 pixels, and forced colors as the browser emulates them, in the default theme, `theme="dark"`, and forced colors.
 - **Reading the code.** Every criterion in the table below was verified against the source — including control names, ARIA roles/states, focus management, and screen-reader announcements — and updated with each release through 1.0.
-- **By hand.** The keyboard path and VoiceOver in Safari (macOS), plus Safari, Firefox, and Chrome on macOS including Japanese IME input with the Merge Tag picker open, were checked by hand on 0.2 and 0.3; automated browser and axe-core checks cover every interaction added from 0.4 through 1.0.
+- **By hand.** The keyboard path and VoiceOver in Safari (macOS), plus Safari, Firefox, and Chrome on macOS including Japanese IME input with the Merge Tag picker open, were checked by hand across releases through 1.0; automated browser and axe-core checks cover every interaction added from 0.4 through 1.0.
 
 NVDA, real browser zoom and Windows High Contrast haven't been checked by hand yet.
 

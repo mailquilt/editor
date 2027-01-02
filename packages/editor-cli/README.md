@@ -1,8 +1,8 @@
 # @mailquilt/editor-cli
 
-Command-line interface for Mailquilt Editor (`mailquilt-editor`): render email HTML and plain text, check emails in CI, import Unlayer/Beefree/MJML/HTML templates, and edit a local folder of Git-tracked email JSON files live in your browser.
+Command-line interface for Mailquilt Editor (`mailquilt-editor`): render email HTML and plain text, check emails in CI, import Unlayer/Beefree/MJML/HTML templates, copy social icons for self-hosting, and edit a local folder of Git-tracked email JSON files live in your browser.
 
-Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA accessibility for any web app.
+Part of the standalone MIT [Mailquilt Editor](https://editor.mailquilt.com/docs/packages) suite: a Web Component email editor, direct email HTML compiler (no MJML), and WCAG 2.2 AA tested accessibility (axe-core + manual VoiceOver; NVDA & High Contrast pending) for any web app.
 
 ## Prerequisites
 
@@ -116,6 +116,20 @@ Options:
 
 Pass `-` as the file argument to read input from `stdin`.
 
+### `mailquilt-editor copy-icons`
+
+Copy `@mailquilt/renderer`'s packaged social icon PNG files and `NOTICE.md` into `<destDir>` so you can serve them from your own storage or CDN instead of jsDelivr.
+
+```bash
+mailquilt-editor copy-icons ./public/email-icons
+mailquilt-editor copy-icons ./public/email-icons --json
+```
+
+Options:
+
+- `--json`: print machine-readable JSON output
+- `-h, --help`: show command help
+
 ### `mailquilt-editor dev`
 
 Start a localhost-only (`127.0.0.1`) live editor and preview server over a folder of `.json` email files (default: `./emails`). Creates a starter `welcome.json` if the folder is empty.
@@ -134,7 +148,7 @@ When an external tool or coding agent edits an email JSON file on disk, `mailqui
 
 ## Programmatic exports
 
-`@mailquilt/editor-cli` also exports `runCli()`, `runRender()`, `runCheck()`, `runImport()`, `runDev()`, `startDevServer()`, and `listEmailFiles()` for embedding CLI workflows inside custom Node scripts or tests.
+`@mailquilt/editor-cli` also exports `runCli()`, `runRender()`, `runCheck()`, `runImport()`, `runCopyIcons()`, `runDev()`, `startDevServer()`, and `listEmailFiles()` for embedding CLI workflows inside custom Node scripts or tests.
 
 ## Important defaults and gotchas
 

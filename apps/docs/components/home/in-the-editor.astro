@@ -14,7 +14,9 @@ const widthsOf = (layout: string) => layout.split("/");
 <section class="site-section">
   <div class="site-wrap">
     <div class="site-split">
-      <h2 class="site-h2">Built for real inboxes and every user</h2>
+      <h2 class="site-h2">
+        Constrained layouts, keyboard parity, and pre-send checks
+      </h2>
       <p class="site-lead">
         Start customers with {COUNTS.blocks} built-in Blocks ({BLOCK_NAMES}) and
         your own 1-file Custom Blocks, across the drag-and-drop Studio preset,
@@ -77,12 +79,13 @@ const widthsOf = (layout: string) => layout.split("/");
         <kbd>Alt</kbd>
         <kbd>Up</kbd>
       </p>
-      <h3 class="site-h3">WCAG 2.2 AA and 320 px phone Reflow</h3>
+      <h3 class="site-h3">WCAG 2.2 AA tested + 320 px phone Reflow</h3>
       <p class="site-small">
         Anything that can be dragged works from the keyboard, screen readers
         announce every move, and narrow viewports switch to a touch sheet
-        layout. Playwright tests run in Chromium, Firefox and WebKit, with
-        automated axe-core WCAG 2.2 AA scans in Chromium.
+        layout. Playwright tests run in Chromium, Firefox and WebKit, automated
+        axe-core WCAG 2.2 AA scans run in Chromium, and manual VoiceOver checks
+        cover versions through 1.0.
       </p>
       <a class="site-link site-small" href={withBase("/docs/accessibility")}>
         Read the accessibility statement

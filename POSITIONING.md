@@ -11,7 +11,7 @@
 | Stage | `0to1` (Pre-PMF / early adoption) |
 | Brand Maturity | `challenger` |
 | Market Sophistication | Schwartz Stage 4 (commercial SDKs push AI/agentic builders; direct MIT peer Templatical already claims generic open-source phrasing) |
-| Last Updated | `2027-01-02` |
+| Last Updated | `2027-01-03` |
 | Document Version | `1.0` |
 
 ### Brand Architecture Firewall (MIT vs. AGPL-3.0)
@@ -24,7 +24,7 @@
 
 > **Epistemic Status:** `hypothesis-only` (technical claims `evidence-verified`; buyer wedge preference pending primary VoC)
 
-Consensus Thesis: Mailquilt Editor is the MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), verified WCAG 2.2 AA accessibility, and built-in Unlayer and Beefree JSON migration, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
+Consensus Thesis: Mailquilt Editor is the MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), WCAG 2.2 AA accessibility testing (axe-core + manual VoiceOver; NVDA & High Contrast pending), and built-in Unlayer and Beefree JSON migration, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
 
 Keep this thesis aligned verbatim (or with exact factual parity) across the landing page, root `README.md`, `/why`, `/compare`, and launch posts.
 
@@ -36,14 +36,14 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 
 1. **Competitive Alternatives:**
    - **Alternative #1 (Status Quo):** Hand-coded HTML tables, MJML templates, or React Email files edited only by engineers (zero vendor fee, zero non-technical editing).
-   - **Commercial Hosted SDKs:** Unlayer (`$250–$2,000+/mo` + AI credits), Beefree SDK (`~$350–$3,000+/mo` with server auth), Stripo Plugin (`$100–$550+/mo` metered per unique email), Topol Plugin (`$70–$300+/mo` metered per active user).
+   - **Commercial Hosted SDKs:** Unlayer (`$250–$2,000+/mo` + AI credits), Beefree SDK (`$400–$3,000+/mo` with server auth and 90% year-1 startup discount), Stripo Plugin (`$100–$550+/mo` metered per unique email), Topol Plugin (`$70–$300+/mo` metered per active user).
    - **Open-Source Editors:** Templatical (MIT, Vue 3 + TipTap + MJML compiler, imperative `init()`, no CDN build or starter library), GrapesJS + `grapesjs-mjml` (BSD-3 generic builder framework requiring custom panel/RTE assembly), Maily & React Email Editor (MIT React + Tiptap single-flow document editors), Easy Email (MIT OSS lacks React 19 and Safari support; Pro `$99+/mo`), EmailBuilder.js (MIT React 16–18 MUI example app you fork).
 2. **Unique Attributes (Shipped in `1.0.0` Today):**
-   - **Direct email HTML compiler (no MJML or Cheerio):** `@mailquilt/renderer` depends only on `@mailquilt/core` (which uses `valibot` for schema validation), runs in Node 22+ and browsers without a DOM, and adds only `10,184` bytes (`10 KB` gz) as a lazy chunk in the editor's CDN build.
+   - **Direct email HTML compiler (no MJML or Cheerio):** `@mailquilt/renderer` depends only on `@mailquilt/core` (which uses `valibot` for schema validation), runs in Node 22+ and browsers without a DOM, and adds only `10,180` bytes (`10 KB` gz) as a lazy chunk in the editor's CDN build.
    - **Email on Acid cross-client test receipts** across Gmail, Apple Mail, iOS Mail, Yahoo, European webmail, Classic Outlook 2016–365, dark mode, and Arabic/Hebrew RTL (`apps/docs/docs/email-clients.mdx`).
-   - **Verified WCAG 2.2 AA accessibility including 1.4.10 Reflow at 320 px**, with keyboard and screen-reader parity for every drag action; Playwright tests run in Chromium, Firefox, and WebKit, with automated `axe-core` 4.14 WCAG 2.2 AA scans in Chromium (`apps/docs/docs/accessibility.mdx`, `packages/editor/browser-tests/helpers.ts`).
+   - **WCAG 2.2 AA tested including 1.4.10 Reflow at 320 px**, with keyboard and screen-reader parity for every drag action; Playwright tests run in Chromium, Firefox, and WebKit, automated `axe-core` 4.14 WCAG 2.2 AA scans run in Chromium, and manual VoiceOver/keyboard checks have been run across versions (NVDA, real browser zoom, and Windows High Contrast remain unverified) (`apps/docs/docs/accessibility.mdx`, `packages/editor/browser-tests/helpers.ts`).
    - **Standard Shadow-DOM Web Component** (`<mailquilt-editor>` and `<mailquilt-shell>`) with zero framework wrapper drift — native React 19, Vue, Angular, Svelte, and pinned CDN builds tested as packed tarballs in CI (`packages/install-checks`).
-   - **Studio & Simple (`/`) Presets plus opt-in Full HTML Mode** on one versioned JSON schema (`/schema/v7.json`) with built-in **Unlayer, Beefree, MJML, and HTML importers** (`@mailquilt/importers` + browser-local `/convert`) and 24 MIT Starter emails (`@mailquilt/templates`, zero runtime dependencies).
+   - **Studio & Simple (`/`) Presets plus opt-in Full HTML Mode** on one versioned JSON schema (`/schema/v7.json`) with built-in **Unlayer, Beefree, MJML, HTML, and Markdown importers** (`@mailquilt/importers` + browser-local `/convert` for Unlayer/Beefree/MJML/HTML), **24 MIT Starter emails** (`@mailquilt/templates`, zero runtime dependencies), `htmlToPlainText()`, `mailquilt-editor copy-icons`, and `@mailquilt/ai/providers` OpenAI/Anthropic helpers.
 3. **Differentiated Value:**
    - **Stop renting your email editor:** Replace `$3,000–$36,000/yr` hosted SDKs and per-email metering with self-hosted MIT packages and zero external servers.
    - **Ship emails that hold up in real inboxes without MJML bloat:** Render compact, Outlook-safe HTML in the browser (`+10 KB` gz lazy chunk) or on Node 22+ servers from one direct compiler.
@@ -61,7 +61,7 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 
 - **1 Word:** Ownable.
 - **1 Phrase:** MIT Web Component email editor — zero MJML, WCAG 2.2 AA, Unlayer/Beefree import.
-- **1 Sentence:** The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), Email on Acid verification, WCAG 2.2 AA accessibility, and built-in Unlayer/Beefree migration.
+- **1 Sentence:** The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), Email on Acid verification, WCAG 2.2 AA testing (axe-core + manual VoiceOver), and built-in Unlayer/Beefree migration.
 - **1 Paragraph:** Mailquilt Editor drops a white-label drag-and-drop email builder into React 19, Vue, Angular, Svelte, or plain HTML without hosted servers, monthly SDK fees, or MJML runtime bloat. Emails stay in your database as strict, schema-validated JSON and compile through a direct renderer (`+10 KB` gz lazy chunk in the editor) verified in Email on Acid across Gmail, Apple Mail, and Classic Outlook. Test your existing Unlayer JSON, Beefree JSON, MJML, or HTML locally in the browser before installing a single package.
 
 ### 3 Locked Value Pillars (Vary Proof Order by Role, Never Invent New Pillars)
@@ -86,15 +86,15 @@ Keep this thesis aligned verbatim (or with exact factual parity) across the land
 
 | ID | Capability / Claim | Grade | Lifecycle | Verdict | Source & Date |
 | --- | --- | --- | --- | --- | --- |
-| `EV-1` | Direct email HTML compiler adds `10 KB` gzipped (`10,184` bytes lazy chunk in the editor CDN build); `@mailquilt/renderer` depends only on `@mailquilt/core` (transitive `valibot`) with zero MJML or DOM dependencies | `WORKS` | `current` | `SUPPORTED` | `CODE`: `apps/docs/site/editor-size.ts`, `packages/renderer/package.json`, `packages/core/package.json` (`2027-01-02`) |
+| `EV-1` | Direct email HTML compiler adds `10 KB` gzipped (`10,180` bytes lazy chunk in the editor CDN build); `@mailquilt/renderer` depends only on `@mailquilt/core` (transitive `valibot`) with zero MJML or DOM dependencies | `WORKS` | `current` | `SUPPORTED` | `CODE`: `apps/docs/site/editor-size.ts`, `packages/renderer/package.json`, `packages/core/package.json` (`2027-01-03`) |
 | `EV-2` | Exported HTML checked in Email on Acid across Gmail, Apple Mail, iOS Mail, Yahoo, European webmail, and Classic Outlook 2016–365 (including Dec 2026 1.0 direct compiler run, dark mode, and Arabic/Hebrew RTL) | `LIMITS` *(Classic Outlook B&W emoji, square corners, forced dark inversion)* | `current` | `SUPPORTED` | `CODE`: `apps/docs/docs/email-clients.mdx` (`2027-01-02`) |
-| `EV-3` | `<mailquilt-editor>` and `<mailquilt-shell>` meet WCAG 2.2 AA including 1.4.10 Reflow at 320 px; Playwright runs in Chromium, Firefox, and WebKit, with automated `axe-core` 4.14 scans in Chromium | `LIMITS` *(NVDA, real browser zoom & Windows High Contrast not yet hand-checked)* | `current` | `SUPPORTED` | `CODE`: `apps/docs/docs/accessibility.mdx` & `packages/editor/browser-tests/helpers.ts` (`2027-01-02`) |
+| `EV-3` | `<mailquilt-editor>` and `<mailquilt-shell>` are tested to WCAG 2.2 AA including 1.4.10 Reflow at 320 px; Playwright runs in Chromium, Firefox, and WebKit, with automated `axe-core` 4.14 scans in Chromium and manual VoiceOver/keyboard checks across versions | `LIMITS` *(NVDA, real browser zoom & Windows High Contrast not confirmed by hand)* | `current` | `SUPPORTED` | `CODE`: `apps/docs/docs/accessibility.mdx` & `packages/editor/browser-tests/helpers.ts` (`2027-01-03`) |
 | `EV-4` | Works in React 19, Vue, Angular, Svelte, plain JS, and pinned CDN — verified by installing packed tarballs into fresh framework projects in CI | `WORKS` | `current` | `SUPPORTED` | `CODE`: `packages/install-checks/` & `docs/agents/decisions.md` (`2027-01-02`) |
-| `EV-5` | Pure TypeScript importers convert Unlayer JSON, Beefree JSON, MJML, and raw HTML into validated JSON locally in Node or browser (`/convert`) | `LIMITS` *(unsupported source widgets emit structured warnings rather than silent loss)* | `current` | `SUPPORTED` | `CODE`: `packages/importers/README.md` & `apps/docs/pages/convert.astro` (`2027-01-02`) |
+| `EV-5` | Pure TypeScript importers convert Unlayer JSON, Beefree JSON, MJML, raw HTML, and Markdown (`importMarkdown()` / `/markdown`) into validated JSON locally in Node or browser (`/convert` covers Unlayer/Beefree/MJML/HTML) | `LIMITS` *(unsupported source widgets emit structured warnings rather than silent loss; Markdown is explicit, not auto-detected)* | `current` | `SUPPORTED` | `CODE`: `packages/importers/package.json`, `packages/importers/src/markdown.ts` & `apps/docs/pages/convert.astro` (`2027-01-03`) |
 | `EV-6` | 24 MIT Starter emails and 20 Saved Rows with `applyBrand()` hydration and zero runtime dependencies | `WORKS` | `current` | `SUPPORTED` | `CODE`: `packages/templates/README.md` & `apps/docs/pages/templates.astro` (`2027-01-02`) |
-| `EV-7` | Safe React/host controlled updates (`isSameDocument()` deduplication prevents cursor/undo resets on echoed `value`) and pure zero-DOM HTML sanitization (`sanitizeEmailHtml()`) | `WORKS` | `current` | `SUPPORTED` | `CODE`: `PROJECT.md` §6 & §11 (`2027-01-02`) |
+| `EV-7` | Safe React/host controlled updates (`isSameDocument()` deduplication prevents cursor/undo resets on echoed `value`), zero-DOM HTML sanitization (`sanitizeEmailHtml()`), hardened `htmlToPlainText()`, `mailquilt-editor copy-icons`, and `@mailquilt/ai/providers` OpenAI/Anthropic helpers | `WORKS` | `current` | `SUPPORTED` | `CODE`: `PROJECT.md` §6 & §11, `packages/renderer/src/render-text.ts`, `packages/editor-cli/src/commands/copy-icons.ts`, `packages/ai/src/providers.ts` (`2027-01-03`) |
 | `EV-8` | Sending email, contact lists, campaign analytics, AMP emails, page/popup builders, hosted collaboration backend | `ABSENT` | `unavailable` | `SUPPORTED` | `CODE`: `PROJECT.md` §2 Non-goals (`2027-01-02`) |
-| `EV-9` | Commercial SDK pricing ranges (Unlayer `$250–$2,000+/mo`, Beefree `~$350–$3,000+/mo`, Stripo `$100–$550+/mo`, Topol `$70–$300+/mo`) | — | `current` | `SUPPORTED` | `LIVE`: vendor sites & pricing summaries (`2027-01-02`) |
+| `EV-9` | Commercial SDK pricing ranges (Unlayer `$250–$2,000+/mo`, Beefree `$400–$3,000+/mo` + 90% year-1 startup discount, Stripo `$100–$550+/mo`, Topol `$70–$300+/mo`) | — | `current` | `SUPPORTED` | `LIVE`: vendor sites & pricing summaries (`2027-01-03`) |
 | `EV-10` | Primary developer switch triggers and win/loss rates vs Templatical and Unlayer | — | `planned` | `ASSUMPTION` | `[NEED: 10–15 primary developer switch interviews]` |
 
 ---
