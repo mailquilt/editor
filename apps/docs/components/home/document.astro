@@ -5,8 +5,14 @@ import { renderEmail } from "@mailquilt/renderer";
 import { withBase } from "blume/components/islands/base-path.ts";
 
 import { homeEmail } from "../../site/home-email.ts";
-import { emailShape, htmlSize } from "../../site/measure.ts";
+import { emailShape, htmlSize, kilobytes } from "../../site/measure.ts";
 import { paintHtml, paintJson } from "../../site/paint.ts";
+
+interface Props {
+  size: { editor: number; htmlMode: number; renderer: number };
+}
+
+const { size } = Astro.props;
 
 const loaded = loadDocument(homeEmail);
 if (!loaded.ok) {
@@ -19,17 +25,24 @@ const exportedHtml = await renderEmail(homeEmail);
 <section class="site-section">
   <div class="site-wrap">
     <div class="site-split">
-      <h2 class="site-h2">Your app keeps the emails.</h2>
+      <h2 class="site-h2">
+        Your database owns the JSON. A direct compiler writes the HTML.
+      </h2>
       <div>
         <p class="site-lead">
-          After every change, the editor hands you the email as a JSON document.
-          Save it wherever you like and pass it back to open the email again.
-          Mailquilt runs no server and stores nothing remotely (the Shell can
-          save drafts in the visitor's own browser).
+          Every change emits a strict,{" "}
+          <a class="site-link" href={withBase("/docs/document-format")}>
+            schema-validated JSON document
+          </a>{" "}
+          — save it in your own database and compile table-and-MSO email HTML in
+          the browser (+{kilobytes(size.renderer)} gz lazy chunk) or on Node 22+
+          without MJML or remote servers. Already on Unlayer or Beefree? Paste
+          an export into the browser-local converter to test migration in
+          seconds.
         </p>
         <div class="site-actions">
-          <a class="site-link" href={withBase("/docs/document-format")}>
-            Read the document format
+          <a class="site-link" href={withBase("/convert")}>
+            Test your Unlayer or Beefree JSON
           </a>
         </div>
       </div>

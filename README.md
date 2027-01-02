@@ -1,16 +1,24 @@
 # Mailquilt Editor
 
-Free, MIT-licensed ES-module packages for adding a drag-and-drop email editor to any web app: `<mailquilt-editor>` and `<mailquilt-shell>` Web Components (with typed React, Vue, and Svelte bindings), a Format `v7` JSON document model and direct email HTML renderer, multi-format importers, starter templates, BYO AI, and an editor CLI.
+**The MIT-licensed Web Component email editor with a built-in direct email HTML compiler (no MJML), verified WCAG 2.2 AA accessibility, and Unlayer/Beefree JSON migration**, so software teams own their email builder without monthly SDK fees, MJML bloat, or framework lock-in.
 
-[Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Templates](https://editor.mailquilt.com/templates) · [Compared with Unlayer, Beefree and GrapesJS](https://editor.mailquilt.com/compare)
+All 7 `@mailquilt/*` packages are **MIT licensed** and standalone (zero runtime or license dependency on the separate AGPL-3.0 [Mailquilt](https://github.com/mailquilt/mailquilt) sending platform).
+
+[Docs](https://editor.mailquilt.com/docs) · [Playground](https://editor.mailquilt.com/playground) · [Browser Converter](https://editor.mailquilt.com/convert) · [Templates](https://editor.mailquilt.com/templates) · [Compared with Unlayer, Beefree & Templatical](https://editor.mailquilt.com/compare)
 
 [![Using the Mailquilt 1.0 editor: opening the Add panel, editing Email style colors and button corners in the Email Inspector, inspecting Desktop and Phone inbox previews with Dark-Mode Simulation and pre-export checks in Check mode, and switching to Phone view](apps/docs/public/editor-demo.gif)](https://editor.mailquilt.com/playground)
 
-- **Any framework, or none.** `<mailquilt-editor>` and `<mailquilt-shell>` are Web Components (with typed React, Vue, and Svelte bindings) plus a pinned CDN build.
-- **HTML that holds up in email clients.** Checked in Gmail, Apple Mail, Yahoo Mail, and Outlook (classic Outlook for Windows included), in light and dark mode. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
-- **Your emails stay yours.** Emails save as Format `v7` JSON (`BlocksDocument` or `HtmlDocument`) with a [published JSON Schema](https://editor.mailquilt.com/schema/v7.json). No paid tier, no account, and no hosted service.
-- **Render and check without a DOM.** `@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/importers`, `@mailquilt/templates`, and `@mailquilt/ai` run in Node 22+ and modern browsers.
-- **Keyboard and screen readers.** Meets WCAG 2.2 AA (including 1.4.10 Reflow on phones): anything you can drag can be done from the keyboard. See [Keyboard and screen readers](https://editor.mailquilt.com/docs/keyboard).
+- **Direct email HTML compiler (no MJML).** Direct table-and-MSO email HTML compilation in Node 22+ and browsers (`+10 KB` gz lazy chunk in the editor CDN build), checked in Email on Acid across Gmail, Apple Mail, Yahoo, European webmail, Classic Outlook 2016–365, dark mode, and Arabic/Hebrew RTL. See [Tested email clients](https://editor.mailquilt.com/docs/email-clients).
+- **Any framework, or none.** `<mailquilt-editor>` and `<mailquilt-shell>` are white-label Shadow-DOM Web Components used directly in React 19, Vue, Angular, Svelte, or plain HTML via a pinned CDN build, verified by installing packed tarballs into fresh projects in CI.
+- **WCAG 2.2 AA + 320 px phone Reflow.** Every drag action works from the keyboard with screen-reader announcements; Playwright runs in Chromium, Firefox, and WebKit, with automated `axe-core` WCAG 2.2 AA scans in Chromium. See [Accessibility statement](https://editor.mailquilt.com/docs/accessibility).
+- **Migrate off Unlayer, Beefree, MJML, or HTML locally.** Test existing exports in the [browser converter](https://editor.mailquilt.com/convert) (nothing uploaded) or use `@mailquilt/importers` in code.
+- **Your database owns the emails.** Emails save as strict, schema-validated JSON ([JSON Schema](https://editor.mailquilt.com/schema/v7.json)), with no paid tier, no account, and no hosted service.
+
+## When NOT to use Mailquilt Editor
+
+- **You need page, popup, or PDF document builders, or AMP for Email:** Mailquilt Editor designs standard HTML and plain-text emails only.
+- **You need a commercial support SLA, hosted image CDN, or managed collaboration backend:** Mailquilt Editor is maintained in the open under MIT; bring your own storage, sending service, AI proxy, and realtime transport.
+- **Only developers write your emails in code:** use React Email, MJML, or Maizzle directly instead of embedding a visual editor.
 
 ## Prerequisites
 
@@ -82,7 +90,7 @@ Run one package's task with a filter, such as `pnpm --filter @mailquilt/core tes
 
 Questions and bug reports live in [GitHub Issues](https://github.com/mailquilt/editor/issues).
 
-Mailquilt Editor is built by [Vishal Lohar](https://x.com/yourcodebuddy) and powers the [Mailquilt](https://github.com/mailquilt/mailquilt) newsletter app.
+Mailquilt Editor is built by [Vishal Lohar](https://x.com/yourcodebuddy) under the MIT license and is also embedded inside the separate AGPL-3.0 [Mailquilt](https://github.com/mailquilt/mailquilt) newsletter app (these editor packages carry zero AGPL dependency).
 
 ## License
 

@@ -50,28 +50,33 @@ const examples = await Promise.all(
 <section class="site-section">
   <div class="site-wrap site-split">
     <div>
-      <h2 class="site-h2">A few lines to add it.</h2>
+      <h2 class="site-h2">One Web Component. Tested across 6 setups.</h2>
       <p>
-        Set <code>value</code> to open an email, and listen for{" "}
-        <code>mq-change</code> to save it and <code>mq-error</code> in case it's
-        refused. Call <code>exportHtml()</code> when it's ready to send. That's
-        all you need to start.
+        Set <code>value</code> to open an email, listen for{" "}
+        <code>mq-change</code> to save it (echoing back the latest document
+        never resets undo or the cursor), and listen for <code>mq-error</code>{" "}
+        in case malformed JSON is refused. Shadow DOM keeps your app's CSS and
+        the editor's styles completely separate.
       </p>
       <p class="site-small site-muted home-code-note">
-        These come from the{" "}
+        Copied directly from the{" "}
         <a class="site-link" href={withBase("/docs/quick-start")}>
           quick start
         </a>
         ,{" "}
         <a class="site-link" href={withBase("/docs/html")}>
-          HTML
+          HTML/CDN
+        </a>
+        ,{" "}
+        <a class="site-link" href={withBase("/docs/react")}>
+          React 19
         </a>{" "}
         and{" "}
-        <a class="site-link" href={withBase("/docs/react")}>
-          React
+        <a class="site-link" href={withBase("/docs/other-frameworks")}>
+          Vue, Angular &amp; Svelte
         </a>{" "}
-        guides. The project's tests install each one in a fresh project and run
-        it in a browser.
+        guides. CI installs packed tarballs into fresh projects for every setup
+        and tests them in Playwright.
       </p>
     </div>
     <div class="prose home-code-tabs max-w-none">

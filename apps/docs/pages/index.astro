@@ -22,8 +22,8 @@ const size = editorSize();
 ---
 
 <SitePage
-  description={`Mailquilt is ${DESCRIPTION.charAt(0).toLowerCase()}${DESCRIPTION.slice(1)}`}
-  title="Mailquilt: an open-source drag-and-drop email editor for your app"
+  description={DESCRIPTION}
+  title="Mailquilt Editor: MIT Web Component email editor, zero MJML"
 >
   <link
     as="image"
@@ -33,42 +33,45 @@ const size = editorSize();
     rel="preload"
     slot="head"
   />
-  <Hero />
-  <Packages />
-  <Document />
-  <Install />
+  <Hero size={size} />
+  <Document size={size} />
   <InTheEditor />
-  <Limits />
+  <Install />
+  <Packages />
+  <Limits size={size} />
   <Questions size={size} />
   <Finale>
     <h2 class="site-h1">
-      Drop it into your app<span aria-hidden="true" class="site-period"></span>
+      Own your app's email editor
+      <span aria-hidden="true" class="site-period"></span>
     </h2>
     <p class="site-lead">
-      Or try it first. The Playground is the ready-made editor page, with
-      nothing to install.
+      Try it live in the Playground, or paste an existing Unlayer, Beefree, MJML
+      or HTML email into the browser-local converter before installing a
+      package.
     </p>
     <div class="site-actions">
       <a class="site-button" data-tone="accent" href={withBase("/playground")}>
         Try the Playground
       </a>
-      <a
-        class="site-button"
-        data-tone="quiet"
-        href={REPO}
-        rel="noopener noreferrer"
-      >
-        Star it on GitHub
+      <a class="site-button" data-tone="quiet" href={withBase("/convert")}>
+        Convert an existing email
       </a>
     </div>
     <p class="site-small site-muted">
-      All 7 MIT packages are ready — including Custom Blocks, Full HTML mode,
-      Unlayer/Beefree/MJML/HTML importers, Dynamic emails, Governance &amp; RTL,
-      Check Studio, 8 UI locales, BYO AI diffs, Editor CLI, Starter emails, and
-      opt-in collaboration &amp; review.{" "}
+      MIT licensed across all 7 packages.{" "}
       <a class="site-link" href={withBase("/templates")}>
-        Browse the 24 MIT templates
+        Browse 24 MIT templates
       </a>
+      ,{" "}
+      <a class="site-link" href={withBase("/compare")}>
+        compare with Unlayer, Beefree &amp; Templatical
+      </a>
+      , or{" "}
+      <a class="site-link" href={REPO} rel="noopener noreferrer">
+        star on GitHub
+      </a>
+      .
     </p>
   </Finale>
 </SitePage>

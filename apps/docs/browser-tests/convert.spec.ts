@@ -64,12 +64,12 @@ test("opens directly to a live editor, converts an example, neutralizes preview 
 }) => {
   await page.goto(CONVERT);
 
-  // Top header nav does not include Convert (stays at the 5 main sections).
+  // Top header nav links directly to Convert.
   await expect(
     page.locator("[data-blume-header] nav").getByRole("link", {
       name: "Convert",
     })
-  ).toHaveCount(0);
+  ).toHaveCount(1);
 
   // Source textarea is immediately ready on first paint with no overlay gate.
   const input = page.getByRole("textbox", {

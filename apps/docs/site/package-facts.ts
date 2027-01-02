@@ -2,11 +2,15 @@
 // so no page can quote an old one. The docs pages read them as Blume
 // variables, set in blume.config.ts.
 import { BLOCK_TYPES, ROW_LAYOUTS } from "@mailquilt/core";
+import editorPkg from "@mailquilt/editor/package.json" with { type: "json" };
 
 import site from "../package.json" with { type: "json" };
 import { inWords, MOST_COLUMNS } from "./core-facts";
 
 export { BLOCK_NAMES, inWords, MOST_COLUMNS } from "./core-facts";
+
+/** The current lockstep version of the published `@mailquilt/*` packages. */
+export const EDITOR_VERSION: string = editorPkg.version;
 
 const CORE_PACKAGES = new Set([
   "@mailquilt/core",

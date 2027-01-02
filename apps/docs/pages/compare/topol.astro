@@ -1,0 +1,106 @@
+---
+// Mailquilt Editor beside Topol Plugin. Every line about Topol was read from
+// its own site or docs on COMPARED, in site/project.ts. Check them again before
+// changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED, REASONS } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "A commercial drag-and-drop email editor plugin you embed into a web app.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs:
+      "Commercial. Paid plans start at $70/mo (around 50 active plugin users), scaling through Business (~$300/mo for ~500 users) and custom tiers.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs: "Loaded from Topol's servers with a Topol API key.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs: "Requires a Topol Plugin account and API key.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs: "React, Vue, Svelte and Angular integrations.",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs: "Topol's JSON template structure and exported HTML.",
+  },
+  {
+    label: "Outlook",
+    ours: "outlook",
+    theirs: "Topol states its email output is tested in classic Outlook.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs: "A commercial vendor with dedicated customer support.",
+  },
+];
+
+const theirs = [
+  "You want a commercial vendor with a support team behind the editor at a lower entry tier than Unlayer or Beefree.",
+  "You prefer Topol's hosted plugin infrastructure and pre-built template catalog over self-hosting.",
+];
+
+const ours = [
+  REASONS.noFee,
+  "You want zero active-user metering and zero API key or vendor server dependency.",
+  REASONS.saved,
+  REASONS.keyboard,
+  REASONS.importers,
+];
+
+const sources = [
+  { href: "https://topol.io/plugin", label: "plugin" },
+  { href: "https://topol.io/pricing", label: "pricing" },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/topol", label: "Topol Plugin" },
+  ]}
+  description="Mailquilt Editor vs Topol Plugin side by side: active-user pricing vs MIT $0, self-hosting, direct email HTML compiler (no MJML), WCAG 2.2 AA, and when Topol is the better choice."
+  title="Topol Plugin open-source alternative: Mailquilt Editor vs Topol"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">An MIT alternative to Topol Plugin</h1>
+      <p class="site-lead">
+        Choose Topol Plugin if you want a commercial vendor with hosted
+        infrastructure and support starting at $70/mo. Choose Mailquilt Editor
+        if you want pure MIT licensing with zero active-user metering, a direct
+        email HTML compiler (no MJML), WCAG 2.2 AA accessibility, and no vendor
+        API key.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    migrationNote="Have exported HTML templates from Topol? @mailquilt/importers includes importHtml() to bring HTML emails into editable Mailquilt Format v7 Blocks."
+    ours={ours}
+    rows={rows}
+    slug="topol"
+    sources={sources}
+    theirs={theirs}
+    them="Topol Plugin"
+  />
+</SitePage>

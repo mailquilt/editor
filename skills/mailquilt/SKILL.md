@@ -1,11 +1,11 @@
 ---
 name: mailquilt
-description: "Add Mailquilt's MIT drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell>) to any web app (React, Vue, Angular, Svelte, or plain HTML), save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), Editor CLI (@mailquilt/editor-cli), or theme/restyle the editor. Use whenever a task involves Mailquilt or any @mailquilt/* package."
+description: "Add Mailquilt Editor's MIT drag-and-drop email editor (<mailquilt-editor> and <mailquilt-shell>) to any web app (React, Vue, Angular, Svelte, or plain HTML), save and render Format v7 JSON (BlocksDocument or HtmlDocument), wire opt-in collaboration & comments (applyRemote, presence, comments, richTextPlugins), Full HTML mode, Unlayer/Beefree/MJML/HTML importers (@mailquilt/importers), Custom Blocks (defineCustomBlock), Dynamic emails (multi-ESP Merge Tags, Conditions, Loops, Personas), Governance/Locks/Synced Rows/RTL/Translations, Check Studio, 8 UI locales, Media Library, Starter emails (@mailquilt/templates), BYO AI (@mailquilt/ai), Editor CLI (@mailquilt/editor-cli), or theme/restyle the editor. Use whenever a task involves Mailquilt Editor or any @mailquilt/* package."
 ---
 
-# Mailquilt
+# Mailquilt Editor
 
-Mailquilt is a suite of 7 free, MIT-licensed, ES-module packages (Node 22+, Format `v7`) for adding a drag-and-drop email editor to any web app. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory. This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
+Mailquilt Editor is a standalone suite of 7 MIT-licensed, ES-module packages (Node 22+, Format `v7`, zero dependency on the separate AGPL-3.0 Mailquilt sending platform) for embedding a drag-and-drop email editor in any web app — backed by a direct email HTML compiler (no MJML) and verified WCAG 2.2 AA accessibility. The docs at `https://editor.mailquilt.com` are the source of truth: fetch the `.md` copy of the relevant page before writing code rather than relying on memory. This skill gives you the package chooser, routing table, setup order, and mistakes to avoid.
 
 ## Pick the package
 

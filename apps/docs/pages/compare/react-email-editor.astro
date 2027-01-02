@@ -1,0 +1,109 @@
+---
+// Mailquilt Editor beside React Email's visual editor. Every line about React
+// Email's editor was read from its own site or repository on COMPARED, in
+// site/project.ts. Check them again before changing it.
+import SitePage from "../../components/site-page.astro";
+import Versus from "../../components/versus.astro";
+import { COMPARED, REASONS } from "../../site/project.ts";
+import type { CompareRow } from "../../site/project.ts";
+
+const rows: CompareRow[] = [
+  {
+    label: "What it is",
+    ours: "what",
+    theirs:
+      "An open-source rich-text visual editor built on Tiptap and ProseMirror for composing React Email templates.",
+  },
+  {
+    label: "License and cost",
+    ours: "cost",
+    theirs: "MIT and free.",
+  },
+  {
+    label: "Where the editor comes from",
+    ours: "source",
+    theirs: "Installed from npm and bundled into a React application.",
+  },
+  {
+    label: "Account",
+    ours: "account",
+    theirs: "None.",
+  },
+  {
+    label: "Frameworks",
+    ours: "frameworks",
+    theirs: "React 18 or 19.",
+  },
+  {
+    label: "What you save",
+    ours: "saved",
+    theirs:
+      "Tiptap / ProseMirror JSON rendered to email HTML through React Email components.",
+  },
+  {
+    label: "Blocks, images and teams",
+    ours: "blocks",
+    theirs:
+      "Document-style rich text, slash commands, themes and React Email component output focused on writing-first emails.",
+  },
+  {
+    label: "Support",
+    ours: "support",
+    theirs: "Maintained by the React Email / Resend team and community.",
+  },
+];
+
+const theirs = [
+  "Your app is React-only and your emails already live inside the React Email component ecosystem.",
+  "You want a writing-first rich-text composer rather than a multi-column drag-and-drop layout studio.",
+  "You want output tied directly to React Email templates and components.",
+];
+
+const ours = [
+  "You need a multi-column drag-and-drop Studio canvas alongside a distraction-free Simple (/) preset and opt-in Full HTML mode.",
+  "Your app uses Vue, Angular, Svelte, plain HTML/CDN, or you want Shadow DOM style isolation with zero host CSS bleed.",
+  REASONS.saved,
+  REASONS.keyboard,
+  REASONS.importers,
+];
+
+const sources = [
+  { href: "https://react.email/docs/editor/overview", label: "editor docs" },
+  { href: "https://github.com/resend/react-email", label: "repository" },
+];
+---
+
+<SitePage
+  breadcrumbs={[
+    { href: "/", label: "Home" },
+    { href: "/compare", label: "Compare" },
+    { href: "/compare/react-email-editor", label: "React Email editor" },
+  ]}
+  description="Mailquilt Editor vs React Email editor side by side: drag-and-drop Studio vs Tiptap rich text, multi-framework Shadow DOM vs React-only, direct email HTML compiler (no MJML), and when to choose each."
+  title="Mailquilt Editor vs React Email editor"
+>
+  <header class="site-intro">
+    <div class="site-wrap">
+      <h1 class="site-h1">Mailquilt Editor and React Email editor</h1>
+      <p class="site-lead">
+        Choose React Email's editor if your app is React-only and you want a
+        Tiptap document writer integrated with React Email components. Choose
+        Mailquilt Editor if you need a full multi-column drag-and-drop Studio
+        preset (plus the Simple preset and opt-in Full HTML mode), Shadow DOM
+        isolation for any framework, a direct email HTML compiler (no MJML), and
+        Unlayer/Beefree import.
+      </p>
+    </div>
+  </header>
+
+  <Versus
+    checked={COMPARED}
+    migrationNote="Have exported HTML from React Email templates? @mailquilt/importers includes importHtml() to bring HTML emails into editable Mailquilt Format v7 Blocks."
+    ours={ours}
+    rows={rows}
+    slug="react-email-editor"
+    sources={sources}
+    theirs={theirs}
+    them="React Email editor"
+  />
+</SitePage>

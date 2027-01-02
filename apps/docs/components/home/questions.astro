@@ -20,57 +20,60 @@ const questions: {
 }[] = [
   {
     answer:
-      "Yes. Every package is MIT licensed, and every feature is in it. There's no paid tier and no hosted version to move you onto.",
-    question: "Is it free?",
+      "Yes. All 7 @mailquilt/* editor packages are MIT licensed with every feature included and no paid tier. They are completely standalone from the separate AGPL-3.0 Mailquilt sending platform (mailquilt/mailquilt) and share zero AGPL code or dependencies.",
+    question: "Is it really MIT, or tied to AGPL-3.0?",
   },
   {
     answer:
-      "No. The editor gives you the email's HTML, and you send it with the service you already use. Merge Tags such as {{first_name}} stay in the HTML as written, so that service can fill them in.",
-    question: "Does it send email?",
-  },
-  {
-    answer:
-      "In your app. After every change the editor hands you the email as a JSON document. Save it where you save everything else, and pass it back to open the email again.",
-    question: "Where are the emails stored?",
-  },
-  {
-    answer:
-      "Yes. The export was checked in classic Outlook for Windows, from 2016 to Microsoft 365, and in new Outlook, Outlook.com, and Outlook for Mac and iOS. Classic Outlook shows emoji in black and white, draws rounded corners square, and inverts colors in dark mode.",
+      "Yes. The export was checked in Email on Acid across Gmail, Apple Mail, iOS Mail, Yahoo, European webmail, and classic Outlook for Windows (2016 through Microsoft 365), in light and dark mode and RTL scripts. Classic Outlook shows emoji in black and white, draws rounded corners square, and inverts colors in dark mode.",
     more: {
       href: "/docs/email-clients",
-      text: "Read about the tested email clients",
+      text: "Read the Email on Acid client matrix",
     },
-    question: "Do the emails work in Outlook?",
+    question: "Do the emails hold up in Gmail and Classic Outlook?",
+  },
+  {
+    answer: `From a CDN the eager editor is ${kilobytes(size.editor)} gzipped. The built-in direct email HTML compiler (no MJML) is an extra ${kilobytes(size.renderer)} gzipped, loaded lazily only when someone opens Check or exports; Full HTML mode's code editor is ${kilobytes(size.htmlMode)}, loaded only if opened. All numbers are measured from this build.`,
+    question: "How big is it, and does it bundle MJML?",
   },
   {
     answer:
-      "Yes, in two ways. You can embed <mailquilt-editor> inside a page you lay out yourself, customize it with presets, chrome, slots, Custom Blocks and programmatic Commands, or build directly on @mailquilt/core and @mailquilt/renderer without loading the editor at all.",
+      "Yes. React 19, Vue, Angular, Svelte and plain HTML use <mailquilt-editor> directly with TypeScript bindings (@mailquilt/editor/react, /vue, /svelte). In SSR apps like Next.js, import @mailquilt/editor inside a client effect; echoing back the latest mq-change document is deduplicated by isSameDocument() so undo and the cursor never reset.",
+    more: { href: "/docs/react", text: "Read the React guide" },
+    question: "Does it work cleanly with React 19, SSR, and other frameworks?",
+  },
+  {
+    answer:
+      "Pasted content, imported templates, links, remote Operations and AI output are validated through @mailquilt/core. Custom/HTML Blocks are sanitized by the zero-DOM sanitizeEmailHtml() allowlist inside nested Shadow DOM, and Check previews run in sandboxed script-free iframes. Check Mode and Full HTML Mode's live preview require style-src 'unsafe-inline'; the canvas and exportHtml() work under strict CSP.",
     more: {
-      href: "/docs/change-emails-in-code",
-      text: "Read how to change emails in code",
+      href: "/docs/api#content-security-policy",
+      text: "Read security and CSP details",
     },
-    question: "Can I build my own editor with it?",
+    question: "How does it handle XSS, untrusted HTML, and strict CSP?",
   },
   {
     answer:
-      "Any of them, or none. The editor is a Web Component, so it's an HTML element like any other — used directly in React, Vue, Angular, Svelte, or plain HTML, with TypeScript template types for React, Vue, and Svelte.",
-    more: { href: "/docs/quick-start", text: "Read the quick start" },
-    question: "Which frameworks does it work with?",
+      "Yes. Use the browser-local /convert tool to paste an Unlayer JSON, Beefree JSON, MJML or HTML email with nothing uploaded, or install @mailquilt/importers in Node or the browser. Unsupported source widgets emit structured plain-English warnings instead of silent loss.",
+    more: { href: "/convert", text: "Try the browser converter" },
+    question: "Can we migrate existing Unlayer, Beefree, or MJML templates?",
   },
   {
     answer:
-      "Yes. Dragging is one way to work, and the keyboard is another: Tab and the arrow keys select a Block, Alt with an arrow key moves it, and a screen reader hears where it went.",
-    question: "Can people use it without a mouse?",
+      "Yes. Pass blocks to restrict available Block types, brand for Brand Check guardrails, canLock/canUnlock and updateSyncedRow (with Row/Block lock and syncedRowId document fields) to lock headers/footers or regions, and CSS --mq-* tokens (or 1-line --mq-accent) to match your product. Neither the editor nor exported HTML contains Mailquilt branding.",
+    more: { href: "/docs/governance", text: "Read governance & locks" },
+    question: "Is it white-label, and can we lock templates or brand styles?",
   },
   {
     answer:
-      "Yes. Install Mailquilt's agent skill with npx skills add mailquilt/editor --skill mailquilt, and your agent knows which package to pick, the order of work and the mistakes to avoid. Every docs page also has a Markdown copy.",
+      "No. The editor outputs HTML and plain text, and your app saves the JSON document wherever you store customer data. Merge Tags such as {{first_name}} and Display Conditions/Loops compile for Handlebars, Liquid and Jinja (Merge Tags and basic conditions also compile for Mailchimp) so your sending service fills them in.",
+    more: { href: "/docs/send-email", text: "Read sending guides" },
+    question: "Does it send email or store customer data?",
+  },
+  {
+    answer:
+      "Yes. Install the agent skill with npx skills add mailquilt/editor --skill mailquilt, use @mailquilt/editor-cli for CI checks and local live editing (mailquilt-editor dev), or fetch any docs page as Markdown.",
     more: { href: "/docs/ai-agents", text: "Read about AI coding agents" },
-    question: "Can my coding agent use it?",
-  },
-  {
-    answer: `From a CDN the editor is ${kilobytes(size.editor)} gzipped, with everything it needs to edit inside. Its built-in email HTML compiler is another ${kilobytes(size.renderer)}, loaded only the first time someone opens Check or exports (and Full HTML mode's code editor is ${kilobytes(size.htmlMode)}, loaded only if opened). All numbers are measured from the build this page was made with.`,
-    question: "How big is it?",
+    question: "Can coding agents or CI pipelines work with it?",
   },
 ];
 ---

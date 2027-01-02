@@ -8,7 +8,12 @@ import { filesystem } from "blume/sources";
 
 import { codeDark, codeLight } from "./site/code-themes";
 import { EDITOR_MIN_HEIGHT, EDITOR_PHONE_WIDTH } from "./site/editor-facts";
-import { BLOCK_NAMES, COUNTS, EMAIL_WIDTH } from "./site/package-facts";
+import {
+  BLOCK_NAMES,
+  COUNTS,
+  EDITOR_VERSION,
+  EMAIL_WIDTH,
+} from "./site/package-facts";
 import { AUTHOR, DESCRIPTION, NPM, REPO, SITE_URL } from "./site/project";
 import { writeTemplateAssets } from "./site/rendered-templates";
 import schemaV4 from "./site/schemas/v4.json" with { type: "json" };
@@ -175,7 +180,7 @@ export default defineConfig({
     // Keep details concise and non-duplicative; Blume lists site pages and skills below.
     llmsTxt: {
       details: [
-        "Mailquilt ships 7 MIT-licensed ES-module packages (Web Components `<mailquilt-editor>` and `<mailquilt-shell>`, zero-dependency direct email HTML compiler, Format v7 JSON, 12 built-in Blocks + Custom Blocks, Unlayer/Beefree/MJML/HTML importers, 24 Starter emails, 8 UI locales, BYO AI, Editor CLI; Node 22+).",
+        "Mailquilt Editor ships 7 standalone MIT-licensed ES-module packages (separate from the AGPL-3.0 Mailquilt sending platform): Web Components `<mailquilt-editor>` and `<mailquilt-shell>`, direct email HTML compiler (no MJML or DOM dependencies), Email on Acid cross-client checks, WCAG 2.2 AA + 320 px Reflow, schema-validated JSON (`v7`), 12 built-in Blocks + Custom Blocks, Unlayer/Beefree/MJML/HTML importers, 24 MIT Starter emails, 8 UI locales, BYO AI, Editor CLI; Node 22+.",
         "",
         "Install: `npm install @mailquilt/editor` · Agent skill: `npx skills add mailquilt/editor --skill mailquilt`",
         "",
@@ -293,6 +298,7 @@ export default defineConfig({
     tabs: [
       { label: "Docs", path: "/docs" },
       { label: "Templates", path: "/templates" },
+      { label: "Convert", path: "/convert" },
       { label: "Compare", path: "/compare" },
       { label: "Why Mailquilt", path: "/why" },
     ],
@@ -310,24 +316,28 @@ export default defineConfig({
     datePublished: "git",
     og: {
       description:
-        "Free, MIT-licensed drag-and-drop email editor Web Component.",
+        "MIT Web Component email editor: direct HTML compiler (no MJML), WCAG 2.2 AA, and Unlayer/Beefree JSON import.",
       enabled: true,
       logo: "/favicon.svg",
       titles: {
-        "/": "Mailquilt — Open-source drag-and-drop email editor",
-        "/compare": "Mailquilt vs Unlayer, Beefree, Stripo, GrapesJS & others",
-        "/compare/beefree": "An open-source alternative to Beefree SDK",
-        "/compare/easy-email": "Mailquilt vs Easy Email (React 19 & Safari)",
-        "/compare/emailbuilder-js": "Mailquilt vs EmailBuilder.js",
-        "/compare/grapesjs": "Mailquilt vs GrapesJS for email",
-        "/compare/maily": "Mailquilt vs Maily",
-        "/compare/stripo": "An open-source alternative to Stripo Plugin",
-        "/compare/templatical": "Mailquilt vs Templatical",
-        "/compare/unlayer": "An open-source alternative to Unlayer",
+        "/": "Mailquilt Editor — MIT Web Component email editor (no MJML)",
+        "/compare":
+          "Mailquilt Editor vs Unlayer, Beefree, Stripo, Templatical & others",
+        "/compare/beefree": "An MIT alternative to Beefree SDK",
+        "/compare/easy-email":
+          "Mailquilt Editor vs Easy Email (React 19 & Safari)",
+        "/compare/emailbuilder-js": "Mailquilt Editor vs EmailBuilder.js",
+        "/compare/grapesjs": "Mailquilt Editor vs GrapesJS for email",
+        "/compare/maily": "Mailquilt Editor vs Maily",
+        "/compare/react-email-editor": "Mailquilt Editor vs React Email editor",
+        "/compare/stripo": "An MIT alternative to Stripo Plugin",
+        "/compare/templatical": "Mailquilt Editor vs Templatical",
+        "/compare/topol": "An MIT alternative to Topol Plugin",
+        "/compare/unlayer": "An MIT alternative to Unlayer",
         "/convert": "Convert Unlayer, Beefree, MJML & HTML to email HTML",
-        "/playground": "Mailquilt Playground — try the editor in your browser",
+        "/playground": "Mailquilt Editor Playground — try it in your browser",
         "/templates": "24 MIT Starter emails & 20 Saved Rows",
-        "/why": "Why Mailquilt — an email editor you own, not rent",
+        "/why": "Why Mailquilt Editor — an email editor you own, not rent",
       },
     },
     // Who publishes the site, cited as publisher on every page.
@@ -360,6 +370,9 @@ export default defineConfig({
     fonts: { body: "dm-sans", display: "space-grotesk", mono: "geist-mono" },
     radius: "md",
   },
+  // Kept as "Mailquilt" so Blume's generated skill slug stays `mailquilt` and
+  // is replaced by the hand-written `skills/mailquilt/SKILL.md`; individual
+  // pages and OG cards use "Mailquilt Editor".
   title: "Mailquilt",
   // Counts and sizes the docs pages state, as {{name}}, from the packages.
   variables: {
@@ -367,6 +380,7 @@ export default defineConfig({
     "block-names": BLOCK_NAMES,
     "editor-min-height": String(EDITOR_MIN_HEIGHT),
     "editor-phone-width": String(EDITOR_PHONE_WIDTH),
+    "editor-version": EDITOR_VERSION,
     "email-width": String(EMAIL_WIDTH),
     "most-columns": COUNTS.mostColumns,
     "package-count": COUNTS.packages,

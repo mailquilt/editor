@@ -14,21 +14,24 @@ const widthsOf = (layout: string) => layout.split("/");
 <section class="site-section">
   <div class="site-wrap">
     <div class="site-split">
-      <h2 class="site-h2">What people do in the editor</h2>
+      <h2 class="site-h2">Built for real inboxes and every user</h2>
       <p class="site-lead">
-        They build an email from {COUNTS.blocks} built-in Blocks ({BLOCK_NAMES})
-        plus your own 1-file Custom Blocks, in Studio mode, distraction-free
-        Simple mode, or opt-in Full HTML mode.
+        Start customers with {COUNTS.blocks} built-in Blocks ({BLOCK_NAMES}) and
+        your own 1-file Custom Blocks, across the drag-and-drop Studio preset,
+        the distraction-free Simple (<code>/</code>) preset, or opt-in Full HTML
+        mode.
       </p>
     </div>
 
     <div class="site-card home-layouts" data-home-layouts>
       <div class="home-layouts-copy">
-        <h3 class="site-h3">Rows of one to {COUNTS.mostColumns} Columns</h3>
+        <h3 class="site-h3">Constrained Rows that survive Classic Outlook</h3>
         <p class="site-small">
-          A Row takes one of {COUNTS.layouts} layouts, and that's the whole
-          grid. Each compiles to responsive table-and-MSO HTML that holds up
-          across email clients.
+          A Row takes one of {COUNTS.layouts} layouts (one to{" "}
+          {COUNTS.mostColumns} Columns) — never arbitrary drag coordinates that
+          break in email clients. Checked in Email on Acid across Gmail, Apple
+          Mail, Yahoo, Classic Outlook 2016–365, dark mode, and Arabic/Hebrew
+          RTL.
         </p>
         <div aria-label="Row layout" class="home-layout-picker" role="group">
           {ROW_LAYOUTS.map((layout) => (
@@ -74,14 +77,15 @@ const widthsOf = (layout: string) => layout.split("/");
         <kbd>Alt</kbd>
         <kbd>Up</kbd>
       </p>
-      <h3 class="site-h3">All of it from the keyboard</h3>
+      <h3 class="site-h3">WCAG 2.2 AA and 320 px phone Reflow</h3>
       <p class="site-small">
-        Whatever can be dragged can be moved with keys. Tab reaches a Block, the
-        arrow keys select the next one, and Alt with an arrow key moves it. A
-        screen reader hears where it landed.
+        Anything that can be dragged works from the keyboard, screen readers
+        announce every move, and narrow viewports switch to a touch sheet
+        layout. Playwright tests run in Chromium, Firefox and WebKit, with
+        automated axe-core WCAG 2.2 AA scans in Chromium.
       </p>
-      <a class="site-link site-small" href={withBase("/docs/keyboard")}>
-        See every key
+      <a class="site-link site-small" href={withBase("/docs/accessibility")}>
+        Read the accessibility statement
       </a>
     </div>
     <div>
@@ -90,12 +94,16 @@ const widthsOf = (layout: string) => layout.split("/");
           <span class="t">{"{{first_name}}"}</span>
         </code>
       </p>
-      <h3 class="site-h3">Text that keeps its Merge Tags</h3>
+      <h3 class="site-h3">Multi-ESP Merge Tags, Conditions &amp; Loops</h3>
       <p class="site-small">
-        People make text bold, italic or underlined, add links and write
-        bulleted or numbered lists. Typing <code>{"{{"}</code> offers your app's
-        Merge Tags, and each one comes out of the export exactly as it went in.
+        Typing <code>{"{{"}</code> opens your app's Merge Tags with inline
+        fallbacks, while Display Conditions and Repeating Row Loops configure in
+        the Right Inspector — compiling to Handlebars, Liquid and Jinja (plus
+        Mailchimp for Merge Tags and basic conditions).
       </p>
+      <a class="site-link site-small" href={withBase("/docs/dynamic-emails")}>
+        Read dynamic emails
+      </a>
     </div>
     <div>
       <p aria-hidden="true" class="home-specimen">
@@ -113,14 +121,16 @@ const widthsOf = (layout: string) => layout.split("/");
           </svg>
         </span>
       </p>
-      <h3 class="site-h3">A check of what will be sent</h3>
+      <h3 class="site-h3">Check Studio before you send</h3>
       <p class="site-small">
-        Check Studio shows the exported HTML itself, in sandboxed frames, at a
-        desktop's width and a phone's, with Light, Darken, and Invert dark-mode
-        simulation and Test Personas. Beside it is what to fix before export —
-        including Brand Check 1-click fixes and Can I email client notes. Every
-        change can be undone and redone.
+        Inspect the real exported HTML in sandboxed Desktop and Phone frames
+        with Light, Darken and Invert dark-mode simulation, Test Personas, Brand
+        Check 1-click fixes, Gmail 102 KB warnings and offline Can I email
+        notes.
       </p>
+      <a class="site-link site-small" href={withBase("/docs/check-studio")}>
+        Read about Check Studio
+      </a>
     </div>
   </div>
 </section>
