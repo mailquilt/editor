@@ -696,7 +696,8 @@ import { createEmail } from "@mailquilt/core";
 import type { BlocksDocument } from "@mailquilt/core";
 import { createEditorController } from "@mailquilt/core/controller";
 import type { MailquiltEditor, MailquiltShell } from "@mailquilt/editor";
-import { getLocale } from "@mailquilt/editor/locales";
+import { getLocale, mergeStrings } from "@mailquilt/editor/locales";
+import { zhCN } from "@mailquilt/editor/locales/zh-cn";
 import { createRichTextSession } from "@mailquilt/editor/prosemirror";
 import { STRINGS } from "@mailquilt/editor/strings";
 import { runCli } from "@mailquilt/editor-cli";
@@ -765,9 +766,14 @@ export const wireEverything = (
     html: renderEmail(branded),
     imported,
     locale: getLocale("fr"),
+    mergedStrings: mergeStrings("zh-Hans", {
+      "check.title": undefined,
+      "topBar.undo": "撤销操作",
+    }),
     richTextSession,
     strings: STRINGS,
     text: renderText(branded),
+    zhCN,
   };
 };
 `
