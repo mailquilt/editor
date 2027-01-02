@@ -250,6 +250,11 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
       reflect: true,
       type: Boolean,
     },
+    hideLocaleSwitcher: {
+      attribute: "hide-locale-switcher",
+      reflect: true,
+      type: Boolean,
+    },
     hideTopBar: { attribute: "hide-top-bar", reflect: true, type: Boolean },
     importHtml: { attribute: false, noAccessor: true },
     media: { attribute: false, noAccessor: true },
@@ -937,6 +942,8 @@ export class MailquiltShell extends LitElement implements HostAppProperties {
   declare fonts: HostAppProperties["fonts"];
   /** Hides the Email style sections in the Email Inspector when `true`. */
   declare hideEmailStyle: HostAppProperties["hideEmailStyle"];
+  /** Hides the locale switcher in the top bar and phone menu when `true`. */
+  declare hideLocaleSwitcher: HostAppProperties["hideLocaleSwitcher"];
   /** Hides the built-in top bar when `true`. */
   declare hideTopBar: HostAppProperties["hideTopBar"];
   /** Optional HTML → Blocks converter forwarded to `<mailquilt-editor>`. */

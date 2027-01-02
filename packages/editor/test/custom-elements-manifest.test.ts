@@ -33,6 +33,13 @@ describe(buildEditorManifests, () => {
       for (const expected of expectedShared) {
         expect(fieldNames).toContain(expected);
       }
+      expect(
+        (decl?.attributes ?? []).some(
+          (attr) =>
+            attr.name === "hide-locale-switcher" &&
+            attr.fieldName === "hideLocaleSwitcher"
+        )
+      ).toBe(true);
     }
   });
 

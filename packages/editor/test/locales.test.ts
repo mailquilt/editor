@@ -1,6 +1,8 @@
+import { createEmail } from "@mailquilt/core";
 import { describe, expect, it } from "vitest";
 
 import {
+  buildLocaleOptions,
   normalizeLocale,
   resolveExportLocale,
 } from "../src/locale-switcher.js";
@@ -234,5 +236,125 @@ describe("@mailquilt/editor/locales", () => {
       explicitBaseNullWhenUnset: undefined,
       explicitLocale: "de",
     });
+  });
+
+  it("deduplicates default and repeated translation locales in buildLocaleOptions()", () => {
+    const text = createText(() => en);
+    const base = createEmail();
+    const doc = {
+      ...base,
+      settings: {
+        ...base.settings,
+        direction: "ltr" as const,
+        language: "en-US",
+      },
+    };
+
+    // 1. Explicit isDefault adopts label and direction, and avoids duplicating the entry.
+    const withExplicitDefault = buildLocaleOptions(
+      doc,
+      [
+        { code: "en", direction: "rtl", isDefault: true, label: "Primary EN" },
+        { code: "fr", label: "Français" },
+        { code: "ar", direction: "rtl", label: "العربية" },
+      ],
+      text
+    );
+    expect(
+      withExplicitDefault.map(({ code, direction, label }) => ({
+        code,
+        direction,
+        label,
+      }))
+    ).toStrictEqual([
+      { code: undefined, direction: "rtl", label: "Primary EN" },
+      { code: "fr", direction: "ltr", label: "Français" },
+      { code: "ar", direction: "rtl", label: "العربية" },
+    ]);
+
+    // 2. Case-insensitive, trimmed document.settings.language match adopts custom label/direction.
+    const withLanguageMatch = buildLocaleOptions(
+      doc,
+      [
+        { code: " EN-us ", label: "English (US)" },
+        { code: "fr", label: "Français" },
+      ],
+      text
+    );
+    expect(
+      withLanguageMatch.map(({ code, direction, label }) => ({
+        code,
+        direction,
+        label,
+      }))
+    ).toStrictEqual([
+      { code: undefined, direction: "ltr", label: "English (US)" },
+      { code: "fr", direction: "ltr", label: "Français" },
+    ]);
+
+    // 3. Multiple isDefault entries (first wins), duplicate codes dedupe, and stored casing is preserved.
+    const withDuplicates = buildLocaleOptions(
+      {
+        ...doc,
+        settings: { ...doc.settings, preheader: "Hello" },
+        translations: {
+          "en-US": { preheader: "Legacy copy" },
+          FR: { preheader: "Bonjour" },
+        },
+      },
+      [
+        { code: "en-US", isDefault: true, label: "English Primary" },
+        { code: "en-GB", isDefault: true, label: "English UK" },
+        { code: "fr", label: "Français" },
+        { code: "FR", label: "French duplicate" },
+      ],
+      text
+    );
+    expect(
+      withDuplicates.map(({ code, label, progress }) => ({
+        code,
+        label,
+        translated: progress?.translated,
+      }))
+    ).toStrictEqual([
+      { code: undefined, label: "English Primary", translated: undefined },
+      { code: "FR", label: "Français", translated: 1 },
+    ]);
+
+    // 4. Only the default entry returns a single option (so the switcher stays hidden).
+    const onlyDefault = buildLocaleOptions(
+      doc,
+      [{ code: "en-US", isDefault: true, label: "English" }],
+      text
+    );
+    expect(onlyDefault).toStrictEqual([
+      { code: undefined, direction: "ltr", label: "English" },
+    ]);
+
+    // 5. Explicit isDefault with a different code infers direction from its code and keeps settings.language selectable.
+    const docWithoutDir = {
+      ...base,
+      settings: { ...base.settings, language: "en-US" },
+    };
+    const explicitRtlDefault = buildLocaleOptions(
+      docWithoutDir,
+      [
+        { code: "en-US", label: "English (US)" },
+        { code: "ar", isDefault: true, label: "   " },
+        { code: "de", label: "Deutsch" },
+      ],
+      text
+    );
+    expect(
+      explicitRtlDefault.map(({ code, direction, label }) => ({
+        code,
+        direction,
+        label,
+      }))
+    ).toStrictEqual([
+      { code: undefined, direction: "rtl", label: "Default (EN-US)" },
+      { code: "en-US", direction: "ltr", label: "English (US)" },
+      { code: "de", direction: "ltr", label: "Deutsch" },
+    ]);
   });
 });
