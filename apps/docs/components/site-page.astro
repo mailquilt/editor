@@ -25,6 +25,10 @@ interface Props {
   /** Leaves "Try the Playground" out of the header, as on the Playground itself. */
   hideCta?: boolean;
   noindex?: boolean;
+  /** Optional explicit OG image path (e.g. for dynamic routes without generated cards). */
+  ogImage?: string;
+  ogImageAlt?: string;
+  ogImageSize?: { height: number; width: number };
   /** Schema.org `@type` override (e.g. `WebApplication`, `CollectionPage`, `AboutPage`). */
   structuredDataType?: string;
   /** The whole document title, as Blume adds nothing to it. */
@@ -38,6 +42,9 @@ const {
   frame = true,
   hideCta = false,
   noindex = false,
+  ogImage,
+  ogImageAlt,
+  ogImageSize,
   structuredDataType,
   title,
 } = Astro.props;
@@ -81,6 +88,9 @@ const extraGraph =
   navigation={hideCta ? { ...navigation, cta: undefined } : navigation}
   noindex={noindex}
   ogEnabled={config.og.enabled}
+  ogImage={ogImage}
+  ogImageAlt={ogImageAlt}
+  ogImageSize={ogImageSize}
   page={{ description, title }}
   published={published}
   searchEnabled={config.search.enabled}

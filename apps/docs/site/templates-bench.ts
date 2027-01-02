@@ -16,6 +16,7 @@ export interface BenchItemData {
   readonly jsonUrl: string;
   readonly kind: string;
   readonly name: string;
+  readonly pageUrl?: string;
   readonly previewUrl: string;
   readonly rowWidths: readonly (readonly number[])[];
   readonly shape: string;
@@ -39,6 +40,7 @@ interface BenchDom {
   readonly deskJson: HTMLAnchorElement;
   readonly deskLive: HTMLElement;
   readonly deskOpenHtml: HTMLAnchorElement;
+  readonly deskPageLink: HTMLAnchorElement;
   readonly deskPlaygroundNote: HTMLElement;
   readonly deskShapeDiagram: HTMLElement;
   readonly deskShapeText: HTMLElement;
@@ -156,6 +158,7 @@ const queryDom = (): BenchDom | null => {
       deskJson: requireEl<HTMLAnchorElement>(root, "data-desk-json"),
       deskLive: requireEl<HTMLElement>(root, "data-desk-live"),
       deskOpenHtml: requireEl<HTMLAnchorElement>(root, "data-desk-open-html"),
+      deskPageLink: requireEl<HTMLAnchorElement>(root, "data-desk-page-link"),
       deskPlaygroundNote: requireEl<HTMLElement>(
         root,
         "data-desk-playground-note"
@@ -377,6 +380,13 @@ const initSpecimenBench = () => {
     dom.deskHtml.href = item.htmlUrl;
     dom.deskHtml.download = `${item.slug}.html`;
     dom.deskOpenHtml.href = item.htmlUrl;
+    if (item.pageUrl) {
+      dom.deskPageLink.href = item.pageUrl;
+      dom.deskPageLink.hidden = false;
+    } else {
+      dom.deskPageLink.removeAttribute("href");
+      dom.deskPageLink.hidden = true;
+    }
     dom.frameErrorLink.href = item.htmlUrl;
     dom.deskPlaygroundNote.hidden = item.kind !== "starter";
     dom.frameError.hidden = true;

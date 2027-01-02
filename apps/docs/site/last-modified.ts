@@ -79,8 +79,23 @@ const dependenciesFor = (name: string): readonly string[] => {
       "site/project.ts",
     ];
   }
+  if (name.startsWith("/templates/")) {
+    return [
+      "site/copy-button.ts",
+      "site/measure.ts",
+      "site/playground-handoff.ts",
+      "site/project.ts",
+      "site/rendered-templates.ts",
+      "site/template-detail.ts",
+    ];
+  }
   return PAGE_DEPENDENCIES[name] ?? [];
 };
+
+const pageFileFor = (name: string) =>
+  name.startsWith("/templates/")
+    ? path.join(SITE_IN_REPO, "pages", "templates", "[slug].astro")
+    : path.join(SITE_IN_REPO, "pages", `${name}.astro`);
 
 /**
  * The date of the last commit that changed the page served at `route`, such as
@@ -91,7 +106,7 @@ const dependenciesFor = (name: string): readonly string[] => {
  */
 export const pageLastModified = (route: string) => {
   const name = route.replace(/\/$/u, "") || "/index";
-  const file = path.join(SITE_IN_REPO, "pages", `${name}.astro`);
+  const file = pageFileFor(name);
   let root: string;
   try {
     root = git(["rev-parse", "--show-toplevel"], process.cwd());
@@ -127,7 +142,7 @@ export const pageLastModified = (route: string) => {
  */
 export const pagePublished = (route: string) => {
   const name = route.replace(/\/$/u, "") || "/index";
-  const file = path.join(SITE_IN_REPO, "pages", `${name}.astro`);
+  const file = pageFileFor(name);
   let root: string;
   try {
     root = git(["rev-parse", "--show-toplevel"], process.cwd());
