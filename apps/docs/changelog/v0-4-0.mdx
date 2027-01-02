@@ -1,0 +1,22 @@
+---
+title: "v0.4.0 — Format v4, Email Style & Check"
+description: "Mailquilt 0.4.0 ships Format v4 with published JSON Schema, Email style, Block Box settings, Phone values, web fonts, Menu, Video, and Check Mode."
+type: changelog
+date: 2026-12-04T15:57:22Z
+changelog:
+  version: "0.4.0"
+  category: Minor
+---
+
+Version `0.4.0` establishes Document Format `v4`, the first versioned JSON Schema published alongside `@mailquilt/core`, and replaces the Preview dialog with Check Mode.
+
+## Highlights
+
+- **Document Format `v4` and JSON Schema:** Published `@mailquilt/core/schema.json` and `/schema/v4.json` (JSON Schema draft 2020-12), generated directly from `loadDocument()` checks, with lossless upgrades from `v1`–`v3` documents.
+- **Email style, Block Box, and Column settings:** Added `settings.style` (`updateEmailStyle`) for document-wide colors, typography, and button corners, Box padding/background/border/radius props on every Block, and Column settings (`updateColumnProps`).
+- **Responsive controls and web fonts:** Replaced Row `hideOnPhone` with `showOn` (`"desktop"` | `"phone"`), added per-setting Phone values (`phone`), added `settings.fonts` for web fonts with fallbacks, and added `decorative: true` on Image Blocks so screen readers skip decorative graphics.
+- **Menu Block, Video Block, and Check Mode:** Added the `menu` and `video` Blocks, the `/` Add panel and between-Block `+` picker in place of the legacy side panel, and Check Mode showing Desktop and 375px Phone Previews beside pre-export Problems.
+
+## Related docs
+
+See [Document format](/docs/document-format), [Tested email clients](/docs/email-clients), and [API reference](/docs/api), or browse [all releases](/changelog).

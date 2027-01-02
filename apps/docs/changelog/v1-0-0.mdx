@@ -1,0 +1,30 @@
+---
+title: "Mailquilt Editor 1.0.0"
+description: "Mailquilt Editor 1.0.0 replaces MJML with a direct email HTML compiler, drops @mailquilt/react, and rebuilds 24 Starter emails in Format v7."
+type: changelog
+date: 2026-12-17T17:06:44Z
+changelog:
+  version: "1.0.0"
+  category: Major
+---
+
+Mailquilt Editor `1.0.0` is the first stable release across `@mailquilt/editor`, `@mailquilt/core`, `@mailquilt/renderer`, `@mailquilt/templates`, `@mailquilt/importers`, and `@mailquilt/ai`.
+
+## Highlights
+
+`@mailquilt/renderer` replaces `mjml-browser` and `cheerio` with a zero-dependency direct email HTML compiler (`compile-html.ts`), and `@mailquilt/editor` replaces CodeMirror 6 with a zero-dependency HTML code editor safe under strict Content Security Policy (CSP) rules and drops `postcss-selector-parser` — alongside schema `$defs` deduplication and bundle minification, cutting published package sizes by 6.5× unpacked (5.4× tarball) across the workspace.
+
+- **Format v7 template catalog:** Rebuilt `@mailquilt/templates` natively in Format `v7` with 24 Starter emails and 20 composable Saved Rows across 6 categories, plus `applyBrand()` hydration and stream-aware Merge Tag catalogs.
+- **Expanded Check Mode and core contracts:** Added `MailquiltError` and `LoadErrorCode`, discriminated `Command` and `NewBlock` unions, `sampleValues` on `renderEmail()`, and Check findings for `malformed-merge-tag`, `placeholder-link`, `style-too-large`, `subject` validation, and multilingual `vague-link-text`.
+- **Hardened runtime behavior:** Enforced stricter `readOnly` guards, CSS Object Model (CSSOM) style hydration for `<mq-isolated-html>` under strict Content Security Policy (CSP) rules, right-to-left (RTL) horizontal fixes, and safer Check Mode link interception.
+
+## Breaking changes
+
+- Custom elements and public types adopt single-word **Mailquilt** naming: `<mail-quilt>` becomes `<mailquilt-editor>`, `<mail-quilt-shell>` becomes `<mailquilt-shell>`, and exported classes/events follow `MailquiltEditor`, `MailquiltShell`, `MailquiltChangeEvent`, and `MailquiltErrorEvent`.
+- `@mailquilt/react` is removed. React 19 apps render `<mailquilt-editor>` and `<mailquilt-shell>` directly using type-only JSX augmentations from `@mailquilt/editor/react`, and all six `on*` host callbacks are renamed (`saveRow`, `updateSyncedRow`, `createComment`, `replyToComment`, `resolveComment`, `deleteComment`) so React 19, Vue 3, and Svelte 5 bind them without `useRef`.
+- The separate Style Mode is removed (`Edit | Check`). Email style controls now live in the Email Inspector alongside Layout & Inbox settings.
+- The `importEmail` multi-format dialog on `<mailquilt-shell>` is removed. Convert external formats with `@mailquilt/importers` and pass the resulting document to `value`.
+
+## Related docs
+
+Read the [Packages overview](/docs/packages), [React integration guide](/docs/react), [Server rendering guide](/docs/render-on-a-server), [Templates guide](/docs/templates), [Check Studio](/docs/check-studio), and [Document format reference](/docs/document-format), or view [all releases](/changelog).

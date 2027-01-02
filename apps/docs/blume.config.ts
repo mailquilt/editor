@@ -203,9 +203,21 @@ export default defineConfig({
     // too. Named mailquilt, it replaces the one Blume would generate.
     skills: "../../skills",
   },
+  changelog: {
+    description:
+      "Release history for Mailquilt Editor packages, Format v4–v7 updates, direct HTML compiler, importers, and accessibility milestones.",
+    title: "Mailquilt Editor Changelog",
+  },
   content: {
-    // The docs live under /docs, which leaves / for the landing page.
-    sources: [filesystem({ prefix: "docs", root: "docs" })],
+    // Share the app root so Blume's docs collection resolves both /docs and
+    // /changelog under one base without entry-id mismatches, leaving / for the
+    // custom landing page.
+    sources: [
+      filesystem({
+        include: ["docs/**/*.{md,mdx}", "changelog/**/*.{md,mdx}"],
+        root: ".",
+      }),
+    ],
   },
   deployment: { site: SITE_URL },
   description: DESCRIPTION,
@@ -315,12 +327,28 @@ export default defineConfig({
               "/docs/keyboard",
               "/docs/accessibility",
               "/docs/email-clients",
+              { href: "/changelog", label: "Changelog" },
             ],
             label: "Reference",
           },
         ],
         label: "Docs",
         root: "/docs",
+      },
+      {
+        items: [
+          { href: "/changelog", label: "All releases" },
+          "/changelog/editor-cli-1-0-0",
+          "/changelog/v1-0-0",
+          "/changelog/v0-11-0",
+          "/changelog/v0-10-0",
+          "/changelog/v0-9-0",
+          "/changelog/v0-8-0",
+          "/changelog/v0-7-0",
+          "/changelog/v0-4-0",
+        ],
+        label: "Changelog",
+        root: "/changelog",
       },
     ],
     tabs: [
@@ -385,6 +413,11 @@ export default defineConfig({
         AUTHOR.url,
       ],
       url: "https://mailquilt.com",
+    },
+    rss: {
+      enabled: true,
+      limit: 50,
+      types: ["changelog"],
     },
     // What Mailquilt Editor is, on the home page: a free, MIT-licensed library.
     software: {
