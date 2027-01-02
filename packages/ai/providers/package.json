@@ -1,0 +1,4 @@
+{
+  "main": "../dist/providers.js",
+  "types": "../dist/providers.d.ts"
+}

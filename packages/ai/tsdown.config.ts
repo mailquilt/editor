@@ -2,7 +2,10 @@ import { defineConfig } from "tsdown";
 
 export default defineConfig({
   dts: { sourcemap: false },
-  entry: ["src/index.ts"],
+  entry: {
+    index: "src/index.ts",
+    providers: "src/providers.ts",
+  },
   minify: true,
   platform: "neutral",
   sourcemap: false,

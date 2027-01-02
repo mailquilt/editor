@@ -17,6 +17,18 @@ import {
   createAiClient,
   createFetchAiAdapter,
 } from "../src/index.js";
+import type {
+  AnthropicMessagesRequest,
+  AnthropicRequestOptions,
+  OpenAiChatCompletionRequest,
+  OpenAiRequestOptions,
+} from "../src/providers.js";
+import {
+  buildAnthropicRequest,
+  buildOpenAiRequest,
+  parseAnthropicResponse,
+  parseOpenAiResponse,
+} from "../src/providers.js";
 
 // Structural mirror of @mailquilt/renderer's `Problem` type to ensure zero-dep compatibility.
 interface RendererProblemMirror {
@@ -91,6 +103,36 @@ const checkPublicSurface = (
     document,
     problem: checkRendererProblemAssignability(problem),
   });
+  const openAiOptions: OpenAiRequestOptions = {
+    model: "gpt-test",
+    strictSchema: false,
+    structuredOutput: "json_schema",
+  };
+  const openAiBody: OpenAiChatCompletionRequest = buildOpenAiRequest(
+    {
+      schemaName: "TestSchema",
+      systemPrompt: "sys",
+      task: taskKind,
+      userPrompt: "usr",
+    },
+    openAiOptions
+  );
+  void parseOpenAiResponse(openAiBody, "gpt-test");
+  const anthropicOptions: AnthropicRequestOptions = {
+    maxTokens: 2048,
+    model: "sonnet-test",
+    structuredOutput: "tool",
+  };
+  const anthropicBody: AnthropicMessagesRequest = buildAnthropicRequest(
+    {
+      schemaName: "TestSchema",
+      systemPrompt: "sys",
+      task: taskKind,
+      userPrompt: "usr",
+    },
+    anthropicOptions
+  );
+  void parseAnthropicResponse(anthropicBody, "sonnet-test");
   return code;
 };
 

@@ -509,11 +509,18 @@ describe("packed Node tarball checks", () => {
            STARTER_EMAIL_CATALOG,
          } from "@mailquilt/templates/catalog";
          import {
+           AiAdapterError,
            computeDiffPlan,
            createAiClient,
            createFetchAiAdapter,
            extractJsonFromText,
          } from "@mailquilt/ai";
+         import {
+           buildAnthropicRequest,
+           buildOpenAiRequest,
+           parseAnthropicResponse,
+           parseOpenAiResponse,
+         } from "@mailquilt/ai/providers";
          import { runCli } from "@mailquilt/editor-cli";
 
          // 1. @mailquilt/editor/prosemirror SSR-safe headless schema & session.
@@ -536,6 +543,31 @@ describe("packed Node tarball checks", () => {
            { settings: { preheader: "Branded" }, type: "updateEmailSettings" },
          ]);
          const parsedJson = extractJsonFromText("Hi {{first_name}} {\\"ok\\": true}");
+         const sampleAiReq = {
+           jsonSchema: { properties: { ok: { type: "boolean" } }, type: "object" },
+           schemaName: "smoke_schema",
+           systemPrompt: "sys",
+           task: "rewrite-text",
+           userPrompt: "usr",
+         };
+         const openAiBody = buildOpenAiRequest(sampleAiReq, { model: "gpt-4o-mini" });
+         const openAiRes = parseOpenAiResponse({
+           choices: [{ message: { content: "{\\"ok\\":true}" } }],
+           model: "gpt-4o-mini",
+           usage: { completion_tokens: 4, prompt_tokens: 10 },
+         });
+         const anthropicBody = buildAnthropicRequest(sampleAiReq, { model: "claude-sonnet" });
+         const anthropicRes = parseAnthropicResponse({
+           content: [{ input: { ok: true }, name: "smoke_schema", type: "tool_use" }],
+           model: "claude-sonnet",
+           usage: { input_tokens: 12, output_tokens: 5 },
+         });
+         let providerErrInstanceof = false;
+         try {
+           parseOpenAiResponse({});
+         } catch (error) {
+           providerErrInstanceof = error instanceof AiAdapterError;
+         }
 
          // 4. Write a sample email for the packed CLI smoke test.
          const sampleEditor = createEditor({ document: createEmail() });
@@ -565,6 +597,12 @@ describe("packed Node tarball checks", () => {
            cliHasUsage: cliOut.includes("mailquilt-editor"),
            diffOk: diff.ok && diff.plan.entries.length === 1,
            parsedJsonOk: parsedJson !== null && parsedJson.ok === true,
+           providersOk:
+             openAiBody.model === "gpt-4o-mini" &&
+             openAiRes.text === "{\\"ok\\":true}" &&
+             anthropicBody.tools?.[0]?.name === "smoke_schema" &&
+             anthropicRes.text === "{\\"ok\\":true}" &&
+             providerErrInstanceof,
            mergeTagCount: TEMPLATE_MERGE_TAGS.length,
            prosemirrorOk: Boolean(schema.nodes.paragraph && session.state.doc.textContent === "Hi"),
            rowsCount: SAVED_ROWS.length,
@@ -594,6 +632,7 @@ describe("packed Node tarball checks", () => {
     assert.equal(result.aiClientReady, true);
     assert.equal(result.diffOk, true);
     assert.equal(result.parsedJsonOk, true);
+    assert.equal(result.providersOk, true);
     assert.equal(result.cliCode, 0);
     assert.equal(result.cliHasUsage, true);
 
@@ -730,6 +769,70 @@ export const wireEverything = (
     await execFileAsync(
       "pnpm",
       ["exec", "tsc", "-p", path.join(fixtureDir, "tsconfig.strict.json")],
+      {
+        cwd: here,
+        encoding: "utf-8",
+        maxBuffer: 16 * 1024 * 1024,
+      }
+    );
+
+    // Pure ES2023 check (no DOM, no @types/node) for server-side @mailquilt/ai/providers.
+    writeFileSync(
+      path.join(fixtureDir, "tsconfig.providers-es2023.json"),
+      JSON.stringify(
+        {
+          compilerOptions: {
+            exactOptionalPropertyTypes: true,
+            lib: ["ES2023"],
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            noEmit: true,
+            noUncheckedIndexedAccess: true,
+            skipLibCheck: false,
+            strict: true,
+            target: "ES2023",
+            types: [],
+          },
+          include: ["providers-es2023.ts"],
+        },
+        null,
+        2
+      )
+    );
+    writeFileSync(
+      path.join(fixtureDir, "providers-es2023.ts"),
+      `import {
+  buildAnthropicRequest,
+  buildOpenAiRequest,
+  parseAnthropicResponse,
+  parseOpenAiResponse,
+} from "@mailquilt/ai/providers";
+
+export const checkProvidersEs2023 = () => {
+  const req = {
+    jsonSchema: { properties: { ok: { type: "boolean" } }, type: "object" },
+    schemaName: "smoke_schema",
+    systemPrompt: "sys",
+    task: "rewrite-text" as const,
+    userPrompt: "usr",
+  };
+  return {
+    aReq: buildAnthropicRequest(req, { model: "claude-sonnet" }),
+    aRes: parseAnthropicResponse({ content: [{ text: "{}", type: "text" }] }),
+    oReq: buildOpenAiRequest(req, { model: "gpt-4o-mini" }),
+    oRes: parseOpenAiResponse({ choices: [{ message: { content: "{}" } }] }),
+  };
+};
+`
+    );
+    await execFileAsync(
+      "pnpm",
+      [
+        "exec",
+        "tsc",
+        "-p",
+        path.join(fixtureDir, "tsconfig.providers-es2023.json"),
+      ],
       {
         cwd: here,
         encoding: "utf-8",

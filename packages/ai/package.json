@@ -36,7 +36,8 @@
     "url": "https://github.com/sponsors/yourcodebuddy-in"
   },
   "files": [
-    "dist"
+    "dist",
+    "providers"
   ],
   "type": "module",
   "sideEffects": false,
@@ -46,6 +47,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./providers": {
+      "types": "./dist/providers.d.ts",
+      "default": "./dist/providers.js"
     },
     "./package.json": "./package.json"
   },
