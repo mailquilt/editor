@@ -707,14 +707,22 @@ const NON_ENGLISH_LOCALES: Readonly<Record<string, string>> = {
   "es.ts": "es",
   "fr.ts": "fr",
   "he.ts": "he",
+  "it.ts": "it",
   "ja.ts": "ja",
+  "ko.ts": "ko",
+  "nl.ts": "nl",
+  "pl.ts": "pl",
   "pt-br.ts": "ptBR",
+  "sv.ts": "sv",
+  "tr.ts": "tr",
+  "zh-cn.ts": "zhCN",
+  "zh-tw.ts": "zhTW",
 };
 
 /**
  * Packs a locale or strings map against the canonical `STRINGS` key order so
- * the 1,095 string IDs are emitted once in a shared chunk instead of repeated
- * across `strings.js` and all 7 non-English locale bundles.
+ * the string IDs are emitted once in a shared chunk instead of repeated across
+ * `strings.js` and all non-English locale bundles.
  */
 export const packStringsModule = (
   keys: readonly string[],

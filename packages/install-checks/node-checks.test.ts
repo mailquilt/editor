@@ -291,10 +291,11 @@ describe("packed Node tarball checks", () => {
            importUnlayer,
          } from "@mailquilt/importers";
          import { STRINGS } from "@mailquilt/editor/strings";
-         import { getLocale, LOCALE_CODES } from "@mailquilt/editor/locales";
+         import { getLocale, LOCALE_CODES, mergeStrings } from "@mailquilt/editor/locales";
          import { ar } from "@mailquilt/editor/locales/ar";
          import { fr } from "@mailquilt/editor/locales/fr";
          import { he } from "@mailquilt/editor/locales/he";
+         import { zhCN } from "@mailquilt/editor/locales/zh-cn";
          import { email, refused } from "./server/build-an-email.js";
          import { htmlFor } from "./server/render.js";
          import { fillMergeTags, fillTextMergeTags } from "./server/fill-merge-tags.js";
@@ -399,6 +400,9 @@ describe("packed Node tarball checks", () => {
            htmlValid: loadBlocksDocument(htmlRes.document).ok,
            loadedOpsOk: loadedOps.ok && peer.canUndo() === false,
            localeCount: LOCALE_CODES.length,
+           mergedUndo: mergeStrings("zh-cn", { "topBar.undo": "撤回" })["topBar.undo"],
+           mergedRedo: mergeStrings("zh-cn", { "topBar.undo": undefined })["topBar.redo"],
+           zhCnLang: zhCN.language,
            missing: catchMsg(() => fillMergeTags(mergeHtml, { "customer.preferred_name": "Ada", first_name: "Ada" })),
            missingText: catchMsg(() => fillTextMergeTags(mergeText, { "customer.preferred_name": "Ada", first_name: "Ada" })),
            mjmlValid: loadBlocksDocument(mjmlRes.document).ok,
@@ -425,7 +429,10 @@ describe("packed Node tarball checks", () => {
     assert.equal(result.hasCustomElements, false);
     assert.equal(result.stringsLang, "en");
     assert.equal(result.stringsUndo, "Undo");
-    assert.equal(result.localeCount, 8);
+    assert.equal(result.localeCount, 16);
+    assert.equal(result.zhCnLang, "zh-CN");
+    assert.equal(result.mergedUndo, "撤回");
+    assert.equal(result.mergedRedo, "重做");
     assert.equal(result.arLang, "ar");
     assert.equal(result.heLang, "he");
     assert.equal(result.frUndo, "Annuler");

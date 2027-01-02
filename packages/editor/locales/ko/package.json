@@ -1,0 +1,4 @@
+{
+  "main": "../../dist/locales/ko.js",
+  "types": "../../dist/locales/ko.d.ts"
+}

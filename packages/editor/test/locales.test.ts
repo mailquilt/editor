@@ -14,10 +14,19 @@ import {
   fr,
   getLocale,
   he,
+  it as itLocale,
   ja,
+  ko,
   LOCALE_CODES,
   LOCALES,
+  mergeStrings,
+  nl,
+  pl,
   ptBR,
+  sv,
+  tr,
+  zhCN,
+  zhTW,
 } from "../src/locales/index.js";
 import type { LocaleCode } from "../src/locales/index.js";
 import { STRINGS } from "../src/strings.js";
@@ -77,6 +86,14 @@ describe("@mailquilt/editor/locales", () => {
       "ja",
       "ar",
       "he",
+      "it",
+      "nl",
+      "pl",
+      "ko",
+      "zh-CN",
+      "zh-TW",
+      "tr",
+      "sv",
     ]);
     expect(Object.keys(LOCALES).toSorted()).toStrictEqual(
       [...LOCALE_CODES].toSorted()
@@ -148,7 +165,7 @@ describe("@mailquilt/editor/locales", () => {
     }
   );
 
-  it("resolves locales case-insensitively and with base language fallback via getLocale()", () => {
+  it("resolves locales case-insensitively and with script, region, and base language fallback via getLocale()", () => {
     expect({
       arRegion: getLocale("ar-EG") === ar,
       deExact: getLocale("de") === de,
@@ -157,12 +174,28 @@ describe("@mailquilt/editor/locales", () => {
       frUnderscore: getLocale("fr_CA") === fr,
       heAlias: getLocale("iw") === he,
       heRegion: getLocale("he-IL") === he,
+      itRegion: getLocale("it-CH") === itLocale,
       jaRegion: getLocale("ja-JP") === ja,
-      ptBase: getLocale("pt") === ptBR,
-      ptLower: getLocale("pt-br") === ptBR,
+      koRegion: getLocale("ko-KR") === ko,
+      nlRegion: getLocale("nl-BE") === nl,
+      plRegion: getLocale("pl-PL") === pl,
       protoCtor: getLocale("constructor"),
       protoToString: getLocale("toString"),
+      ptBase: getLocale("pt") === ptBR,
+      ptLower: getLocale("pt-br") === ptBR,
+      svRegion: getLocale("sv-FI") === sv,
+      trRegion: getLocale("tr-TR") === tr,
       unknown: getLocale("tlh"),
+      zhBase: getLocale("zh") === zhCN,
+      zhCn: getLocale("zh-CN") === zhCN,
+      zhHans: getLocale("zh-Hans") === zhCN,
+      zhHansUs: getLocale("zh-Hans-US") === zhCN,
+      zhHant: getLocale("zh-Hant") === zhTW,
+      zhHantSg: getLocale("zh-Hant-SG") === zhTW,
+      zhHk: getLocale("zh-HK") === zhTW,
+      zhMo: getLocale("zh-MO") === zhTW,
+      zhSg: getLocale("zh-SG") === zhCN,
+      zhTw: getLocale("zh-TW") === zhTW,
     }).toStrictEqual({
       arRegion: true,
       deExact: true,
@@ -171,12 +204,156 @@ describe("@mailquilt/editor/locales", () => {
       frUnderscore: true,
       heAlias: true,
       heRegion: true,
+      itRegion: true,
       jaRegion: true,
+      koRegion: true,
+      nlRegion: true,
+      plRegion: true,
       protoCtor: undefined,
       protoToString: undefined,
       ptBase: true,
       ptLower: true,
+      svRegion: true,
+      trRegion: true,
       unknown: undefined,
+      zhBase: true,
+      zhCn: true,
+      zhHans: true,
+      zhHansUs: true,
+      zhHant: true,
+      zhHantSg: true,
+      zhHk: true,
+      zhMo: true,
+      zhSg: true,
+      zhTw: true,
+    });
+  });
+
+  it("formats Polish CLDR plural categories (one, few, many) via createText()", () => {
+    const text = createText(() => pl);
+    expect({
+      colsFew: text("more.columns", { count: 3 }),
+      colsMany: text("more.columns", { count: 5 }),
+      colsOne: text("more.columns", { count: 1 }),
+      fixFew2: text("check.toFixMany", { count: 2 }),
+      fixFew4: text("check.toFixMany", { count: 4 }),
+      fixMany5: text("check.toFixMany", { count: 5 }),
+      fixOne: text("check.toFixMany", { count: 1 }),
+      passedFew: text("check.allPassed", { count: 2 }),
+      passedMany: text("check.allPassed", { count: 5 }),
+      passedOne: text("check.allPassed", { count: 1 }),
+      tabFew: text("check.tabCount", { count: 3 }),
+      tabMany: text("check.tabCount", { count: 5 }),
+      tabOne: text("check.tabCount", { count: 1 }),
+    }).toStrictEqual({
+      colsFew: pl["more.columns.few"]?.replace("{count}", "3"),
+      colsMany: pl["more.columns.many"]?.replace("{count}", "5"),
+      colsOne: pl["more.columns.one"]?.replace("{count}", "1"),
+      fixFew2: pl["check.toFixMany.few"]?.replace("{count}", "2"),
+      fixFew4: pl["check.toFixMany.few"]?.replace("{count}", "4"),
+      fixMany5: pl["check.toFixMany.many"]?.replace("{count}", "5"),
+      fixOne: pl["check.toFixMany.one"]?.replace("{count}", "1"),
+      passedFew: pl["check.allPassed.few"]?.replace("{count}", "2"),
+      passedMany: pl["check.allPassed.many"]?.replace("{count}", "5"),
+      passedOne: pl["check.allPassed.one"]?.replace("{count}", "1"),
+      tabFew: pl["check.tabCount.few"]?.replace("{count}", "3"),
+      tabMany: pl["check.tabCount.many"]?.replace("{count}", "5"),
+      tabOne: pl["check.tabCount.one"]?.replace("{count}", "1"),
+    });
+  });
+
+  it("merges locale codes, objects, and partial overrides safely via mergeStrings()", () => {
+    const fromCode = mergeStrings("fr", { "topBar.undo": "Retour" });
+    const fromRegionCode = mergeStrings("zh-Hant-SG", {
+      "topBar.check": "檢查一下",
+    });
+    const fromObject = mergeStrings(itLocale, { "check.title": "Controlla" });
+    const keepBase = mergeStrings("de", {
+      "check.title": undefined,
+      "topBar.undo": "Zurück",
+    });
+
+    expect({
+      codeRedo: fromCode["topBar.redo"],
+      codeUndo: fromCode["topBar.undo"],
+      frUntouched: fr["topBar.undo"],
+      keepBaseCheck: keepBase["check.title"],
+      keepBaseUndo: keepBase["topBar.undo"],
+      objectCheck: fromObject["check.title"],
+      objectIsFresh: fromObject !== itLocale,
+      objectUndo: fromObject["topBar.undo"],
+      regionCheck: fromRegionCode["topBar.check"],
+      regionLang: fromRegionCode.language,
+      undefinedBase: mergeStrings(undefined, { "topBar.undo": "Custom" }),
+      undefinedBoth: mergeStrings(undefined),
+      unknownWithOverrides: mergeStrings("tlh", { "topBar.undo": "Undo!" }),
+    }).toStrictEqual({
+      codeRedo: fr["topBar.redo"],
+      codeUndo: "Retour",
+      frUntouched: "Annuler",
+      keepBaseCheck: de["check.title"],
+      keepBaseUndo: "Zurück",
+      objectCheck: "Controlla",
+      objectIsFresh: true,
+      objectUndo: itLocale["topBar.undo"],
+      regionCheck: "檢查一下",
+      regionLang: "zh-TW",
+      undefinedBase: { "topBar.undo": "Custom" },
+      undefinedBoth: {},
+      unknownWithOverrides: { "topBar.undo": "Undo!" },
+    });
+  });
+
+  it("ignores unsafe prototype keys, preserves immutability, and integrates with createText() in mergeStrings()", () => {
+    const malicious = JSON.parse(
+      '{"__proto__":{"polluted":"yes"},"constructor":"bad","prototype":"bad","topBar.undo":"Safe"}'
+    ) as Record<string, string>;
+    const safeMerged = mergeStrings(malicious, {
+      ...JSON.parse('{"__proto__":{"polluted2":"yes"}}'),
+      "topBar.redo": "Safe redo",
+    });
+
+    const baseObj = { "topBar.undo": "Before" };
+    const overridesObj = { "topBar.redo": "After" };
+    const mergedObj = mergeStrings(baseObj, overridesObj);
+
+    const text = createText(() =>
+      mergeStrings("es", { "topBar.undo": "Deshacer cambio" })
+    );
+    const fallbackText = createText(() =>
+      mergeStrings("unknown-locale", { "topBar.undo": "Undo override" })
+    );
+
+    expect({
+      baseUntouched: baseObj,
+      fallbackRedo: fallbackText("topBar.redo"),
+      fallbackUndo: fallbackText("topBar.undo"),
+      hasCtor: Object.hasOwn(safeMerged, "constructor"),
+      hasProto: Object.hasOwn(safeMerged, "__proto__"),
+      hasPrototype: Object.hasOwn(safeMerged, "prototype"),
+      mergedObj,
+      overridesUntouched: overridesObj,
+      polluted: ({} as Record<string, unknown>).polluted,
+      polluted2: ({} as Record<string, unknown>).polluted2,
+      safeRedo: safeMerged["topBar.redo"],
+      safeUndo: safeMerged["topBar.undo"],
+      textRedo: text("topBar.redo"),
+      textUndo: text("topBar.undo"),
+    }).toStrictEqual({
+      baseUntouched: { "topBar.undo": "Before" },
+      fallbackRedo: STRINGS["topBar.redo"],
+      fallbackUndo: "Undo override",
+      hasCtor: false,
+      hasProto: false,
+      hasPrototype: false,
+      mergedObj: { "topBar.redo": "After", "topBar.undo": "Before" },
+      overridesUntouched: { "topBar.redo": "After" },
+      polluted: undefined,
+      polluted2: undefined,
+      safeRedo: "Safe redo",
+      safeUndo: "Safe",
+      textRedo: es["topBar.redo"],
+      textUndo: "Deshacer cambio",
     });
   });
 

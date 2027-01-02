@@ -20,5 +20,13 @@ export type LocaleCode =
   | "es"
   | "fr"
   | "he"
+  | "it"
   | "ja"
-  | "pt-BR";
+  | "ko"
+  | "nl"
+  | "pl"
+  | "pt-BR"
+  | "sv"
+  | "tr"
+  | "zh-CN"
+  | "zh-TW";
