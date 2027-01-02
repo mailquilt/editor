@@ -9,6 +9,8 @@ import type {
 } from "@mailquilt/core";
 import { CONDITION_OPERATORS, effectiveLock } from "@mailquilt/core";
 import { css, html, nothing } from "lit";
+import { live } from "lit/directives/live.js";
+import { repeat } from "lit/directives/repeat.js";
 
 import type { Target } from "./bar-sections.js";
 import type { DynamicCapabilities } from "./host-app.js";
@@ -58,25 +60,29 @@ export const resolveDynamicCapabilities = (
   hasDefaultDynamic: boolean
 ): ResolvedDynamicCapabilities => {
   let allowedOperators: readonly ConditionOperator[];
-  if (config?.conditions === undefined) {
+  const conditions = config?.conditions;
+  if (conditions === undefined || conditions === null) {
     allowedOperators = hasDefaultDynamic ? CONDITION_OPERATORS : [];
-  } else if (config.conditions === false) {
+  } else if (conditions === false) {
     allowedOperators = [];
-  } else if (config.conditions === true) {
+  } else if (conditions === true) {
     allowedOperators = CONDITION_OPERATORS;
-  } else {
+  } else if (Array.isArray(conditions)) {
     const seen = new Set<ConditionOperator>();
     const filtered: ConditionOperator[] = [];
-    for (const op of config.conditions) {
+    for (const op of conditions) {
       if (VALID_CONDITION_OPERATORS.has(op) && !seen.has(op)) {
         seen.add(op);
         filtered.push(op);
       }
     }
     allowedOperators = filtered;
+  } else {
+    allowedOperators = [];
   }
+  const loops = config?.loops;
   const canAddLoop =
-    config?.loops === undefined ? hasDefaultDynamic : config.loops;
+    loops === undefined || loops === null ? hasDefaultDynamic : Boolean(loops);
   return {
     allowedOperators,
     canAddCondition: allowedOperators.length > 0,
@@ -437,15 +443,18 @@ const renderConditionRule = (
           aria-label=${text("dynamic.condition")}
           class="dyn-select"
           ?disabled=${disabled}
+          .value=${live(rule.operator)}
           @change=${({ currentTarget }: Event) =>
             updateRule({
               operator: (currentTarget as HTMLSelectElement)
                 .value as ConditionOperator,
             })}
         >
-          ${ruleOperators.map(
+          ${repeat(
+            ruleOperators,
+            (op) => op,
             (op) => html`
-              <option ?selected=${rule.operator === op} value=${op}>
+              <option .selected=${live(rule.operator === op)} value=${op}>
                 ${text(OPERATOR_LABELS[op])}
               </option>
             `

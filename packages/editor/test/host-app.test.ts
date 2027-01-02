@@ -171,4 +171,31 @@ describe(resolveDynamicCapabilities, () => {
       canAddLoop: true,
     });
   });
+
+  it("handles null and non-array dynamic.conditions safely without throwing", () => {
+    expect({
+      nonArray: resolveDynamicCapabilities(
+        { conditions: "exists" as unknown as ConditionOperator[] },
+        true
+      ),
+      nullish: resolveDynamicCapabilities(
+        {
+          conditions: null as unknown as boolean,
+          loops: null as unknown as boolean,
+        },
+        true
+      ),
+    }).toStrictEqual({
+      nonArray: {
+        allowedOperators: [],
+        canAddCondition: false,
+        canAddLoop: true,
+      },
+      nullish: {
+        allowedOperators: CONDITION_OPERATORS,
+        canAddCondition: true,
+        canAddLoop: true,
+      },
+    });
+  });
 });

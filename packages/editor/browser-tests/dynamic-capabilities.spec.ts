@@ -144,6 +144,20 @@ test.describe("Dynamic capability gates", () => {
       "is empty",
     ]);
 
+    // Switching an out-of-allowlist saved operator to the first allowed operator
+    // keeps the select's rendered value synced with the saved document.
+    await savedSelect.selectOption("exists");
+    await expect(savedSelect).toHaveValue("exists");
+    await expect(savedSelect.locator("option")).toHaveText([
+      "exists",
+      "is empty",
+    ]);
+    const afterSwitch = await currentValue(page);
+    expect(afterSwitch.rows[1]?.props.condition?.rules[0]).toStrictEqual({
+      field: "tags",
+      operator: "exists",
+    });
+
     await inspector.locator('[data-action="remove-condition"]').click();
     await inspector.locator('[data-action="remove-repeat"]').click();
     const afterRemove = await currentValue(page);
@@ -209,5 +223,46 @@ test.describe("Dynamic capability gates", () => {
       hasCondition: 1,
       hasRepeat: 0,
     });
+  });
+
+  test("refreshes Full HTML Mode preview when swapping custom mergeTagSyntax hook functions", async ({
+    page,
+  }) => {
+    await openBlank(page);
+    await canvas(page).evaluate((el) => {
+      const mq = el as MailquiltEditor;
+      mq.allowHtmlMode = true;
+      mq.mergeTagSyntax = {
+        close: "}",
+        formatMergeTag: (name) => `DIALECT_A_${name}`,
+        open: "${",
+      };
+      mq.value = {
+        html: "<p>Hello {{first_name}}</p>",
+        kind: "html",
+        settings: { language: "en", preheader: "Hi" },
+        version: 7,
+      };
+    });
+
+    const previewFrame = canvas(page).locator("iframe.html-preview-iframe");
+    await expect(previewFrame).toHaveAttribute(
+      "srcdoc",
+      /DIALECT_A_first_name/u
+    );
+
+    await canvas(page).evaluate((el) => {
+      const mq = el as MailquiltEditor;
+      mq.mergeTagSyntax = {
+        close: "}",
+        formatMergeTag: (name) => `DIALECT_B_${name}`,
+        open: "${",
+      };
+    });
+
+    await expect(previewFrame).toHaveAttribute(
+      "srcdoc",
+      /DIALECT_B_first_name/u
+    );
   });
 });

@@ -3653,7 +3653,11 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     if (currentValue && isHtmlDocument(currentValue)) {
       this.#rendered = undefined;
       this.#renderedHtml = currentValue;
-      if (changed.has("allowHtmlMode") || changed.has("readOnly")) {
+      if (
+        changed.has("allowHtmlMode") ||
+        changed.has("mergeTagSyntax") ||
+        changed.has("readOnly")
+      ) {
         this.#htmlMode?.onDocumentChanged(currentValue, true);
       }
       return;
