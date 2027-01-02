@@ -10,6 +10,7 @@ import { isTag } from "domhandler";
 import type { ChildNode, Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
 
+import { warnIfEspAsset } from "./esp.js";
 import {
   assertMaxDomDepth,
   clampRowColumns,
@@ -245,6 +246,7 @@ interface MjmlBlockCtx {
   readonly boxBackgroundColor?: string;
   readonly defaults: MjmlDefaults;
   readonly el: Element;
+  readonly options: ImportOptions;
   readonly padding: PaddingProps;
   readonly path: string;
   readonly warnings: ImportWarning[];
@@ -254,10 +256,12 @@ const mapMjmlText = ({
   attrs,
   boxBackgroundColor,
   el,
+  options,
   padding,
   path,
   warnings,
 }: MjmlBlockCtx): Block => {
+  const normalizeMergeTags = options.normalizeMergeTags === true;
   const innerHtml = serializeChildren(el.children);
   const align = parseAlign(attrs.align);
   const color = normalizeColor(attrs.color);
@@ -275,7 +279,12 @@ const mapMjmlText = ({
       id: createId(),
       props: {
         ...shared,
-        content: htmlFragmentToHeadingText(singleHeading.html, warnings, path),
+        content: htmlFragmentToHeadingText(
+          singleHeading.html,
+          warnings,
+          path,
+          normalizeMergeTags
+        ),
         level: singleHeading.level,
       },
       type: "heading",
@@ -285,7 +294,12 @@ const mapMjmlText = ({
     id: createId(),
     props: {
       ...shared,
-      content: htmlFragmentToRichText(innerHtml, warnings, path),
+      content: htmlFragmentToRichText(
+        innerHtml,
+        warnings,
+        path,
+        normalizeMergeTags
+      ),
     },
     type: "text",
   };
@@ -295,6 +309,7 @@ const mapMjmlButton = ({
   attrs,
   boxBackgroundColor,
   el,
+  options,
   padding,
   path,
   warnings,
@@ -306,7 +321,12 @@ const mapMjmlButton = ({
   const color = normalizeColor(attrs.color);
   const borderRadius = parseBorderRadius(attrs["border-radius"]);
   const align = parseAlign(attrs.align);
-  const href = sanitizeLinkUrl(attrs.href, warnings, path);
+  const href = sanitizeLinkUrl(
+    attrs.href,
+    warnings,
+    path,
+    options.normalizeMergeTags === true
+  );
   return {
     id: createId(),
     props: {
@@ -327,6 +347,7 @@ const mapMjmlSocial = ({
   attrs,
   boxBackgroundColor,
   el,
+  options,
   padding,
   path,
   warnings,
@@ -350,7 +371,12 @@ const mapMjmlSocial = ({
       continue;
     }
     seen.add(network);
-    const url = sanitizeLinkUrl(child.attribs.href, warnings, path);
+    const url = sanitizeLinkUrl(
+      child.attribs.href,
+      warnings,
+      path,
+      options.normalizeMergeTags === true
+    );
     links.push(url === undefined ? { network } : { network, url });
   }
   const align = parseAlign(attrs.align);
@@ -371,6 +397,7 @@ const mapMjmlNavbar = ({
   boxBackgroundColor,
   defaults,
   el,
+  options,
   padding,
   path,
   warnings,
@@ -387,7 +414,12 @@ const mapMjmlNavbar = ({
     fontSize ??= parseFontSize(linkAttrs["font-size"]);
     const label =
       nodeTextContent(child).replaceAll(/\s+/gu, " ").trim() || undefined;
-    const url = sanitizeLinkUrl(linkAttrs.href, warnings, path);
+    const url = sanitizeLinkUrl(
+      linkAttrs.href,
+      warnings,
+      path,
+      options.normalizeMergeTags === true
+    );
     if (label !== undefined || url !== undefined) {
       links.push({
         ...(label === undefined ? {} : { label }),
@@ -424,6 +456,7 @@ const mapMjmlBlock = (
     boxBackgroundColor: normalizeColor(attrs["container-background-color"]),
     defaults,
     el,
+    options,
     padding: parsePaddingShorthand(attrs.padding),
     path,
     warnings,
@@ -446,7 +479,8 @@ const mapMjmlBlock = (
           width: attrs.width,
         },
         warnings,
-        path
+        path,
+        options.normalizeMergeTags === true
       );
     }
     case "mj-button": {
@@ -567,6 +601,9 @@ const mapMjmlSection = (
   path: string
 ): Row => {
   const attrs = mergedAttrs(sectionEl, defaults);
+  if (options.flagExternalEspAssets === true) {
+    warnIfEspAsset(attrs["background-url"], warnings, `${path}.background-url`);
+  }
   const bg = normalizeColor(attrs["background-color"]);
   const columns: Column[] = [];
   let hasGroup = false;
@@ -790,8 +827,24 @@ export const importMjml = (
           )
         );
       } else if (tag === "mj-wrapper") {
+        if (options.flagExternalEspAssets === true) {
+          const wrapperAttrs = mergedAttrs(child, head.defaults);
+          warnIfEspAsset(
+            wrapperAttrs["background-url"],
+            warnings,
+            `${prefix}.wrapper[${idx}].background-url`
+          );
+        }
         visitContainer(child, `${prefix}.wrapper[${idx}]`);
       } else if (tag === "mj-hero") {
+        if (options.flagExternalEspAssets === true) {
+          const heroAttrs = mergedAttrs(child, head.defaults);
+          warnIfEspAsset(
+            heroAttrs["background-url"],
+            warnings,
+            `${prefix}[${idx}].background-url`
+          );
+        }
         warnings.push({
           code: "lossy-layout",
           message: "Imported <mj-hero> as a standard single-column Row.",

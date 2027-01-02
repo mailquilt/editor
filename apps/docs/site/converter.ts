@@ -24,6 +24,7 @@ export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 export const FORMAT_LABELS: Record<ImportFormat, string> = {
   beefree: "Beefree JSON",
   html: "HTML",
+  markdown: "Markdown",
   mjml: "MJML",
   unlayer: "Unlayer JSON",
 };
@@ -223,7 +224,7 @@ export const convertEmailInput = async (
 
 /** Realistic example inputs for visitors testing the converter without a file handy. */
 export const CONVERTER_SAMPLES: Record<
-  ImportFormat,
+  Exclude<ImportFormat, "markdown">,
   { readonly filename: string; readonly source: string }
 > = {
   beefree: {
