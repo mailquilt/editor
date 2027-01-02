@@ -1,4 +1,5 @@
-import { isRecord } from "./inspect.js";
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Supported AI task kinds sent to the Host app's BYO model adapter. */
 export const AI_TASK_KINDS = [
