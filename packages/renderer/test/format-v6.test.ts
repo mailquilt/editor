@@ -1204,4 +1204,146 @@ describe("Format v6 checkEmail governance rules", () => {
     const html = await renderEmail(doc);
     expect(html).not.toContain("&quot;");
   });
+
+  it("supports custom ESP dialect hooks across renderEmail, renderText, and checkEmail", async () => {
+    const doc = buildDynamicDocument();
+    const [vipRow] = doc.rows;
+    if (vipRow?.columns[0]?.blocks[1]?.type === "text") {
+      vipRow.columns[0].blocks[1].props.condition = {
+        match: "all",
+        rules: [{ field: "tags", operator: "contains", value: "vip" }],
+      };
+    }
+
+    const freemarker = {
+      close: "}",
+      formatCondition: (condition: {
+        match: "all" | "any";
+        rules: readonly { field: string; operator: string; value?: unknown }[];
+      }) => {
+        if (condition.rules.some((rule) => rule.operator === "contains")) {
+          return;
+        }
+        const expr = condition.rules
+          .map((rule) =>
+            rule.operator === "exists"
+              ? `${rule.field}?has_content`
+              : `${rule.field} == "${String(rule.value ?? "")}"`
+          )
+          .join(condition.match === "all" ? " && " : " || ");
+        return { close: "</#if>", open: `<#if ${expr}>` };
+      },
+      formatLoop: (loop: { collection: string; itemAlias: string }) => ({
+        close: "</#list>",
+        open: `<#list ${loop.collection} as ${loop.itemAlias}>`,
+      }),
+      formatMergeTag: (name: string, fallback?: string) =>
+        fallback === undefined ? `\${${name}}` : `\${${name}!"${fallback}"}`,
+      open: "${",
+    } as const;
+
+    const html = await renderEmail(doc, { mergeTagSyntax: freemarker });
+    const text = renderText(doc, { mergeTagSyntax: freemarker });
+    const problems = await checkEmail(doc, {
+      html: "",
+      mergeTagSyntax: freemarker,
+    });
+    const unsupported = problems.filter(
+      (item) => item.code === "unsupported-dynamic-syntax"
+    );
+
+    expect({
+      htmlHasCloseIf: html.includes("</#if>"),
+      htmlHasCloseList: html.includes("</#list>"),
+      htmlHasCompany: html.includes(`\${company}`),
+      htmlHasFallback: html.includes(`\${first_name!"there"}`),
+      htmlHasHref: html.includes(`https://example.com/u/\${user_id}`),
+      htmlHasLoop: html.includes("<#list order.items as item>"),
+      htmlHasOpenIf: html.includes("<#if order.items?has_content>"),
+      htmlOmitsUnsupportedCond: !html.includes("<#if tags"),
+      textHasCloseIf: text.includes("</#if>"),
+      textHasCloseList: text.includes("</#list>"),
+      textHasCompany: text.includes(`Open \${company} dashboard`),
+      textHasFallback: text.includes(`\${first_name!"there"}`),
+      textHasLoop: text.includes("<#list order.items as item>"),
+      textHasOpenIf: text.includes("<#if order.items?has_content>"),
+      unsupported: unsupported.map((item) => [item.blockId, item.field]),
+    }).toStrictEqual({
+      htmlHasCloseIf: true,
+      htmlHasCloseList: true,
+      htmlHasCompany: true,
+      htmlHasFallback: true,
+      htmlHasHref: true,
+      htmlHasLoop: true,
+      htmlHasOpenIf: true,
+      htmlOmitsUnsupportedCond: true,
+      textHasCloseIf: true,
+      textHasCloseList: true,
+      textHasCompany: true,
+      textHasFallback: true,
+      textHasLoop: true,
+      textHasOpenIf: true,
+      unsupported: [["vip-badge", "condition"]],
+    });
+  });
+
+  it("treats empty wrapper pairs and omitted custom hooks as unsupported in checkEmail and rendering", async () => {
+    const doc = buildDynamicDocument();
+    const emptyHookSyntax = {
+      close: "]]",
+      formatCondition: () => ({ close: " ", open: "" }),
+      formatLoop: (): undefined => {
+        // Explicit undefined return signals unsupported loop.
+      },
+      open: "[[",
+    } as const;
+
+    const html = await renderEmail(doc, { mergeTagSyntax: emptyHookSyntax });
+    const text = renderText(doc, { mergeTagSyntax: emptyHookSyntax });
+    const problems = await checkEmail(doc, {
+      html: "",
+      mergeTagSyntax: emptyHookSyntax,
+    });
+
+    expect({
+      htmlHasTag: html.includes("[[first_name]]"),
+      htmlNoCond: !html.includes("[[#if"),
+      textHasTag: text.includes("[[first_name]]"),
+      unsupported: problems
+        .filter((item) => item.code === "unsupported-dynamic-syntax")
+        .map((item) => item.field),
+    }).toStrictEqual({
+      htmlHasTag: true,
+      htmlNoCond: true,
+      textHasTag: true,
+      unsupported: ["condition", "loop", "condition"],
+    });
+  });
+
+  it("keeps all built-in syntaxes unchanged in renderText without adding condition or loop wrappers", async () => {
+    const doc = buildDynamicDocument();
+    for (const syntax of [
+      "handlebars",
+      "liquid",
+      "jinja",
+      "mailchimp",
+    ] as const) {
+      const text = renderText(doc, { mergeTagSyntax: syntax });
+      expect(text).not.toContain("{% if");
+      expect(text).not.toContain("{% for");
+      expect(text).not.toContain("{{#if (eq");
+      expect(text).not.toContain("{{#each");
+      expect(text).not.toContain("*|IF:PLAN=");
+    }
+    const [hbsHtml, liquidHtml, jinjaHtml, mailchimpHtml] = await Promise.all([
+      renderEmail(doc, { mergeTagSyntax: "handlebars" }),
+      renderEmail(doc, { mergeTagSyntax: "liquid" }),
+      renderEmail(doc, { mergeTagSyntax: "jinja" }),
+      renderEmail(doc, { mergeTagSyntax: "mailchimp" }),
+    ]);
+    expect(hbsHtml).toContain("{{#each order.items as |item|}}");
+    expect(liquidHtml).toContain("{% for item in order.items %}");
+    expect(jinjaHtml).toContain('{{ first_name | default("there") }}');
+    expect(mailchimpHtml).toContain("*|IF:PLAN=pro|*");
+  });
 });

@@ -1,6 +1,7 @@
 import type {
   BlocksDocument,
   BlockType,
+  ConditionOperator,
   CustomBlockDefinition,
   DisplayCondition,
   LockConfig,
@@ -244,10 +245,12 @@ export interface OwnPanelsApi {
   /** Optional Format v6 dynamic & governance inspector controls. */
   dynamic?:
     | {
+        readonly allowedOperators: readonly ConditionOperator[];
+        readonly canAddCondition: boolean;
+        readonly canAddLoop: boolean;
         readonly canLock: boolean;
         readonly canUnlock: boolean;
         readonly canUpdateSyncedRow: boolean;
-        readonly hasDynamicProps: boolean;
         readonly setCondition: (
           kind: "block" | "row",
           id: string,

@@ -77,7 +77,11 @@ import type {
 import { hexOf, over, parseColor, sameColor, WHITE } from "./color.js";
 import type { Rgba } from "./color.js";
 import type { RenderEmailOptions } from "./compile-html.js";
-import { prepareDynamicDocument } from "./dynamic-render.js";
+import {
+  formatConditionWrapper,
+  formatLoopWrapper,
+  prepareDynamicDocument,
+} from "./dynamic-render.js";
 import { GMAIL_CLIP_BYTES, utf8Bytes } from "./gmail-size.js";
 import { renderLoadedDocument } from "./render-email.js";
 import {
@@ -1473,6 +1477,17 @@ const checkStyleSizeProblem = (
 
 const MAILCHIMP_CONDITION_OPS = new Set(["equals", "exists", "notExists"]);
 
+const isConditionUnsupported = (
+  condition: NonNullable<Row["props"]["condition"]>,
+  effectiveSyntax: NonNullable<RenderEmailOptions["mergeTagSyntax"]>
+): boolean =>
+  typeof effectiveSyntax === "object"
+    ? formatConditionWrapper(condition, effectiveSyntax) === undefined
+    : condition.rules.length > 1 ||
+      condition.rules.some(
+        ({ operator }) => !MAILCHIMP_CONDITION_OPS.has(operator)
+      );
+
 const collectUnsupportedDynamicSyntaxProblems = (
   document: BlocksDocument,
   effectiveSyntax: RenderEmailOptions["mergeTagSyntax"]
@@ -1485,7 +1500,11 @@ const collectUnsupportedDynamicSyntaxProblems = (
   const syntaxLabel = isMailchimp ? "Mailchimp" : "custom delimiter";
   const problems: Problem[] = [];
   for (const row of document.rows) {
-    if (row.props.loop) {
+    if (
+      row.props.loop &&
+      (isMailchimp ||
+        formatLoopWrapper(row.props.loop, effectiveSyntax) === undefined)
+    ) {
       problems.push({
         code: "unsupported-dynamic-syntax",
         field: "loop",
@@ -1495,11 +1514,7 @@ const collectUnsupportedDynamicSyntaxProblems = (
     }
     if (
       row.props.condition &&
-      (isCustom ||
-        row.props.condition.rules.length > 1 ||
-        row.props.condition.rules.some(
-          ({ operator }) => !MAILCHIMP_CONDITION_OPS.has(operator)
-        ))
+      isConditionUnsupported(row.props.condition, effectiveSyntax)
     ) {
       problems.push({
         code: "unsupported-dynamic-syntax",
@@ -1512,11 +1527,7 @@ const collectUnsupportedDynamicSyntaxProblems = (
       for (const block of column.blocks) {
         if (
           block.props.condition &&
-          (isCustom ||
-            block.props.condition.rules.length > 1 ||
-            block.props.condition.rules.some(
-              ({ operator }) => !MAILCHIMP_CONDITION_OPS.has(operator)
-            ))
+          isConditionUnsupported(block.props.condition, effectiveSyntax)
         ) {
           problems.push({
             blockId: block.id,
@@ -2155,7 +2166,7 @@ const findBlockLocation = (
   return undefined;
 };
 
-const collectMissingTranslationProblems = (
+export const collectMissingTranslationProblems = (
   document: BlocksDocument,
   locale?: string
 ): Problem[] => {

@@ -46,6 +46,7 @@ export { isEventInsideEditor } from "./focus.js";
 export type {
   AllowedBlockEntry,
   AvailableLocale,
+  DynamicCapabilities,
   EmailField,
   HostAppProperties,
   ImportHtmlHandler,

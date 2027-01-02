@@ -260,13 +260,30 @@ const formatLiquidConditionWrapper = (
   return { close: "{% endif %}", open: parts.join("") };
 };
 
+const normalizeWrapperPair = (
+  pair: DynamicWrapperPair | undefined
+): DynamicWrapperPair | undefined => {
+  if (
+    !pair ||
+    typeof pair.open !== "string" ||
+    typeof pair.close !== "string" ||
+    pair.open.trim().length === 0 ||
+    pair.close.trim().length === 0
+  ) {
+    return undefined;
+  }
+  return { close: pair.close, open: pair.open };
+};
+
 /** Formats opening and closing ESP tags for a structured DisplayCondition. */
 export const formatConditionWrapper = (
   condition: DisplayCondition,
   syntax: MergeTagSyntax
 ): DynamicWrapperPair | undefined => {
   if (typeof syntax !== "string") {
-    return undefined;
+    return typeof syntax.formatCondition === "function"
+      ? normalizeWrapperPair(syntax.formatCondition(condition))
+      : undefined;
   }
   const joiner = condition.match === "all" ? " and " : " or ";
   switch (syntax) {
@@ -318,7 +335,9 @@ export const formatLoopWrapper = (
   syntax: MergeTagSyntax
 ): DynamicWrapperPair | undefined => {
   if (typeof syntax !== "string") {
-    return undefined;
+    return typeof syntax.formatLoop === "function"
+      ? normalizeWrapperPair(syntax.formatLoop(loop))
+      : undefined;
   }
   switch (syntax) {
     case "liquid":

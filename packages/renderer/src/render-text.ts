@@ -12,6 +12,7 @@ import type {
   CustomBlockRenderContext,
   MergeTagSyntax,
   RichTextParagraph,
+  Row,
   TableCell,
   TestPersona,
 } from "@mailquilt/core";
@@ -27,10 +28,13 @@ import {
 } from "@mailquilt/core/internal";
 
 import {
+  formatConditionWrapper,
+  formatLoopWrapper,
   prepareDynamicDocument,
   rewriteMergeTagsInString,
   substituteString,
 } from "./dynamic-render.js";
+import type { DynamicWrapperPair } from "./dynamic-render.js";
 import { KEEP_CASE_IN_TEXT } from "./text-patterns.js";
 
 // An email as plain text, for email apps that show only text: its words, each
@@ -882,6 +886,73 @@ export interface RenderTextOptions {
   persona?: TestPersona | undefined;
 }
 
+const wrapPlainTextDynamic = (
+  text: string,
+  pair: DynamicWrapperPair | undefined
+): string => (pair ? `${pair.open}\n${text}\n${pair.close}` : text);
+
+const renderRowsToText = (
+  rows: readonly Row[],
+  capitals: Capitals,
+  customBlocks: ReadonlyMap<string, CustomBlockDefinition>,
+  renderContext: CustomBlockRenderContext,
+  syntax: MergeTagSyntax,
+  emitDynamic: boolean
+): string => {
+  const parts: string[] = [];
+  for (const row of rows) {
+    if (isHiddenOn(row, "desktop")) {
+      continue;
+    }
+    const blockParts: string[] = [];
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (isHiddenOn(block, "desktop")) {
+          continue;
+        }
+        const rendered = blockToText(
+          block,
+          capitals,
+          customBlocks,
+          renderContext,
+          syntax
+        );
+        if (rendered.trim() === "") {
+          continue;
+        }
+        blockParts.push(
+          emitDynamic && block.props.condition
+            ? wrapPlainTextDynamic(
+                rendered,
+                formatConditionWrapper(block.props.condition, syntax)
+              )
+            : rendered
+        );
+      }
+    }
+    if (blockParts.length === 0) {
+      continue;
+    }
+    let rowText = blockParts.join("\n\n");
+    if (emitDynamic) {
+      if (row.props.loop) {
+        rowText = wrapPlainTextDynamic(
+          rowText,
+          formatLoopWrapper(row.props.loop, syntax)
+        );
+      }
+      if (row.props.condition) {
+        rowText = wrapPlainTextDynamic(
+          rowText,
+          formatConditionWrapper(row.props.condition, syntax)
+        );
+      }
+    }
+    parts.push(rowText);
+  }
+  return parts.join("\n\n");
+};
+
 const applySampleValues = (
   text: string,
   sampleValues: Readonly<Record<string, string>>
@@ -961,14 +1032,12 @@ export const renderText = (
     settings,
     style: settings.style ?? {},
   };
-  return rows
-    .filter((row) => !isHiddenOn(row, "desktop"))
-    .flatMap((row) => row.columns)
-    .flatMap((column) => column.blocks)
-    .filter((block) => !isHiddenOn(block, "desktop"))
-    .map((block) =>
-      blockToText(block, capitals, customBlocks, renderContext, effectiveSyntax)
-    )
-    .filter((block) => block.trim() !== "")
-    .join("\n\n");
+  return renderRowsToText(
+    rows,
+    capitals,
+    customBlocks,
+    renderContext,
+    effectiveSyntax,
+    options.persona === undefined && typeof effectiveSyntax === "object"
+  );
 };

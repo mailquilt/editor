@@ -124,6 +124,7 @@ import {
   hasCheckRulesChanged,
   hasCustomBlocksChanged,
   hasHostListChanged,
+  hasMergeTagSyntaxChanged,
   hasStringsChanged,
 } from "./host-app.js";
 import type { AllowedBlockEntry, HostAppProperties } from "./host-app.js";
@@ -138,6 +139,7 @@ import {
   UPLOADABLE_TYPES,
   uploadWithHost,
 } from "./image-uploads.js";
+import { resolveDynamicCapabilities } from "./inspector-dynamic.js";
 import { createKeyDispatch } from "./key-dispatch.js";
 import { keyLabel, keysInWords } from "./key-map.js";
 import type { Action, KeyScope } from "./key-map.js";
@@ -713,6 +715,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     compatibility: { attribute: false, hasChanged: hasHostListChanged },
     currentUser: { attribute: false, hasChanged: hasHostListChanged },
     customBlocks: { attribute: false, hasChanged: hasCustomBlocksChanged },
+    dynamic: { attribute: false, hasChanged: hasHostListChanged },
     // As mergeTags.
     fonts: { attribute: false, hasChanged: hasHostListChanged },
     hideEmailFields: { attribute: false, hasChanged: hasHostListChanged },
@@ -744,7 +747,7 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
     // one of its tags redraws. No list isn't an empty one, which Check reads
     // as a list that has none of the email's tags.
     mergeTags: { attribute: false, hasChanged: hasHostListChanged },
-    mergeTagSyntax: { attribute: false, hasChanged: hasHostListChanged },
+    mergeTagSyntax: { attribute: false, hasChanged: hasMergeTagSyntaxChanged },
     modes: { attribute: false, hasChanged: hasHostListChanged },
     createComment: {
       attribute: false,
@@ -885,6 +888,8 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   declare currentUser: HostAppProperties["currentUser"];
   /** Host-registered Custom Block definitions merged over `BUILTIN_CUSTOM_BLOCKS` (such as `countdown`). */
   declare customBlocks: HostAppProperties["customBlocks"];
+  /** Capability gates controlling Display Condition creation/operators and Repeating Row Loop creation. */
+  declare dynamic: HostAppProperties["dynamic"];
   /** Host web fonts offered under "Your fonts" in Email style. */
   declare fonts: HostAppProperties["fonts"];
   /** Hides specific Email Inspector and HTML settings fields (`"preheader" | "language" | "direction" | "width"`). */
@@ -5774,16 +5779,18 @@ export class MailquiltEditor extends LitElement implements HostAppProperties {
   }
 
   #dynamicPanelApi(): NonNullable<PanelApi["dynamic"]> {
+    const capabilities = resolveDynamicCapabilities(
+      this.dynamic,
+      this.personas !== undefined || this.mergeTagSyntax !== undefined
+    );
     return {
+      ...capabilities,
       canLock: Boolean(this.canLock),
       canUnlock: Boolean(this.canUnlock),
       canUpdateSyncedRow: Boolean(this.updateSyncedRow),
       detachSyncedRow: (rowId: string) => {
         this.#apply({ rowId, type: "detachSyncedRow" }, { refusable: true });
       },
-      hasDynamicProps: Boolean(
-        this.personas !== undefined || this.mergeTagSyntax !== undefined
-      ),
       setCondition: (
         kind: "block" | "row",
         id: string,
