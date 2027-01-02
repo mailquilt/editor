@@ -1,6 +1,7 @@
-# Written by the build, from @mailquilt/core, @mailquilt/templates, and site feeds
+# Written by the build, from @mailquilt/core, @mailquilt/templates, site feeds, and skills/
 /public/blog/
 /public/changelog/
 /public/schema/
+/public/skill.md
 /public/template-assets/
 .blume-verify/

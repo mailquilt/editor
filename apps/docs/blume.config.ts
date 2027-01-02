@@ -1,4 +1,11 @@
-import { appendFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  appendFile,
+  copyFile,
+  mkdir,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 
 import schema from "@mailquilt/core/schema.json" with { type: "json" };
 import editorPkg from "@mailquilt/editor/package.json" with { type: "json" };
@@ -180,6 +187,26 @@ const siteFeeds: AstroIntegration = {
   name: "mailquilt-site-feeds",
 };
 
+/**
+ * Copies the hand-written `skills/mailquilt/SKILL.md` to `public/skill.md`.
+ * Blume derives its auto-generated skill slug from `title`, so setting
+ * `title: "Mailquilt Editor"` with `agents.skillMd: false` prevents a
+ * duplicate `mailquilt-editor` skill while keeping `/skill.md` served from the
+ * authoritative hand-written file.
+ */
+const publicSkillMd: AstroIntegration = {
+  hooks: {
+    "astro:config:setup": async ({ config }) => {
+      await mkdir(config.publicDir, { recursive: true });
+      await copyFile(
+        new URL("../../skills/mailquilt/SKILL.md", import.meta.url),
+        new URL("skill.md", config.publicDir)
+      );
+    },
+  },
+  name: "mailquilt-public-skill-md",
+};
+
 export default defineConfig({
   agents: {
     catalog: {
@@ -215,8 +242,11 @@ export default defineConfig({
         `- [Format v7 JSON Schema](${SITE_URL}/schema/v7.json): authoritative schema for BlocksDocument and HtmlDocument.`,
       ].join("\n"),
     },
-    // The hand-written skill, at the repo root so `npx skills add` finds it
-    // too. Named mailquilt, it replaces the one Blume would generate.
+    // Disable Blume's auto-generated `mailquilt-editor` site skill; `publicSkillMd`
+    // publishes `skills/mailquilt/SKILL.md` at `/skill.md`, and `skills` below
+    // publishes it in `/.well-known/agent-skills/index.json` under `mailquilt`.
+    skillMd: false,
+    // The hand-written skill, at the repo root so `npx skills add` finds it too.
     skills: "../../skills",
   },
   content: {
@@ -239,7 +269,13 @@ export default defineConfig({
     repo: "editor",
   },
   // Blume runs its own first, so `_headers` is there to add to.
-  integrations: [securityHeaders, jsonSchema, templateAssets, siteFeeds],
+  integrations: [
+    securityHeaders,
+    jsonSchema,
+    templateAssets,
+    siteFeeds,
+    publicSkillMd,
+  ],
   // Each docs page's date comes from the last commit that changed it, for
   // the page and the sitemap.
   lastModified: "git",
@@ -430,6 +466,7 @@ export default defineConfig({
     },
     // Who publishes the site, linked into mailquilt.com's Organization @id.
     organization: {
+      email: "hello@mailquilt.com",
       logo: "/logo.svg",
       name: "Mailquilt",
       sameAs: [
@@ -466,10 +503,9 @@ export default defineConfig({
     fonts: { body: "dm-sans", display: "space-grotesk", mono: "geist-mono" },
     radius: "md",
   },
-  // Kept as "Mailquilt" so Blume's generated skill slug stays `mailquilt` and
-  // is replaced by the hand-written `skills/mailquilt/SKILL.md`; individual
-  // pages and OG cards use "Mailquilt Editor".
-  title: "Mailquilt",
+  // Aligns WebSite.name and docs <title> suffixes with SoftwareApplication.name
+  // ("Mailquilt Editor") so entity naming stays distinct from mailquilt.com.
+  title: "Mailquilt Editor",
   // Counts and sizes the docs pages state, as {{name}}, from the packages.
   variables: {
     "block-count": COUNTS.blocks,
