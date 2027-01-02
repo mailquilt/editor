@@ -251,14 +251,43 @@ test.describe("Format v6 UI — Dynamic Emails, Governance & Global", () => {
     const afterRemove = await currentValue(page);
     expect(afterRemove.rows[1]?.props.loop).toBeUndefined();
 
-    // Select locked + synced footer row and detach copy
-    await canvas(page).evaluate((el) =>
-      (el as MailquiltEditor).select({ rowId: "r-footer" })
-    );
+    // Select locked + synced footer row, push updateSyncedRow with version, then detach copy
+    await canvas(page).evaluate((el) => {
+      const updates: unknown[] = [];
+      (window as unknown as { __syncedUpdates: unknown[] }).__syncedUpdates =
+        updates;
+      (el as MailquiltEditor).updateSyncedRow = (detail) => {
+        updates.push(detail);
+      };
+      (el as MailquiltEditor).select({ rowId: "r-footer" });
+    });
     await expect(canvas(page).getByTestId("dyn-meta")).toContainText("Synced");
     await expect(
       morePanel(page).getByTestId("inspector-synced-row")
     ).toBeVisible();
+    await morePanel(page).locator('[data-action="synced-update-all"]').click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (
+              window as unknown as {
+                __syncedUpdates: {
+                  row: { id: string };
+                  syncedRowId: string;
+                  version: number;
+                }[];
+              }
+            ).__syncedUpdates
+        )
+      )
+      .toMatchObject([
+        {
+          row: { id: "r-footer" },
+          syncedRowId: "brand-footer",
+          version: 7,
+        },
+      ]);
     await morePanel(page).locator('[data-action="synced-detach"]').click();
     const afterDetach = await currentValue(page);
     expect(afterDetach.rows[2]?.props.syncedRowId).toBeUndefined();

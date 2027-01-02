@@ -12,6 +12,8 @@ import {
   loadDocument,
   resolveDocumentLocale,
   resolvePathValue,
+  stripSyncedRowIdentity,
+  stripSyncedRowReferences,
 } from "../src/index.js";
 import type { DisplayCondition, Row } from "../src/index.js";
 
@@ -343,6 +345,192 @@ describe("Format v6 — Synced Rows", () => {
     );
     expect(updated.rows[0]?.columns[0]?.blocks[0]?.props).toMatchObject({
       content: paragraph("Shared footer"),
+    });
+  });
+
+  it("preserves column and block IDs only for preserveRowId in applySyncedRowUpdate", () => {
+    const source = createEditor({ document: createEmail() });
+    const sourceRow = source.getDocument().rows[0] as Row;
+    const sourceColId = sourceRow.columns[0]?.id as string;
+    const sourceBlockId = sourceRow.columns[0]?.blocks[0]?.id as string;
+    source.apply({
+      props: {
+        backgroundColor: "#f8fafc",
+        syncedRowId: "shared-cta",
+        syncedRowName: "Shared CTA",
+      },
+      rowId: sourceRow.id,
+      type: "updateRowProps",
+    });
+    const updatedSourceRow = source.getDocument().rows[0] as Row;
+
+    const target = createEditor({ document: createEmail() });
+    const keepRowId = target.getDocument().rows[0]?.id as string;
+    target.apply({
+      props: { syncedRowId: "shared-cta" },
+      rowId: keepRowId,
+      type: "updateRowProps",
+    });
+    const otherInsert = target.apply({
+      columns: [
+        { blocks: [{ props: { content: paragraph("Old") }, type: "text" }] },
+      ],
+      index: 1,
+      layout: "100",
+      props: { syncedRowId: "shared-cta" },
+      type: "insertRow",
+    });
+    const otherRowId = otherInsert.ok ? (otherInsert.createdId as string) : "";
+
+    const updated = applySyncedRowUpdate(
+      target.getDocument(),
+      "shared-cta",
+      updatedSourceRow,
+      { preserveRowId: keepRowId }
+    );
+    const preserved = updated.rows.find((row) => row.id === keepRowId);
+    const regenerated = updated.rows.find((row) => row.id === otherRowId);
+
+    expect({
+      preservedBlockId: preserved?.columns[0]?.blocks[0]?.id,
+      preservedColId: preserved?.columns[0]?.id,
+      preservedProps: preserved?.props,
+      regeneratedDiffersBlock:
+        regenerated?.columns[0]?.blocks[0]?.id !== sourceBlockId,
+      regeneratedDiffersCol: regenerated?.columns[0]?.id !== sourceColId,
+      regeneratedProps: regenerated?.props,
+    }).toStrictEqual({
+      preservedBlockId: sourceBlockId,
+      preservedColId: sourceColId,
+      preservedProps: {
+        backgroundColor: "#f8fafc",
+        syncedRowId: "shared-cta",
+        syncedRowName: "Shared CTA",
+      },
+      regeneratedDiffersBlock: true,
+      regeneratedDiffersCol: true,
+      regeneratedProps: {
+        backgroundColor: "#f8fafc",
+        syncedRowId: "shared-cta",
+        syncedRowName: "Shared CTA",
+      },
+    });
+  });
+
+  it("regenerates colliding column or block IDs when preserveRowId is passed across documents", () => {
+    const base = createEmail();
+    const targetDoc = structuredClone(base);
+    const unsyncedRow = targetDoc.rows[0] as Row;
+    const sharedColId = unsyncedRow.columns[0]?.id as string;
+    const sharedBlockId = unsyncedRow.columns[0]?.blocks[0]?.id as string;
+    const syncedRow: Row = {
+      columns: [
+        {
+          blocks: [
+            { id: "old-b", props: { content: paragraph("Old") }, type: "text" },
+          ],
+          id: "old-c",
+          props: {},
+          width: 100,
+        },
+      ],
+      id: "synced-row-1",
+      props: { syncedRowId: "brand-banner" },
+    };
+    targetDoc.rows.push(syncedRow);
+
+    const externalSource: Row = {
+      columns: [
+        {
+          blocks: [
+            {
+              id: sharedBlockId,
+              props: { content: paragraph("New") },
+              type: "text",
+            },
+          ],
+          id: sharedColId,
+          props: {},
+          width: 100,
+        },
+      ],
+      id: "external-row",
+      props: { syncedRowId: "brand-banner" },
+    };
+
+    const updated = applySyncedRowUpdate(
+      targetDoc,
+      "brand-banner",
+      externalSource,
+      { preserveRowId: "synced-row-1" }
+    );
+    const loaded = loadDocument(updated);
+    const updatedSynced = updated.rows.find((row) => row.id === "synced-row-1");
+
+    expect({
+      blockIdRegenerated:
+        updatedSynced?.columns[0]?.blocks[0]?.id !== sharedBlockId,
+      colIdRegenerated: updatedSynced?.columns[0]?.id !== sharedColId,
+      ok: loaded.ok,
+    }).toStrictEqual({
+      blockIdRegenerated: true,
+      colIdRegenerated: true,
+      ok: true,
+    });
+  });
+
+  it("strips synced identity from a single Row and all Rows in a document while keeping locks", () => {
+    const editor = createEditor({ document: createEmail() });
+    const row1Id = editor.getDocument().rows[0]?.id as string;
+    editor.apply({
+      props: {
+        backgroundColor: "#fafafa",
+        lock: { content: true, design: true },
+        syncedRowId: "global-header",
+        syncedRowName: "Global header",
+      },
+      rowId: row1Id,
+      type: "updateRowProps",
+    });
+    editor.apply({
+      columns: [
+        { blocks: [{ props: { content: paragraph("Two") }, type: "text" }] },
+      ],
+      index: 1,
+      layout: "100",
+      props: {
+        lock: { design: true },
+        syncedRowId: "global-footer",
+        syncedRowName: "Global footer",
+      },
+      type: "insertRow",
+    });
+
+    const originalDoc = editor.getDocument();
+    const originalRow = originalDoc.rows[0] as Row;
+    const strippedRow = stripSyncedRowIdentity(originalRow);
+    const strippedDoc = stripSyncedRowReferences(originalDoc);
+
+    expect({
+      docRow0Props: strippedDoc.rows[0]?.props,
+      docRow1Props: strippedDoc.rows[1]?.props,
+      originalRowHasId: "syncedRowId" in originalRow.props,
+      rowHasId: "syncedRowId" in strippedRow.props,
+      rowHasName: "syncedRowName" in strippedRow.props,
+      rowProps: strippedRow.props,
+    }).toStrictEqual({
+      docRow0Props: {
+        backgroundColor: "#fafafa",
+        lock: { content: true, design: true },
+      },
+      docRow1Props: { lock: { design: true } },
+      originalRowHasId: true,
+      rowHasId: false,
+      rowHasName: false,
+      rowProps: {
+        backgroundColor: "#fafafa",
+        lock: { content: true, design: true },
+      },
     });
   });
 });

@@ -1,3 +1,4 @@
+import { stripSyncedRowIdentity } from "@mailquilt/core";
 import type {
   BlocksDocument,
   RichTextDocument,
@@ -408,7 +409,7 @@ export const createSaveRow = ({
     }
     const savedRow: SavedRow = {
       name: trimmed,
-      row: structuredClone(located.row),
+      row: stripSyncedRowIdentity(located.row),
       version: doc.version,
     };
     const activeSession = sessionId;

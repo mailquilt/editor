@@ -341,6 +341,44 @@ describe(createSaveRow, () => {
     controller.prune(new Set(["other-row"]));
     expect(controller.state).toBeUndefined();
   });
+
+  it("strips syncedRowId and syncedRowName on submit while keeping lock and original Row intact", async () => {
+    const received: SavedRow[] = [];
+    const { controller, doc } = makeHost((savedRow) => {
+      received.push(savedRow);
+    });
+    const row = doc.rows[0] as Row;
+    row.props = {
+      backgroundColor: "#fafafa",
+      lock: { content: true },
+      syncedRowId: "footer-sync",
+      syncedRowName: "Global footer",
+    };
+
+    controller.open("row-1", "inspector", false);
+    await controller.submit();
+
+    const saved = received[0]?.row as Row;
+    expect({
+      hasSyncedId: "syncedRowId" in saved.props,
+      hasSyncedName: "syncedRowName" in saved.props,
+      originalProps: row.props,
+      savedProps: saved.props,
+    }).toStrictEqual({
+      hasSyncedId: false,
+      hasSyncedName: false,
+      originalProps: {
+        backgroundColor: "#fafafa",
+        lock: { content: true },
+        syncedRowId: "footer-sync",
+        syncedRowName: "Global footer",
+      },
+      savedProps: {
+        backgroundColor: "#fafafa",
+        lock: { content: true },
+      },
+    });
+  });
 });
 
 describe("saveRowPopover key scope", () => {

@@ -2,11 +2,14 @@ import * as v from "valibot";
 
 import { blockDefinitions } from "./blocks.js";
 import { columnPropsSchema } from "./column-settings.js";
+import { NEW_EMAIL_WIDTH } from "./create-email.js";
 import { DOCUMENT_VERSION } from "./document.js";
 import type {
   BlocksDocument,
   EmailDocument,
+  EmailSettings,
   HtmlDocument,
+  Row,
 } from "./document.js";
 import {
   emailSettingsSchema,
@@ -37,6 +40,21 @@ export type LoadBlocksResult =
 export type LoadHtmlResult =
   | { ok: true; document: HtmlDocument }
   | { ok: false; code: LoadErrorCode; reason: string };
+
+/** Discriminated result returned by `loadRow()`. */
+export type LoadRowResult =
+  | { ok: true; row: Row; migrated: boolean }
+  | { ok: false; code: LoadErrorCode; reason: string };
+
+/**
+ * Minimal valid settings for checking a standalone Row via
+ * `loadBlocksDocument`, matching fields unchanged across versions 1–7.
+ */
+const ROW_LOADER_SETTINGS: Readonly<EmailSettings> = {
+  backgroundColor: "#ffffff",
+  fontFamily: "Arial, Helvetica, sans-serif",
+  width: NEW_EMAIL_WIDTH,
+};
 
 /** Format version in which `kind: "html"` documents were introduced. */
 const FIRST_HTML_DOCUMENT_VERSION = 7;
@@ -571,4 +589,50 @@ export const loadHtmlDocument = (input: unknown): LoadHtmlResult => {
     };
   }
   return { document: loaded.document, ok: true };
+};
+
+/**
+ * Validates and migrates a standalone Row (for example from a Saved Rows or
+ * Synced Rows store) without mutating the input. Defaults `version` to
+ * `DOCUMENT_VERSION` when omitted.
+ */
+export const loadRow = (
+  rawRow: unknown,
+  version: number = DOCUMENT_VERSION
+): LoadRowResult => {
+  if (!isPlainObject(rawRow)) {
+    return {
+      code: "not-an-object",
+      ok: false,
+      reason: "A row must be an object",
+    };
+  }
+  if (typeof version !== "number" || !Number.isInteger(version)) {
+    return {
+      code: "unsupported-version",
+      ok: false,
+      reason: `Version ${String(version)} must be an integer`,
+    };
+  }
+  const loaded = loadBlocksDocument({
+    kind: "blocks",
+    rows: [rawRow],
+    settings: { ...ROW_LOADER_SETTINGS },
+    version,
+  });
+  if (!loaded.ok) {
+    return {
+      code: loaded.code,
+      ok: false,
+      reason: loaded.reason.replaceAll(
+        /(?:^|(?<=; ))rows\.0(?=[.:]|$)/gu,
+        "row"
+      ),
+    };
+  }
+  return {
+    migrated: version < DOCUMENT_VERSION,
+    ok: true,
+    row: loaded.document.rows[0] as Row,
+  };
 };

@@ -149,12 +149,14 @@ export type {
   LoadBlocksResult,
   LoadHtmlResult,
   LoadResult,
+  LoadRowResult,
 } from "./load-document.js";
 export { isSameDocument } from "./is-same-document.js";
 export {
   loadBlocksDocument,
   loadDocument,
   loadHtmlDocument,
+  loadRow,
 } from "./load-document.js";
 export {
   loadHtmlOperations,
@@ -196,6 +198,8 @@ export {
   evaluateLoopItems,
   formatMergeTag,
   resolvePathValue,
+  stripSyncedRowIdentity,
+  stripSyncedRowReferences,
 } from "./dynamic.js";
 export type {
   BuiltinMergeTagSyntax,
