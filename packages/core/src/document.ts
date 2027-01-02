@@ -1,6 +1,11 @@
 import type { BlockProps, BlockType } from "./blocks.js";
 import type { ColumnProps } from "./column-settings.js";
 import type { BuiltinMergeTagSyntax } from "./dynamic.js";
+import type {
+  RichTextDocument,
+  RichTextHeadingDocument,
+  RichTextParagraph,
+} from "./rich-text.js";
 import type { RowProps } from "./row-settings.js";
 import type { TextDirection, TranslationVariant } from "./translations.js";
 
@@ -166,3 +171,84 @@ export const isHtmlDocument = (
 export const isBlocksDocument = (
   document: EmailDocument
 ): document is BlocksDocument => document.kind === "blocks";
+
+const paragraphHasContent = (paragraph: RichTextParagraph): boolean =>
+  (paragraph.content ?? []).some(
+    (node) =>
+      node.type === "mergeTag" ||
+      (node.type === "text" && node.text.trim().length > 0)
+  );
+
+const richTextHasContent = (
+  content: RichTextDocument | RichTextHeadingDocument
+): boolean =>
+  content.content.some((node) =>
+    node.type === "paragraph"
+      ? paragraphHasContent(node)
+      : node.content.some((item) => paragraphHasContent(item.content[0]))
+  );
+
+const blockHasContent = (block: Block): boolean => {
+  switch (block.type) {
+    case "text":
+    case "heading": {
+      return richTextHasContent(block.props.content);
+    }
+    case "button": {
+      return Boolean(block.props.label.trim() || block.props.href?.trim());
+    }
+    case "image": {
+      return Boolean(block.props.src?.trim());
+    }
+    case "video":
+    case "divider":
+    case "spacer":
+    case "custom": {
+      return true;
+    }
+    case "social": {
+      return block.props.links.length > 0;
+    }
+    case "menu": {
+      return block.props.links.some((link) =>
+        Boolean(link.label?.trim() || link.url?.trim())
+      );
+    }
+    case "table": {
+      return block.props.rows.some((row) =>
+        row.some((cell) => cell.text.trim().length > 0)
+      );
+    }
+    case "html": {
+      return block.props.html.trim().length > 0;
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/**
+ * Whether an `EmailDocument` contains any user-authored content beyond a blank
+ * starter document (such as an empty `createEmail()` text paragraph or
+ * whitespace-only `HtmlDocument`).
+ */
+export const hasDocumentContent = (document: EmailDocument): boolean => {
+  if (isHtmlDocument(document)) {
+    return document.html.trim().length > 0;
+  }
+  for (const row of document.rows) {
+    if (row.props.backgroundImage?.url.trim()) {
+      return true;
+    }
+    for (const column of row.columns) {
+      if (column.props.backgroundImage?.url.trim()) {
+        return true;
+      }
+      if (column.blocks.some(blockHasContent)) {
+        return true;
+      }
+    }
+  }
+  return false;
+};

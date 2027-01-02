@@ -24,6 +24,7 @@ export const textDirectionSchema = v.picklist(TEXT_DIRECTIONS);
 const RTL_LANGUAGES = new Set([
   "ar",
   "arc",
+  "ckb",
   "dv",
   "fa",
   "ha",
@@ -664,4 +665,204 @@ export const rewriteCommandsForLocale = (
     }
   }
   return result;
+};
+
+const FORBIDDEN_OBJECT_KEYS = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+const isSafeLocaleKey = (locale: string | undefined): locale is string =>
+  typeof locale === "string" &&
+  !FORBIDDEN_OBJECT_KEYS.has(locale) &&
+  v.is(localeKeySchema, locale);
+
+const extractBlockTranslationOverride = (
+  block: Block
+): BlockTranslationOverride | undefined => {
+  switch (block.type) {
+    case "text":
+    case "heading": {
+      return { content: structuredClone(block.props.content) };
+    }
+    case "button": {
+      return {
+        label: block.props.label,
+        ...(block.props.href === undefined ? {} : { href: block.props.href }),
+      };
+    }
+    case "image": {
+      if (block.props.decorative) {
+        return undefined;
+      }
+      if (block.props.alt === undefined && block.props.href === undefined) {
+        return undefined;
+      }
+      return {
+        ...(block.props.alt === undefined ? {} : { alt: block.props.alt }),
+        ...(block.props.href === undefined ? {} : { href: block.props.href }),
+      };
+    }
+    case "video": {
+      if (block.props.label === undefined && block.props.alt === undefined) {
+        return undefined;
+      }
+      return {
+        ...(block.props.label === undefined
+          ? {}
+          : { label: block.props.label }),
+        ...(block.props.alt === undefined ? {} : { alt: block.props.alt }),
+      };
+    }
+    case "table": {
+      return { rows: structuredClone(block.props.rows) };
+    }
+    default: {
+      return undefined;
+    }
+  }
+};
+
+/**
+ * Deep-clones and extracts a base document's translatable fields into a
+ * `TranslationVariant` matching the block types and properties supported by
+ * `resolveDocumentLocale()`. Omits `blocks` when no translatable overrides are
+ * extracted. Never mutates the input document.
+ */
+export const extractTranslationVariant = (
+  document: BlocksDocument
+): TranslationVariant => {
+  const blockEntries: [string, BlockTranslationOverride][] = [];
+  for (const row of document.rows) {
+    for (const column of row.columns) {
+      for (const block of column.blocks) {
+        if (FORBIDDEN_OBJECT_KEYS.has(block.id)) {
+          continue;
+        }
+        const override = extractBlockTranslationOverride(block);
+        if (override !== undefined) {
+          blockEntries.push([block.id, override]);
+        }
+      }
+    }
+  }
+  return {
+    ...(document.settings.direction === undefined
+      ? {}
+      : { direction: document.settings.direction }),
+    ...(document.settings.preheader === undefined
+      ? {}
+      : { preheader: document.settings.preheader }),
+    ...(document.settings.plainText === undefined
+      ? {}
+      : { plainText: document.settings.plainText }),
+    ...(blockEntries.length === 0
+      ? {}
+      : { blocks: Object.fromEntries(blockEntries) }),
+  };
+};
+
+/** Options for `rebaseDefaultLocale()`. */
+export interface RebaseDefaultLocaleOptions {
+  /**
+   * Locale key under which the previous base document copy is stored in
+   * `document.translations`. Defaults to `document.settings.language`.
+   */
+  readonly previousLocale?: string | undefined;
+}
+
+const applyFallbackDirection = (
+  document: BlocksDocument,
+  locale: string
+): void => {
+  if (isRtlLanguage(locale)) {
+    document.settings.direction = "rtl";
+  } else if (document.settings.direction === "rtl") {
+    document.settings.direction = "ltr";
+  }
+};
+
+/**
+ * Promotes `nextDefaultLocale` to become the base document, demoting the
+ * previous base copy (via `extractTranslationVariant()`) into
+ * `document.translations[previousLocale]` when `previousLocale` is valid per
+ * `localeKeySchema` and distinct from `nextDefaultLocale`.
+ *
+ * - Never mutates the input document.
+ * - Returns an unchanged deep clone when `nextDefaultLocale` is invalid or
+ *   equals `previousLocale`.
+ * - When `nextDefaultLocale` is not present in `document.translations`, keeps
+ *   the current base copy, updates `settings.language` and `settings.direction`
+ *   using `isRtlLanguage(nextDefaultLocale)`, and still stores the previous
+ *   base snapshot under `previousLocale` when valid and distinct.
+ * - Removes `nextDefaultLocale` from `document.translations` and deletes
+ *   `document.translations` when no locales remain.
+ */
+export const rebaseDefaultLocale = (
+  document: BlocksDocument,
+  nextDefaultLocale: string,
+  options?: RebaseDefaultLocaleOptions
+): BlocksDocument => {
+  const previousLocale = options?.previousLocale ?? document.settings.language;
+  if (
+    !isSafeLocaleKey(nextDefaultLocale) ||
+    previousLocale === nextDefaultLocale
+  ) {
+    return structuredClone(document);
+  }
+  const previousVariant = extractTranslationVariant(document);
+  const hasNextVariant = Boolean(
+    document.translations &&
+    Object.hasOwn(document.translations, nextDefaultLocale) &&
+    document.translations[nextDefaultLocale]
+  );
+
+  let rebased: BlocksDocument;
+  if (hasNextVariant) {
+    // resolveDocumentLocale returns a deep clone when the locale exists.
+    rebased = resolveDocumentLocale(document, nextDefaultLocale);
+  } else {
+    rebased = structuredClone(document);
+    rebased.settings.language = nextDefaultLocale;
+    applyFallbackDirection(rebased, nextDefaultLocale);
+  }
+
+  const nextTranslations = new Map<string, TranslationVariant>(
+    Object.entries(rebased.translations ?? {})
+  );
+  nextTranslations.delete(nextDefaultLocale);
+  if (isSafeLocaleKey(previousLocale) && previousLocale !== nextDefaultLocale) {
+    nextTranslations.set(previousLocale, previousVariant);
+  }
+  if (nextTranslations.size === 0) {
+    delete rebased.translations;
+  } else {
+    rebased.translations = Object.fromEntries(nextTranslations);
+  }
+  return rebased;
+};
+
+/**
+ * Deep-clones `document` and removes `locale` from `document.translations`
+ * (using own-property checks). Deletes `document.translations` when no locales
+ * remain. Never mutates the input document.
+ */
+export const removeTranslationLocale = (
+  document: BlocksDocument,
+  locale: string
+): BlocksDocument => {
+  const next = structuredClone(document);
+  if (!next.translations || !Object.hasOwn(next.translations, locale)) {
+    return next;
+  }
+  const remaining = Object.entries(next.translations).filter(
+    ([key]) => key !== locale
+  );
+  if (remaining.length === 0) {
+    delete next.translations;
+  } else {
+    next.translations = Object.fromEntries(remaining);
+  }
+  return next;
 };

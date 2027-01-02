@@ -1,6 +1,7 @@
 // Helpers for Mailquilt's own packages, as `@mailquilt/core/internal`. They're
 // not documented, and not yet a promise to hosts, so they can change in any
 // release.
+export { scanHtmlAssetUrls } from "./assets.js";
 export {
   BACKGROUND_IMAGE_DEFAULTS,
   backgroundImageStyles,
