@@ -50,8 +50,9 @@ const resolveDefaultLocaleOption = (
 ): { readonly option: LocaleOption; readonly seen: Set<string> } => {
   const baseLang = document.settings.language?.trim();
   const baseLangKey = normalizeCodeKey(baseLang);
+  const explicitDefault = entries.find((entry) => entry.isDefault === true);
   const matchedDefault =
-    entries.find((entry) => entry.isDefault === true) ??
+    explicitDefault ??
     (baseLangKey
       ? entries.find((entry) => normalizeCodeKey(entry.code) === baseLangKey)
       : undefined);
@@ -61,14 +62,13 @@ const resolveDefaultLocaleOption = (
   const direction: TextDirection =
     matchedDefault?.direction ??
     document.settings.direction ??
-    (isRtlLanguage(baseLang || matchedDefault?.code.trim()) ? "rtl" : "ltr");
+    (isRtlLanguage(matchedDefault?.code.trim() || baseLang) ? "rtl" : "ltr");
   const seen = new Set<string>();
-  if (baseLangKey) {
-    seen.add(baseLangKey);
-  }
   const defaultCodeKey = normalizeCodeKey(matchedDefault?.code);
   if (defaultCodeKey) {
     seen.add(defaultCodeKey);
+  } else if (baseLangKey) {
+    seen.add(baseLangKey);
   }
   return {
     option: {
@@ -97,6 +97,13 @@ export const buildLocaleOptions = (
     text
   );
   const options: LocaleOption[] = [defaultOption];
+  const existingByKey = new Map<string, string>();
+  for (const code of existing) {
+    const key = normalizeCodeKey(code);
+    if (key && !existingByKey.has(key)) {
+      existingByKey.set(key, code);
+    }
+  }
   const addLocale = (
     code: string,
     label: string,
@@ -108,14 +115,18 @@ export const buildLocaleOptions = (
       return;
     }
     seen.add(key);
-    const stored = document.translations?.[trimmed];
+    const resolvedCode =
+      document.translations && Object.hasOwn(document.translations, trimmed)
+        ? trimmed
+        : (existingByKey.get(key) ?? trimmed);
+    const stored = document.translations?.[resolvedCode];
     const dir: TextDirection =
       stored?.direction ??
       explicitDir ??
-      (isRtlLanguage(trimmed) ? "rtl" : "ltr");
-    const progress = countTranslationProgress(document, trimmed);
+      (isRtlLanguage(resolvedCode) ? "rtl" : "ltr");
+    const progress = countTranslationProgress(document, resolvedCode);
     options.push({
-      code: trimmed,
+      code: resolvedCode,
       direction: dir,
       label,
       progress: { total: progress.total, translated: progress.translated },

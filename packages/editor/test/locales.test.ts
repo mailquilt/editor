@@ -292,10 +292,11 @@ describe("@mailquilt/editor/locales", () => {
       { code: "fr", direction: "ltr", label: "Français" },
     ]);
 
-    // 3. Multiple isDefault entries (first wins) and duplicate translation codes (first wins).
+    // 3. Multiple isDefault entries (first wins), duplicate codes dedupe, and stored casing is preserved.
     const withDuplicates = buildLocaleOptions(
       {
         ...doc,
+        settings: { ...doc.settings, preheader: "Hello" },
         translations: {
           "en-US": { preheader: "Legacy copy" },
           FR: { preheader: "Bonjour" },
@@ -310,10 +311,14 @@ describe("@mailquilt/editor/locales", () => {
       text
     );
     expect(
-      withDuplicates.map(({ code, label }) => ({ code, label }))
+      withDuplicates.map(({ code, label, progress }) => ({
+        code,
+        label,
+        translated: progress?.translated,
+      }))
     ).toStrictEqual([
-      { code: undefined, label: "English Primary" },
-      { code: "fr", label: "Français" },
+      { code: undefined, label: "English Primary", translated: undefined },
+      { code: "FR", label: "Français", translated: 1 },
     ]);
 
     // 4. Only the default entry returns a single option (so the switcher stays hidden).
@@ -326,24 +331,29 @@ describe("@mailquilt/editor/locales", () => {
       { code: undefined, direction: "ltr", label: "English" },
     ]);
 
-    // 5. Explicit isDefault wins over an implicit settings.language match and falls back on blank label.
-    const blankExplicitDefault = buildLocaleOptions(
-      doc,
+    // 5. Explicit isDefault with a different code infers direction from its code and keeps settings.language selectable.
+    const docWithoutDir = {
+      ...base,
+      settings: { ...base.settings, language: "en-US" },
+    };
+    const explicitRtlDefault = buildLocaleOptions(
+      docWithoutDir,
       [
-        { code: "en-US", label: "Matched EN" },
-        { code: "primary", isDefault: true, label: "   " },
+        { code: "en-US", label: "English (US)" },
+        { code: "ar", isDefault: true, label: "   " },
         { code: "de", label: "Deutsch" },
       ],
       text
     );
     expect(
-      blankExplicitDefault.map(({ code, direction, label }) => ({
+      explicitRtlDefault.map(({ code, direction, label }) => ({
         code,
         direction,
         label,
       }))
     ).toStrictEqual([
-      { code: undefined, direction: "ltr", label: "Default (EN-US)" },
+      { code: undefined, direction: "rtl", label: "Default (EN-US)" },
+      { code: "en-US", direction: "ltr", label: "English (US)" },
       { code: "de", direction: "ltr", label: "Deutsch" },
     ]);
   });
